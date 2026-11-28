@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
-import { VLT_VALUES } from '@/config/domain';
 import {
   cameraPreset,
+  PAINT_FINISHES,
   PPF_ALL,
+  PPF_MATTE,
   PPF_NONE,
   ppfPlane,
   tintParams,
@@ -11,38 +12,59 @@ import {
 import { VEHICLES } from '@/features/vehicles';
 
 describe('tintParams', () => {
-  it('gets darker as VLT drops, for every film', () => {
-    for (const film of ['standard', 'ceramic', 'ceramic-i3', 'air-ceramic-i3'] as const) {
-      const opacities = [...VLT_VALUES].reverse().map((v) => tintParams(film, v).opacity);
+  const shades = [5, 15, 20, 35, 50, 70, 80] as const;
+
+  it('gets darker as VLT drops, for every class', () => {
+    for (const c of ['dyed', 'carbon', 'ceramic', 'ir-ceramic'] as const) {
+      const opacities = [...shades].reverse().map((v) => tintParams(c, v).opacity);
       for (let i = 1; i < opacities.length; i++)
         expect(opacities[i]!).toBeGreaterThan(opacities[i - 1]!);
     }
   });
 
-  it('treats VLT 100 as plain glass regardless of film', () => {
-    expect(tintParams('standard', 100)).toMatchObject({ opacity: 0.1, f0: 0.04 });
-    expect(tintParams('air-ceramic-i3', 100).opacity).toBeCloseTo(0.1);
+  it('treats null (no film) as plain glass regardless of class', () => {
+    expect(tintParams('dyed', null)).toMatchObject({ opacity: 0.1, f0: 0.04 });
+    expect(tintParams('ir-ceramic', null)).toEqual(tintParams('carbon', null));
   });
 
-  it('makes ceramic clearer and less reflective than standard at the same VLT', () => {
-    const standard = tintParams('standard', 20);
+  it('makes ceramic clearer and less reflective than dyed at the same VLT', () => {
+    const dyed = tintParams('dyed', 20);
     const ceramic = tintParams('ceramic', 20);
-    expect(ceramic.opacity).toBeLessThan(standard.opacity);
-    expect(ceramic.f0).toBeLessThan(standard.f0);
+    expect(ceramic.opacity).toBeLessThan(dyed.opacity);
+    expect(ceramic.f0).toBeLessThan(dyed.f0);
   });
 
   it('never becomes fully opaque', () => {
-    expect(tintParams('standard', 5).opacity).toBeLessThan(1);
+    expect(tintParams('carbon', 5).opacity).toBeLessThan(1);
+  });
+});
+
+describe('paint finishes', () => {
+  it('never set clearcoat or sheen to 0 (each toggles a shader define → new program)', () => {
+    for (const f of Object.values(PAINT_FINISHES)) {
+      expect(f.clearcoat).toBeGreaterThan(0);
+      expect(f.sheen).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps matte PPF from raising roughness to a chalky level', () => {
+    expect(PPF_MATTE.roughness).toBeLessThanOrEqual(0.5);
+    expect(PPF_MATTE.specularIntensity).toBeLessThan(1);
+    expect(PPF_MATTE.clearcoatRoughness).toBeGreaterThan(PAINT_FINISHES.solid.clearcoatRoughness);
   });
 });
 
 describe('ppfPlane', () => {
-  it('maps kits to object-space planes', () => {
+  it('maps packages to object-space planes', () => {
     const suv = VEHICLES.suv;
     expect(ppfPlane(suv, 'none')).toBe(PPF_NONE);
-    expect(ppfPlane(suv, 'full-car')).toBe(PPF_ALL);
+    expect(ppfPlane(suv, 'full-body')).toBe(PPF_ALL);
     expect(ppfPlane(suv, 'partial-front')).toBe(suv.ppf['partial-front'].from);
     expect(ppfPlane(suv, 'full-front')).toBe(suv.ppf['full-front'].from);
+  });
+
+  it('renders track as full-front until A-pillar/rocker regions exist', () => {
+    expect(ppfPlane(VEHICLES.pickup, 'track')).toBe(VEHICLES.pickup.ppf['full-front'].from);
   });
 });
 

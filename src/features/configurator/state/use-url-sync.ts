@@ -3,16 +3,11 @@
 import { useEffect } from 'react';
 
 import { type Configuration } from '@/config/domain';
+import { type TenantCatalog } from '@/features/catalog/types';
 
 import { useConfiguratorStore } from './context';
 import { type Step } from './store';
-import {
-  configurationFromParams,
-  configurationToParams,
-  STEP_KEY,
-  stepFromParams,
-  type CatalogOptions,
-} from './url';
+import { configurationFromParams, configurationToParams, STEP_KEY, stepFromParams } from './url';
 
 const REPLACE_DELAY_MS = 200;
 
@@ -28,7 +23,7 @@ const toQuery = (config: Configuration, step: Step) => {
  * slider drag doesn't flood history). popstate restores the configuration from the URL.
  * Uses history.* directly: no Next navigation, no server round-trip.
  */
-export function useUrlSync(defaults: Configuration, catalog: CatalogOptions) {
+export function useUrlSync(defaults: Configuration, catalog: TenantCatalog) {
   const store = useConfiguratorStore();
 
   useEffect(() => {

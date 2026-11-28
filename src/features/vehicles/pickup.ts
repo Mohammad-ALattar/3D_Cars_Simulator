@@ -6,7 +6,7 @@ const PLATE_PARTS = ['white', 'black', 'blue', 'yellow'] as const;
  * Pickup. PPF planes measured in object space along -z (2026-11-28):
  * hood front edge 2.821 → partial-front 2.321. The windshield glass runs 0.28 m under the hood, so the
  * fender/door seam is at 1.812 - 0.28 = 1.532 (checked visually).
- * `window_top` is the sunroof: no own zone, it follows the rear-side tint.
+ * `window_top` is the sunroof (its own zone; by default it follows the rear-side tint).
  */
 export const pickup = {
   id: 'pickup',
@@ -34,8 +34,9 @@ export const pickup = {
     glass: {
       windshield: ['window_front'],
       frontSide: ['window_side_front'],
-      rearSide: ['window_side_rear', 'window_top'],
+      rearSide: ['window_side_rear'],
       rearWindshield: ['window_rear'],
+      sunroof: ['window_top'],
     },
     plate: ['LicPlate01', 'LicPlate02'].flatMap((p) =>
       PLATE_PARTS.map((c) => `${p}__LicPlate_${c}`),

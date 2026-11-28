@@ -24,8 +24,8 @@ export default async function ConfigurePage({
   if (!tenant) notFound();
 
   const catalog = await getTenantCatalog(tenant.id);
-  const defaults = catalog ? defaultConfiguration(catalog.options) : null;
-  if (!catalog || !defaults) {
+  const defaults = defaultConfiguration(catalog);
+  if (!defaults) {
     return (
       <main className="flex min-h-[60dvh] items-center justify-center p-6 text-center">
         <p className="text-muted-foreground">{configuratorCopy.notConfigured}</p>
@@ -45,11 +45,10 @@ export default async function ConfigurePage({
   return (
     <main className="relative h-[calc(100dvh-57px)] min-h-[420px] bg-[#0b0c0e]">
       <Configurator
-        initial={configurationFromParams(query, defaults, catalog.options)}
+        initial={configurationFromParams(query, defaults, catalog)}
         initialStep={stepFromParams(query, 'vehicle')}
         defaults={defaults}
-        catalog={catalog.options}
-        paints={catalog.paints}
+        catalog={catalog}
         cameraPreset={cameraPreset}
       />
     </main>

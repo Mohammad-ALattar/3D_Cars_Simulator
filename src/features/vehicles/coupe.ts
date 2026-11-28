@@ -17,6 +17,7 @@ export const coupe = {
       frontSide: ['Glass_Side_Front'],
       rearSide: ['Glass_Side_back'],
       rearWindshield: ['Glass_Back'],
+      sunroof: [],
     },
     plate: ['License_Plate'],
   },

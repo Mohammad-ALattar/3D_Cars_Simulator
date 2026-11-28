@@ -1,4 +1,4 @@
-import { type PpfKit, type VehicleId } from '@/config/domain';
+import { TINT_ZONES, type PpfPackage, type TintZone, type VehicleId } from '@/config/domain';
 
 /**
  * Vehicle registry types (PLAN §6.3). Plain data: no three.js import, so the asset pipeline,
@@ -8,11 +8,16 @@ import { type PpfKit, type VehicleId } from '@/config/domain';
  * `{node}__{material}` produced by the pipeline's split step. Never three.js index names (`…_0_12`).
  * Matching is exact; there is no substring/keyword matching (PLAN §10.2).
  */
-export const GLASS_ZONES = ['windshield', 'frontSide', 'rearSide', 'rearWindshield'] as const;
-export type GlassZone = (typeof GLASS_ZONES)[number];
+/** Tint zones (docs/CATALOG.md §3). `sunroof` is empty on vehicles without one. */
+export const GLASS_ZONES = TINT_ZONES;
+export type GlassZone = TintZone;
 
-/** Kits with an object-space clip plane; `full-car` is every paint mesh, `none` is nothing. */
-export type ClippedPpfKit = Exclude<PpfKit, 'none' | 'full-car'>;
+/**
+ * Packages with an object-space clip plane. `full-body` is every paint mesh, `none` nothing.
+ * `track` needs A-pillar/rocker regions (docs/CATALOG.md §6); until a vehicle defines them it
+ * renders as `full-front` (the summary still lists the full Track Pack coverage).
+ */
+export type ClippedPpfPackage = Extract<PpfPackage, 'partial-front' | 'full-front'>;
 
 export interface VehicleConfig {
   id: VehicleId;
@@ -37,7 +42,7 @@ export interface VehicleConfig {
    * PPF coverage = paint meshes ahead of a plane (object space, along `forward`).
    * partial-front: 0.5 m behind the hood's front edge. full-front: fender/door seam.
    */
-  ppf: Readonly<Record<ClippedPpfKit, { from: number }>>;
+  ppf: Readonly<Record<ClippedPpfPackage, { from: number }>>;
   /** Brand marks (logos, badges, model text): removed by the pipeline (white-label, D1). */
   hidden: readonly string[];
 }

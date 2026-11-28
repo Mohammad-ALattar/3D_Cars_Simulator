@@ -4,12 +4,12 @@ import { useProgress } from '@react-three/drei';
 import dynamic from 'next/dynamic';
 
 import { type Configuration } from '@/config/domain';
+import { type TenantCatalog } from '@/features/catalog/types';
 
 import { configuratorCopy } from './copy';
 import { type CameraPreset } from './engine/params';
 import { ConfiguratorProvider } from './state/context';
 import { type Step } from './state/store';
-import { type CatalogOptions } from './state/url';
 import { useUrlSync } from './state/use-url-sync';
 
 // WebGL is client-only (PLAN §3): no SSR for the 3D viewer.
@@ -19,8 +19,7 @@ export interface ConfiguratorProps {
   initial: Configuration;
   initialStep: Step;
   defaults: Configuration;
-  catalog: CatalogOptions;
-  paints: Readonly<Record<string, string>>;
+  catalog: TenantCatalog;
   /** Dev screenshots only. */
   cameraPreset?: CameraPreset;
 }
@@ -41,11 +40,11 @@ function LoadingOverlay() {
   );
 }
 
-function ConfiguratorInner({ defaults, catalog, paints, cameraPreset }: ConfiguratorProps) {
+function ConfiguratorInner({ defaults, catalog, cameraPreset }: ConfiguratorProps) {
   useUrlSync(defaults, catalog);
   return (
     <div className="absolute inset-0">
-      <Viewer paints={paints} preset={cameraPreset} />
+      <Viewer catalog={catalog} preset={cameraPreset} />
       <LoadingOverlay />
     </div>
   );

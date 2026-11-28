@@ -1,14 +1,9 @@
-import {
-  ContactShadows,
-  Environment,
-  PerformanceMonitor,
-  useEnvironment,
-  useGLTF,
-} from '@react-three/drei';
-import { Canvas, useThree } from '@react-three/fiber';
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { NeutralToneMapping, PMREMGenerator, type Texture } from 'three';
+import { ContactShadows, PerformanceMonitor, useGLTF } from '@react-three/drei';
+import { Canvas } from '@react-three/fiber';
+import { Suspense, useCallback, useRef, useState } from 'react';
+import { NeutralToneMapping } from 'three';
 
+import { type TenantCatalog } from '@/features/catalog/types';
 import { VEHICLES } from '@/features/vehicles';
 
 import { configuratorCopy } from '../copy';
@@ -17,27 +12,11 @@ import { CameraRig } from './CameraRig';
 import { DebugStats } from './DebugStats';
 import { ModelErrorBoundary } from './ModelErrorBoundary';
 import { type Bounds, type CameraPreset } from './params';
+import { STUDIO_EXPOSURE } from './studio';
+import { useStudioEnvironment } from './use-studio-environment';
 import { VehicleModel } from './VehicleModel';
 
-const ENV_FILE = '/env/studio-1k.v1.hdr';
 const BACKGROUND = '#0b0c0e';
-/** Night studio (PLAN §7): dim environment, the car stays the brightest thing in frame. */
-const ENV_INTENSITY = 0.45;
-/** Turns the studio's brightest softbox away from the camera-facing flanks. */
-const ENV_ROTATION: [number, number, number] = [0, Math.PI / 2, 0];
-
-/** The tint ShaderMaterial needs its own PMREM cube (three only builds one for built-in materials). */
-function useGlassEnvironment(equirect: Texture) {
-  const gl = useThree((s) => s.gl);
-  const pmrem = useMemo(() => {
-    const generator = new PMREMGenerator(gl);
-    const target = generator.fromEquirectangular(equirect);
-    generator.dispose();
-    return target;
-  }, [gl, equirect]);
-  useEffect(() => () => pmrem.dispose(), [pmrem]);
-  return pmrem.texture;
-}
 
 /** Preload the other vehicles once the first one is on screen (PLAN §6.4). */
 function preloadOthers(current: string) {
@@ -49,17 +28,10 @@ function preloadOthers(current: string) {
   else setTimeout(run, 1500);
 }
 
-function Scene({
-  paints,
-  preset,
-}: {
-  paints: Readonly<Record<string, string>>;
-  preset?: CameraPreset;
-}) {
+function Scene({ catalog, preset }: { catalog: TenantCatalog; preset?: CameraPreset }) {
   const vehicleId = useConfigurator((s) => s.config.vehicle);
   const vehicle = VEHICLES[vehicleId];
-  const equirect = useEnvironment({ files: ENV_FILE });
-  const glassEnv = useGlassEnvironment(equirect);
+  const glassEnv = useStudioEnvironment();
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const preloaded = useRef(false);
 
@@ -77,18 +49,15 @@ function Scene({
   return (
     <>
       <color attach="background" args={[BACKGROUND]} />
-      <Environment
-        map={equirect}
-        environmentIntensity={ENV_INTENSITY}
-        environmentRotation={ENV_ROTATION}
-      />
-      <VehicleModel
-        key={vehicle.id}
-        vehicle={vehicle}
-        glassEnv={glassEnv}
-        paints={paints}
-        onReady={onReady}
-      />
+      {glassEnv && (
+        <VehicleModel
+          key={vehicle.id}
+          vehicle={vehicle}
+          glassEnv={glassEnv}
+          catalog={catalog}
+          onReady={onReady}
+        />
+      )}
       {/* frames={1}: baked once per vehicle, no per-frame shadow cost. */}
       <ContactShadows
         key={`shadow-${vehicle.id}`}
@@ -106,12 +75,12 @@ function Scene({
 }
 
 export interface ViewerProps {
-  paints: Readonly<Record<string, string>>;
+  catalog: TenantCatalog;
   /** Dev screenshots only: fixed camera preset instead of the step preset. */
   preset?: CameraPreset;
 }
 
-export default function Viewer({ paints, preset }: ViewerProps) {
+export default function Viewer({ catalog, preset }: ViewerProps) {
   const vehicleId = useConfigurator((s) => s.config.vehicle);
   const [dpr, setDpr] = useState(1.5);
   const [attempt, setAttempt] = useState(0);
@@ -132,6 +101,7 @@ export default function Viewer({ paints, preset }: ViewerProps) {
           powerPreference: 'high-performance',
           // Khronos PBR Neutral: keeps catalogue paint colours true (ACES shifts reds to pink).
           toneMapping: NeutralToneMapping,
+          toneMappingExposure: STUDIO_EXPOSURE,
         }}
         aria-label={configuratorCopy.canvasLabel(VEHICLES[vehicleId].label)}
         role="img"
@@ -142,7 +112,7 @@ export default function Viewer({ paints, preset }: ViewerProps) {
           onIncline={() => setDpr(Math.min(2, window.devicePixelRatio))}
         />
         <Suspense fallback={null}>
-          <Scene paints={paints} preset={preset} />
+          <Scene catalog={catalog} preset={preset} />
         </Suspense>
         {process.env.NODE_ENV !== 'production' && <DebugStats />}
       </Canvas>

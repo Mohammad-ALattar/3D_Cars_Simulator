@@ -10,7 +10,7 @@ export const suv = {
   id: 'suv',
   label: 'SUV',
   source: 'legacy/public/Ford_Bronco_(Mk6)_(U725)_4door_Raptor_2022-LP2.glb',
-  modelUrl: '/models/suv.v1.glb',
+  modelUrl: '/models/suv.v2.glb',
   forward: [0, 0, -1],
   zones: {
     paint: [
@@ -34,6 +34,7 @@ export const suv = {
         'windowglass_black-4',
       ],
       rearWindshield: ['window_rear'],
+      sunroof: [],
     },
     plate: ['LicPlate01', 'LicPlate02'].flatMap((p) =>
       PLATE_PARTS.map((c) => `${p}__LicPlate_${c}`),
@@ -43,5 +44,6 @@ export const suv = {
     'partial-front': { from: 1.567 },
     'full-front': { from: 0.947 },
   },
-  hidden: ['logo_raptor', 'logo_rear_02'],
+  // v2: + grille lettering (grill_front_part_Object001004), found in review of sheet 5.
+  hidden: ['logo_raptor', 'logo_rear_02', 'grill_front_part_Object001004'],
 } as const satisfies VehicleConfig;

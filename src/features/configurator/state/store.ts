@@ -3,27 +3,36 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 
 import {
   type Configuration,
+  type PaintFinish,
+  type PpfAddon,
   type PpfFinish,
-  type PpfKit,
-  type TintFilm,
+  type PpfPackage,
+  type ServiceId,
   type VehicleId,
   type Vlt,
 } from '@/config/domain';
-import { type GlassZone } from '@/features/vehicles/types';
 
 /** PLAN §6.1 stepper. */
 export const STEPS = ['vehicle', 'paint', 'ppf', 'tint', 'summary', 'contact', 'success'] as const;
 export type Step = (typeof STEPS)[number];
 
+export type ShadedZone = 'windshield' | 'frontSide' | 'rearSide' | 'rearWindshield';
+
 export interface ConfiguratorState {
   config: Configuration;
   step: Step;
   setVehicle(vehicle: VehicleId): void;
-  setPaint(paint: string): void;
-  setPpfKit(kit: PpfKit): void;
+  setPaint(id: string): void;
+  setCustomPaint(hex: string, finish: PaintFinish): void;
+  setPpfPackage(pkg: PpfPackage): void;
   setPpfFinish(finish: PpfFinish): void;
-  setFilm(film: TintFilm): void;
-  setVlt(zone: GlassZone, vlt: Vlt): void;
+  toggleAddon(addon: PpfAddon): void;
+  setTintProduct(productId: string | null): void;
+  setVlt(zone: ShadedZone, vlt: Vlt | null): void;
+  setSunroof(value: Vlt | null | 'follow-rear'): void;
+  setVisorStrip(on: boolean): void;
+  /** Adds the service (or changes its tier); `null` removes it. */
+  setService(id: ServiceId, tier: string | undefined | null): void;
   setStep(step: Step): void;
   /** Replaces the whole configuration (URL back/forward). */
   replace(config: Configuration, step?: Step): void;
@@ -44,23 +53,46 @@ export type ConfiguratorStore = StoreApi<ConfiguratorState> & {
  * One store per configurator mount (not a module singleton: SSR-safe, and each tenant page starts
  * clean). `subscribeWithSelector` lets the 3D engine react to changes outside React render, so a
  * slider drag updates a uniform and calls invalidate() without re-rendering components (PLAN §3).
+ * Values are assumed valid for the tenant's catalog (the UI only offers catalog options; URLs are
+ * validated in url.ts).
  */
 export function createConfiguratorStore(initial: Configuration, step: Step = 'vehicle') {
   return createStore<ConfiguratorState>()(
-    subscribeWithSelector((set) => ({
-      config: initial,
-      step,
-      setVehicle: (vehicle) => set((s) => ({ config: { ...s.config, vehicle } })),
-      setPaint: (paint) => set((s) => ({ config: { ...s.config, paint } })),
-      setPpfKit: (kit) => set((s) => ({ config: { ...s.config, ppf: { ...s.config.ppf, kit } } })),
-      setPpfFinish: (finish) =>
-        set((s) => ({ config: { ...s.config, ppf: { ...s.config.ppf, finish } } })),
-      setFilm: (film) =>
-        set((s) => ({ config: { ...s.config, tint: { ...s.config.tint, film } } })),
-      setVlt: (zone, vlt) =>
-        set((s) => ({ config: { ...s.config, tint: { ...s.config.tint, [zone]: vlt } } })),
-      setStep: (next) => set({ step: next }),
-      replace: (config, next) => set((s) => ({ config, step: next ?? s.step })),
-    })),
+    subscribeWithSelector((set) => {
+      const patch = (fn: (c: Configuration) => Configuration) =>
+        set((s) => ({ config: fn(s.config) }));
+      return {
+        config: initial,
+        step,
+        setVehicle: (vehicle) => patch((c) => ({ ...c, vehicle })),
+        setPaint: (id) => patch((c) => ({ ...c, paint: { id } })),
+        setCustomPaint: (hex, finish) =>
+          patch((c) => ({ ...c, paint: { custom: true, hex, finish } })),
+        setPpfPackage: (pkg) => patch((c) => ({ ...c, ppf: { ...c.ppf, package: pkg } })),
+        setPpfFinish: (finish) => patch((c) => ({ ...c, ppf: { ...c.ppf, finish } })),
+        toggleAddon: (addon) =>
+          patch((c) => ({
+            ...c,
+            ppf: {
+              ...c.ppf,
+              addons: c.ppf.addons.includes(addon)
+                ? c.ppf.addons.filter((a) => a !== addon)
+                : [...c.ppf.addons, addon],
+            },
+          })),
+        setTintProduct: (productId) => patch((c) => ({ ...c, tint: { ...c.tint, productId } })),
+        setVlt: (zone, vlt) => patch((c) => ({ ...c, tint: { ...c.tint, [zone]: vlt } })),
+        setSunroof: (value) => patch((c) => ({ ...c, tint: { ...c.tint, sunroof: value } })),
+        setVisorStrip: (on) => patch((c) => ({ ...c, tint: { ...c.tint, visorStrip: on } })),
+        setService: (id, tier) =>
+          patch((c) => {
+            const rest = c.services.filter((s) => s.id !== id);
+            if (tier === null) return { ...c, services: rest };
+            return { ...c, services: [...rest, tier ? { id, tier } : { id }] };
+          }),
+        setStep: (next) => set({ step: next }),
+        replace: (config, next) => set((s) => ({ config, step: next ?? s.step })),
+      };
+    }),
   ) as ConfiguratorStore;
 }

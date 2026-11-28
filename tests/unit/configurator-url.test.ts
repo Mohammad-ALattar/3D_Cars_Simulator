@@ -1,81 +1,130 @@
 import { describe, expect, it } from 'vitest';
 
 import { type Configuration } from '@/config/domain';
-import {
-  configurationFromParams,
-  configurationToParams,
-  constrainToCatalog,
-  type CatalogOptions,
-} from '@/features/configurator/state/url';
+import { DEFAULT_CATALOG } from '@/features/catalog/defaults';
+import { mergeCatalog } from '@/features/catalog/overrides';
+import { defaultConfiguration } from '@/features/configurator/state/defaults';
+import { configurationFromParams, configurationToParams } from '@/features/configurator/state/url';
 
-const catalog: CatalogOptions = {
-  vehicles: ['coupe', 'suv', 'pickup'],
-  ppfKits: ['none', 'partial-front', 'full-front', 'full-car'],
-  paints: ['white', 'black', 'red'],
-  films: ['standard', 'ceramic'],
-};
-
-const defaults: Configuration = {
-  vehicle: 'coupe',
-  paint: 'white',
-  ppf: { kit: 'none', finish: 'gloss' },
-  tint: { film: 'standard', windshield: 100, frontSide: 100, rearSide: 100, rearWindshield: 100 },
-};
+const catalog = DEFAULT_CATALOG;
+const defaults = defaultConfiguration(catalog)!;
 
 const full: Configuration = {
   vehicle: 'suv',
-  paint: 'red',
-  ppf: { kit: 'full-front', finish: 'matte' },
-  tint: { film: 'ceramic', windshield: 70, frontSide: 35, rearSide: 20, rearWindshield: 5 },
+  paint: { id: 'red-solid' },
+  ppf: { package: 'full-front', finish: 'matte', addons: ['door-edges', 'headlights'] },
+  tint: {
+    productId: 'ceramic',
+    windshield: 70,
+    visorStrip: true,
+    frontSide: 35,
+    rearSide: 20,
+    rearWindshield: 20,
+    sunroof: 'follow-rear',
+  },
+  services: [{ id: 'ceramic-coating', tier: '3 years' }, { id: 'chrome-delete' }],
 };
+
+describe('defaultConfiguration', () => {
+  it('starts from the tenant default paint, no PPF, no tint, sunroof following rear', () => {
+    expect(defaults).toEqual({
+      vehicle: 'coupe',
+      paint: { id: 'white-solid' },
+      ppf: { package: 'none', finish: 'gloss', addons: [] },
+      tint: {
+        productId: 'dyed',
+        windshield: null,
+        visorStrip: false,
+        frontSide: null,
+        rearSide: null,
+        rearWindshield: null,
+        sunroof: 'follow-rear',
+      },
+      services: [],
+    });
+  });
+
+  it('returns null when nothing can be configured', () => {
+    expect(defaultConfiguration(mergeCatalog({ vehicles: VEHICLES_OFF }))).toBeNull();
+  });
+});
+
+const VEHICLES_OFF = [
+  { id: 'coupe', enabled: false },
+  { id: 'suv', enabled: false },
+  { id: 'pickup', enabled: false },
+] as const satisfies { id: 'coupe' | 'suv' | 'pickup'; enabled: boolean }[];
 
 describe('configurator URL state', () => {
   it('round-trips a full configuration', () => {
     const params = configurationToParams(full);
-    expect(params.toString()).toBe(
-      'v=suv&paint=red&ppf=full-front&finish=matte&film=ceramic&ws=70&fs=35&rs=20&rw=5',
-    );
+    expect(Object.fromEntries(params)).toEqual({
+      v: 'suv',
+      paint: 'red-solid',
+      ppf: 'full-front',
+      pf: 'matte',
+      pa: 'door-edges,headlights',
+      tp: 'ceramic',
+      ws: '70',
+      vs: '1',
+      fs: '35',
+      rs: '20',
+      rw: '20',
+      sr: 'follow',
+      svc: 'ceramic-coating:3 years,chrome-delete',
+    });
     expect(configurationFromParams(params, defaults, catalog)).toEqual(full);
+  });
+
+  it('round-trips a custom paint and untinted zones', () => {
+    const custom: Configuration = {
+      ...defaults,
+      paint: { custom: true, hex: '#1f6feb', finish: 'pearl' },
+      tint: { ...defaults.tint, productId: null, sunroof: null },
+    };
+    const params = configurationToParams(custom);
+    expect(params.get('hex')).toBe('1f6feb');
+    expect(params.get('ws')).toBe('none');
+    expect(configurationFromParams(params, defaults, catalog)).toEqual(custom);
   });
 
   it('uses defaults for missing params', () => {
     expect(configurationFromParams(new URLSearchParams(''), defaults, catalog)).toEqual(defaults);
-    expect(configurationFromParams(new URLSearchParams('v=pickup'), defaults, catalog)).toEqual({
-      ...defaults,
-      vehicle: 'pickup',
-    });
   });
 
-  it('ignores invalid values field by field instead of rejecting the whole URL', () => {
-    const params = new URLSearchParams('v=tank&paint=red&ppf=everything&ws=42&fs=20&film=<script>');
+  it('ignores invalid values field by field', () => {
+    const params = new URLSearchParams(
+      'v=tank&paint=red-solid&ppf=everything&ws=20&fs=15&rs=80&tp=<script>&pa=headlights,bogus,headlights&svc=ceramic-coating:9 years',
+    );
     expect(configurationFromParams(params, defaults, catalog)).toEqual({
       ...defaults,
-      paint: 'red',
-      tint: { ...defaults.tint, frontSide: 20 },
+      paint: { id: 'red-solid' },
+      ppf: { ...defaults.ppf, addons: ['headlights'] },
+      // 20 is not a windshield shade; 80 is windshield-only.
+      tint: { ...defaults.tint, frontSide: 15 },
+      services: [{ id: 'ceramic-coating' }],
     });
   });
 
-  it('drops values the tenant catalog does not offer', () => {
-    const params = new URLSearchParams('paint=green&film=air-ceramic-i3&ppf=full-car');
-    const limited = { ...catalog, ppfKits: ['none', 'partial-front'] as CatalogOptions['ppfKits'] };
-    expect(configurationFromParams(params, defaults, limited)).toEqual(defaults);
-  });
-});
-
-describe('constrainToCatalog', () => {
-  it('replaces unavailable choices with the first offered one', () => {
-    const narrow: CatalogOptions = {
-      vehicles: ['pickup'],
-      ppfKits: ['none'],
-      paints: ['black'],
-      films: ['ceramic'],
-    };
-    expect(constrainToCatalog(full, narrow)).toEqual({
-      ...full,
-      vehicle: 'pickup',
-      paint: 'black',
-      ppf: { kit: 'none', finish: 'matte' },
-      tint: { ...full.tint, film: 'ceramic' },
+  it('drops what the tenant catalog does not offer', () => {
+    const limited = mergeCatalog({
+      paints: [{ id: 'red-solid', enabled: false }],
+      allowCustomPaint: false,
+      ppf: { packages: [{ id: 'track', enabled: false }] },
+      tint: { products: [{ id: 'carbon', enabled: false }], visorStrip: false },
+      services: [{ id: 'vinyl-wrap', enabled: false }],
     });
+    const limitedDefaults = defaultConfiguration(limited)!;
+    const params = new URLSearchParams(
+      'paint=red-solid&ppf=track&tp=carbon&vs=1&svc=vinyl-wrap&hex=ffffff&pfin=solid',
+    );
+    expect(configurationFromParams(params, limitedDefaults, limited)).toEqual(limitedDefaults);
+    expect(
+      configurationFromParams(
+        new URLSearchParams('paint=custom&hex=ffffff&pfin=solid'),
+        limitedDefaults,
+        limited,
+      ).paint,
+    ).toEqual(limitedDefaults.paint);
   });
 });

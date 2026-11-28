@@ -4,6 +4,8 @@ import { useLayoutEffect, useMemo } from 'react';
 import { Box3, type Mesh, type Object3D, type Texture } from 'three';
 
 import { type Configuration } from '@/config/domain';
+import { resolvePaint, tintClassOf } from '@/features/catalog/selectors';
+import { type TenantCatalog } from '@/features/catalog/types';
 import { GLASS_ZONES, type GlassZone, type VehicleConfig } from '@/features/vehicles';
 
 import { useConfiguratorStore } from '../state/context';
@@ -13,12 +15,14 @@ import {
   type PaintMaterial,
   type TintMaterial,
 } from './materials';
-import { ppfPlane, tintParams, type Bounds } from './params';
+import { PAINT_FINISHES, ppfPlane, tintParams, VISOR, type Bounds } from './params';
 
 interface BoundModel {
   root: Object3D;
   paint: PaintMaterial;
   tints: Record<GlassZone, TintMaterial>;
+  /** World Y where the windshield visor band starts (null: no windshield meshes). */
+  visorFromY: number | null;
 }
 
 /**
@@ -54,26 +58,62 @@ function bindModel(scene: Object3D, vehicle: VehicleConfig, glassEnv: Texture): 
       }
     }
   }
-  return { root, paint, tints };
+  // The root is mounted untransformed, so its world space here equals the scene's.
+  root.updateWorldMatrix(true, true);
+  const windshield = vehicle.zones.glass.windshield.map((n) => meshes.get(n));
+  return { root, paint, tints, visorFromY: visorStart(windshield, vehicle.forward) };
 }
 
-function apply(model: BoundModel, vehicle: VehicleConfig, config: Configuration, paintHex: string) {
-  model.paint.setColor(paintHex);
-  model.paint.setPpf(ppfPlane(vehicle, config.ppf.kit), config.ppf.finish);
-  for (const zone of GLASS_ZONES)
-    model.tints[zone].set(tintParams(config.tint.film, config.tint[zone]));
+/** Visor band = top VISOR.depthMeters measured along the slanted windshield. */
+function visorStart(
+  meshes: (Mesh | undefined)[],
+  forward: readonly [number, number, number],
+): number | null {
+  const box = new Box3();
+  for (const m of meshes) if (m) box.expandByObject(m, true);
+  if (box.isEmpty()) return null;
+  const size = box.getSize(box.min.clone());
+  const depth = Math.abs(size.x * forward[0] + size.z * forward[2]);
+  const slope = Math.hypot(size.y, depth) || 1;
+  return box.max.y - VISOR.depthMeters * (size.y / slope);
+}
+
+function apply(
+  model: BoundModel,
+  vehicle: VehicleConfig,
+  catalog: TenantCatalog,
+  config: Configuration,
+) {
+  const paint = resolvePaint(catalog, config.paint);
+  model.paint.setPaint(paint.hex, PAINT_FINISHES[paint.finish]);
+  model.paint.setPpf(ppfPlane(vehicle, config.ppf.package), config.ppf.finish);
+
+  const tintClass = tintClassOf(catalog, config.tint.productId);
+  const { tint } = config;
+  const vlt = {
+    windshield: tint.windshield,
+    frontSide: tint.frontSide,
+    rearSide: tint.rearSide,
+    rearWindshield: tint.rearWindshield,
+    sunroof: tint.sunroof === 'follow-rear' ? tint.rearSide : tint.sunroof,
+  } satisfies Record<GlassZone, unknown>;
+  for (const zone of GLASS_ZONES) model.tints[zone].set(tintParams(tintClass, vlt[zone]));
+  model.tints.windshield.setVisor(
+    tint.visorStrip ? model.visorFromY : null,
+    tintParams(tintClass, VISOR.vlt).opacity,
+  );
 }
 
 export function VehicleModel({
   vehicle,
   glassEnv,
-  paints,
+  catalog,
   onReady,
 }: {
   vehicle: VehicleConfig;
   glassEnv: Texture;
-  /** paint id → hex (the swatch hex IS the 3D colour, PLAN §8). */
-  paints: Readonly<Record<string, string>>;
+  /** Resolved tenant catalog: paint id → hex + finish, tint product → class. */
+  catalog: TenantCatalog;
   onReady: (bounds: Bounds) => void;
 }) {
   const store = useConfiguratorStore();
@@ -83,17 +123,16 @@ export function VehicleModel({
 
   // Store → uniforms, outside React render (no re-render on slider drag).
   useLayoutEffect(() => {
-    const fallbackHex = Object.values(paints)[0] ?? '#ffffff';
     const unsubscribe = store.subscribe(
       (s) => s.config,
       (config) => {
-        apply(model, vehicle, config, paints[config.paint] ?? fallbackHex);
+        apply(model, vehicle, catalog, config);
         invalidate();
       },
       { fireImmediately: true },
     );
     return unsubscribe;
-  }, [store, model, vehicle, paints, invalidate]);
+  }, [store, model, vehicle, catalog, invalidate]);
 
   // Model-space matrix for the PPF clip plane + bounds for camera presets.
   useLayoutEffect(() => {

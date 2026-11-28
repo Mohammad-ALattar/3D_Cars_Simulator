@@ -1,60 +1,92 @@
 import { z } from 'zod';
 
 /**
- * Shared domain IDs (PLAN §6.2). String-literal unions are used directly by the UI, 3D engine,
- * DB and email. There is no numeric mapping layer (PLAN §10.3).
+ * Shared domain IDs and the configuration shape (docs/CATALOG.md §5, PLAN §6.2).
+ * String-literal unions are used directly by the UI, 3D engine, DB and email.
+ * There is no numeric mapping layer (PLAN §10.3).
  */
 export const VEHICLE_IDS = ['coupe', 'suv', 'pickup'] as const;
-export const PPF_KITS = ['none', 'partial-front', 'full-front', 'full-car'] as const;
+export const PAINT_FINISHES = ['solid', 'metallic', 'pearl', 'matte'] as const;
+export const PPF_PACKAGES = ['none', 'partial-front', 'full-front', 'track', 'full-body'] as const;
+export const PPF_ADDONS = [
+  'rocker-panels',
+  'door-edges',
+  'door-cups',
+  'rear-bumper-ledge',
+  'headlights',
+  'taillights',
+  'luggage-area',
+] as const;
 export const PPF_FINISHES = ['gloss', 'matte'] as const;
-export const TINT_FILMS = ['standard', 'ceramic', 'ceramic-i3', 'air-ceramic-i3'] as const;
-export const VLT_VALUES = [5, 20, 35, 50, 70, 100] as const;
+export const TINT_CLASSES = ['dyed', 'carbon', 'ceramic', 'ir-ceramic'] as const;
+/** 80 is a windshield-only shade. `null` (not a member) = no tint on that zone. */
+export const VLT_VALUES = [5, 15, 20, 35, 50, 70, 80] as const;
+export const TINT_ZONES = [
+  'windshield',
+  'frontSide',
+  'rearSide',
+  'rearWindshield',
+  'sunroof',
+] as const;
+export const SERVICE_IDS = [
+  'ceramic-coating',
+  'windshield-protection',
+  'chrome-delete',
+  'vinyl-wrap',
+] as const;
 
 export const vehicleIdSchema = z.enum(VEHICLE_IDS);
-export const ppfKitSchema = z.enum(PPF_KITS);
+export const paintFinishSchema = z.enum(PAINT_FINISHES);
+export const ppfPackageSchema = z.enum(PPF_PACKAGES);
+export const ppfAddonSchema = z.enum(PPF_ADDONS);
 export const ppfFinishSchema = z.enum(PPF_FINISHES);
-export const tintFilmSchema = z.enum(TINT_FILMS);
+export const tintClassSchema = z.enum(TINT_CLASSES);
 export const vltSchema = z.union(VLT_VALUES.map((v) => z.literal(v)));
+export const serviceIdSchema = z.enum(SERVICE_IDS);
 
 export type VehicleId = z.infer<typeof vehicleIdSchema>;
-export type PpfKit = z.infer<typeof ppfKitSchema>;
+export type PaintFinish = z.infer<typeof paintFinishSchema>;
+export type PpfPackage = z.infer<typeof ppfPackageSchema>;
+export type PpfAddon = z.infer<typeof ppfAddonSchema>;
 export type PpfFinish = z.infer<typeof ppfFinishSchema>;
-export type TintFilm = z.infer<typeof tintFilmSchema>;
+export type TintClass = z.infer<typeof tintClassSchema>;
 export type Vlt = (typeof VLT_VALUES)[number];
-
-export const configurationSchema = z.object({
-  vehicle: vehicleIdSchema,
-  paint: z.string().min(1),
-  ppf: z.object({ kit: ppfKitSchema, finish: ppfFinishSchema }),
-  tint: z.object({
-    film: tintFilmSchema,
-    windshield: vltSchema,
-    frontSide: vltSchema,
-    rearSide: vltSchema,
-    rearWindshield: vltSchema,
-  }),
-});
-export type Configuration = z.infer<typeof configurationSchema>;
+export type TintZone = (typeof TINT_ZONES)[number];
+export type ServiceId = z.infer<typeof serviceIdSchema>;
 
 export const hexColorSchema = z
   .string()
-  .regex(/^#[0-9a-fA-F]{6}$/, 'Use a 6-digit hex color, e.g. #1a2b3c');
+  .regex(/^#[0-9a-fA-F]{6}$/, 'Use a 6-digit hex color, e.g. #1a2b3c')
+  .transform((v) => v.toLowerCase());
 
-export const paintSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  hex: hexColorSchema,
-});
-export type Paint = z.infer<typeof paintSchema>;
+/** Catalog paint by id, or "Match my car" custom colour. */
+export const paintChoiceSchema = z.union([
+  z.object({ id: z.string().min(1) }),
+  z.object({ custom: z.literal(true), hex: hexColorSchema, finish: paintFinishSchema }),
+]);
+export type PaintChoice = z.infer<typeof paintChoiceSchema>;
 
-export const filmSchema = z.object({
-  id: tintFilmSchema,
-  enabled: z.boolean(),
-  name: z.string().min(1),
-  subtitle: z.string(),
-  specs: z.array(z.object({ label: z.string().min(1), value: z.string().min(1) })),
+export const configurationSchema = z.object({
+  vehicle: vehicleIdSchema,
+  paint: paintChoiceSchema,
+  ppf: z.object({
+    package: ppfPackageSchema,
+    finish: ppfFinishSchema,
+    addons: z.array(ppfAddonSchema),
+  }),
+  tint: z.object({
+    /** Tenant tint product (→ render class). */
+    productId: z.string().min(1).nullable(),
+    windshield: vltSchema.nullable(),
+    visorStrip: z.boolean(),
+    frontSide: vltSchema.nullable(),
+    rearSide: vltSchema.nullable(),
+    rearWindshield: vltSchema.nullable(),
+    sunroof: z.union([vltSchema, z.null(), z.literal('follow-rear')]),
+  }),
+  services: z.array(z.object({ id: serviceIdSchema, tier: z.string().min(1).optional() })),
 });
-export type Film = z.infer<typeof filmSchema>;
+export type Configuration = z.infer<typeof configurationSchema>;
 
 export const MEMBERSHIP_ROLES = ['owner', 'staff'] as const;
 export type MembershipRole = (typeof MEMBERSHIP_ROLES)[number];
