@@ -22,6 +22,9 @@ export type ShadedZone = 'windshield' | 'frontSide' | 'rearSide' | 'rearWindshie
 export interface ConfiguratorState {
   config: Configuration;
   step: Step;
+  /** True once the first vehicle has been drawn (poster crossfade, prefetch timing). */
+  viewerReady: boolean;
+  setViewerReady(): void;
   /** Contact form values while the visitor moves between steps. Memory only, never in the URL. */
   contactDraft: LeadFormValues | null;
   setContactDraft(values: LeadFormValues | null): void;
@@ -68,6 +71,8 @@ export function createConfiguratorStore(initial: Configuration, step: Step = 've
       return {
         config: initial,
         step,
+        viewerReady: false,
+        setViewerReady: () => set({ viewerReady: true }),
         contactDraft: null,
         setContactDraft: (values) => set({ contactDraft: values }),
         setVehicle: (vehicle) => patch((c) => ({ ...c, vehicle })),

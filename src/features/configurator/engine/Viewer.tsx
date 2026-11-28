@@ -1,6 +1,6 @@
 import { ContactShadows, PerformanceMonitor, useGLTF } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
-import { Suspense, useCallback, useRef, useState } from 'react';
+import { Suspense, useCallback, useState } from 'react';
 import { NeutralToneMapping } from 'three';
 
 import { type TenantCatalog } from '@/features/catalog/types';
@@ -19,32 +19,20 @@ import { VehicleModel } from './VehicleModel';
 
 const BACKGROUND = '#0b0c0e';
 
-/** Preload the other vehicles once the first one is on screen (PLAN §6.4). */
-function preloadOthers(current: string) {
-  const run = () => {
-    for (const v of Object.values(VEHICLES))
-      if (v.modelUrl !== current) useGLTF.preload(v.modelUrl);
-  };
-  if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 4000 });
-  else setTimeout(run, 1500);
-}
-
 function Scene({ catalog, preset }: { catalog: TenantCatalog; preset?: CameraPreset }) {
   const vehicleId = useConfigurator((s) => s.config.vehicle);
   const vehicle = VEHICLES[vehicleId];
   const glassEnv = useStudioEnvironment();
   const [bounds, setBounds] = useState<Bounds | null>(null);
-  const preloaded = useRef(false);
+  const setViewerReady = useConfigurator((s) => s.setViewerReady);
 
+  // Other vehicles are prefetched by the vehicle step (prefetch.ts), not here.
   const onReady = useCallback(
     (b: Bounds) => {
       setBounds(b);
-      if (!preloaded.current) {
-        preloaded.current = true;
-        preloadOthers(vehicle.modelUrl);
-      }
+      setViewerReady();
     },
-    [vehicle.modelUrl],
+    [setViewerReady],
   );
 
   return (

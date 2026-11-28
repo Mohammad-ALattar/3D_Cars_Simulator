@@ -18,6 +18,7 @@ export function OptionCard({
   leading,
   trailing,
   className,
+  onIntent,
 }: {
   type: 'radio' | 'checkbox';
   name: string;
@@ -29,9 +30,12 @@ export function OptionCard({
   leading?: ReactNode;
   trailing?: ReactNode;
   className?: string;
+  /** Pointer hover or keyboard focus: the visitor is considering this option. */
+  onIntent?: () => void;
 }) {
   return (
     <label
+      onPointerEnter={onIntent}
       className={cn(
         'group relative flex cursor-pointer items-center gap-3 rounded-[var(--radius)] border bg-white/70 p-3 transition-colors',
         'hover:border-neutral-400 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-[var(--ring)]',
@@ -45,6 +49,7 @@ export function OptionCard({
         value={value}
         checked={checked}
         onChange={onChange}
+        onFocus={onIntent}
         className="sr-only"
       />
       {leading}
