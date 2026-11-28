@@ -124,22 +124,23 @@ Stepper: **Vehicle → Paint → PPF → Tint → Summary → Contact form → S
 
 ### 6.2 State shape
 
-```ts
-type VehicleId = 'coupe' | 'suv' | 'pickup';
-type PpfKit = 'none' | 'partial-front' | 'full-front' | 'full-car';
-type PpfFinish = 'gloss' | 'matte';                 // replaces legacy "Other PPF color"
-type TintFilm = 'standard' | 'ceramic' | 'ceramic-i3' | 'air-ceramic-i3';
-type Vlt = 5 | 20 | 35 | 50 | 70 | 100;             // 100 = no tint
+The catalog and configuration shapes are defined in **[docs/CATALOG.md](CATALOG.md) §5** (paints with finishes + custom colour, PPF packages + add-ons + finish, tint products → render classes, shades per zone, visor strip, sunroof, services). Code: `src/config/domain.ts` (types + zod), `src/features/catalog/` (defaults, overrides merge, selectors).
 
+```ts
 interface Configuration {
   vehicle: VehicleId;
-  paint: string;                                    // paint color id from catalog
-  ppf: { kit: PpfKit; finish: PpfFinish };
-  tint: { film: TintFilm; windshield: Vlt; frontSide: Vlt; rearSide: Vlt; rearWindshield: Vlt };
+  paint: { id: string } | { custom: true; hex: string; finish: PaintFinish };
+  ppf: { package: PpfPackage; finish: PpfFinish; addons: PpfAddon[] };
+  tint: { productId: string | null; windshield: Vlt | null; visorStrip: boolean;
+          frontSide: Vlt | null; rearSide: Vlt | null; rearWindshield: Vlt | null;
+          sunroof: Vlt | null | 'follow-rear' };
+  services: { id: ServiceId; tier?: string }[];
 }
 ```
 
-IDs are string-literal unions shared by UI, 3D, DB, and email. **There is no separate numeric mapping layer** (legacy bug source, §10).
+IDs are string-literal unions shared by UI, 3D, DB, and email. **There is no separate numeric mapping layer** (legacy bug source, §10). The URL holds the whole configuration (`src/features/configurator/state/url.ts`), validated field by field against the tenant's catalog.
+
+**Rendered in v1:** paints (all four finishes + custom picker), PPF `partial-front` / `full-front` / `full-body` + gloss/matte finish, tint classes, shades and zones (incl. visor strip, sunroof). **Listed only (summary + lead):** `track` (renders as `full-front` until a vehicle defines A-pillar/rocker regions), PPF add-ons, services.
 
 ### 6.3 Vehicle config registry
 One file per vehicle in `src/features/vehicles/` (plain data, shared by the asset pipeline, tests and engine). The engine is generic and contains no `if (vehicle === ...)`.
@@ -181,7 +182,7 @@ export const suv = {
 - On load, bind zones once to `Map<zone, Mesh[]>` and create materials **once**: one paint material, one PPF material, one glass `ShaderMaterial` per glass zone.
 - Changes only update existing materials (`color.set`, `uniforms.alpha.value`, `roughness` for matte PPF) and call `invalidate()`. No material creation in effects or render.
 - `<Canvas frameloop="demand" dpr={[1, 2]}>`, `PerformanceMonitor` to drop dpr on weak devices.
-- Lighting: self-hosted 1k HDR via `<Environment files=...>` + `ContactShadows` (frames={1}). No `Stage`, no real-time shadow maps, no external HDR CDN.
+- Lighting: one baked "night studio" PMREM (`engine/studio.ts`): the self-hosted CC0 1k HDR at low intensity + a neutral fill dome + softbox strips (overhead and side lines give dark gloss paint its form), baked once per mount, shared by paint and the glass shader. Khronos PBR Neutral tone mapping keeps catalogue colours true. `ContactShadows` (frames={1}). No `Stage`, no real-time shadow maps, no external HDR CDN.
 - Dispose geometries/materials/textures when switching vehicles.
 - After first model load, preload the other two on `requestIdleCallback`.
 - Real loading progress (`useProgress`) with a branded loader; error boundary for model load failure with retry.
@@ -214,8 +215,9 @@ domains     { id, tenantId, host (unique), verifiedAt }                      // 
 users       // owned by Better Auth, plus platformRole: 'super_admin' | null
 memberships { userId, tenantId, role: 'owner'|'staff' }                       // PK (userId, tenantId)
 invitations { id, tenantId, email, role, tokenHash, expiresAt, acceptedAt, revokedAt, invitedBy, createdAt }
-catalog     { tenantId (PK), vehicles text[], ppfKits text[], paints jsonb[] { id, name, hex },
-              films jsonb[] { id: TintFilm, enabled, name, subtitle, specs: { label, value }[] } }
+catalog     { tenantId (PK), overrides jsonb (CatalogOverrides), updatedAt }
+              // ONLY the tenant's differences from the platform default catalog
+              // (src/features/catalog/defaults.ts, versioned); merged on read (CATALOG.md §5)
 galleryImages { id, tenantId, url, thumbUrl, width, height, caption, vehicle, sortOrder, createdAt }
 leads       { id, tenantId, status, customer jsonb { fullName, email, phone, zip },
               vehicleInfo jsonb { year, make, model }, configuration jsonb (Configuration),
@@ -228,7 +230,9 @@ platformLeads { id, name, email, company, message, createdAt }               // 
 - `configuration` is validated with the same zod schema as the client before insert.
 - Every dashboard query is scoped by the session's `tenantId` (one helper `requireTenant()`; no raw queries without it). Admin routes use `requireSuperAdmin()`. Suspended tenants: the site shows an "unavailable" page and the lead action rejects.
 - Invitation tokens are stored hashed (only the email link holds the raw token).
-- One `paints` source of truth: the swatch hex **is** the 3D color (legacy had mismatched values).
+- One `paints` source of truth: the swatch hex **is** the 3D colour (legacy had mismatched values). Enforced by the dev paint strip (`/dev/paint-strip`): gloss renders within ΔE ≈ 2 of the swatch on average.
+- Invalid stored overrides are logged and ignored (the tenant gets the defaults, never a broken configurator).
+- Leads store the resolved configuration **and** display names at submit time (a later rename must not change old leads).
 
 ### Lead submission (server action)
 `submitLead(input)` → Turnstile verify → zod parse → resolve tenant from host (never from the client payload) → insert lead → upload snapshot to R2 → send tenant email + customer confirmation (Resend) → return `{ ok, leadId }`. Errors return typed results, not thrown strings.
