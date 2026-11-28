@@ -142,31 +142,39 @@ interface Configuration {
 IDs are string-literal unions shared by UI, 3D, DB, and email. **There is no separate numeric mapping layer** (legacy bug source, §10).
 
 ### 6.3 Vehicle config registry
-One file per vehicle. The engine is generic and contains no `if (vehicle === ...)`.
+One file per vehicle in `src/features/vehicles/` (plain data, shared by the asset pipeline, tests and engine). The engine is generic and contains no `if (vehicle === ...)`.
 
 ```ts
-export const bronco = {
+export const suv = {
   id: 'suv',
   label: 'SUV',
-  model: { url: '/models/bronco.v1.glb', scale: 1, rotationY: Math.PI, offsetY: -0.5 },
+  source: 'legacy/public/Ford_Bronco_(Mk6)_(U725)_4door_Raptor_2022-LP2.glb', // read-only, §9
+  modelUrl: '/models/suv.v1.glb',
+  forward: [0, 0, -1],                     // object-space forward axis
   zones: {
-    paint: [/* exact mesh names */],
-    trim: { black: [/* ... */], carbon: [/* ... */] },
+    paint: ['body', 'door', 'PPF-1', /* … paint-material meshes only */],
     glass: {
       windshield: ['window_front'],
       frontSide: ['window_side'],
       rearSide: ['windowglass_black-1', 'windowglass_black-2', 'windowglass_black-3', 'windowglass_black-4'],
       rearWindshield: ['window_rear'],
     },
-    ppf: { 'partial-front': ['ppf-1'], 'full-front': ['ppf-1', 'ppf-2', 'rear_view_mirror_body'] },
+    plate: ['LicPlate01__LicPlate_white', /* … */], // blanked by the pipeline, kept named
   },
-  cameras: { overview: {...}, front: {...}, side: {...}, interior: {...} },
+  ppf: {                                    // object-space clip planes along `forward`
+    'partial-front': { from: 1.567 },       // hood front edge − 0.5 m
+    'full-front': { from: 0.947 },          // fender/door seam
+  },
+  hidden: ['logo_raptor', 'logo_rear_02'],  // brand marks, removed by the pipeline (white-label)
 } satisfies VehicleConfig;
 ```
 
-- **Exact mesh-name lists, no substring/keyword matching.** Extract the names from the legacy `useWindowElements.tsx` and `utils/bodyKit.ts`, then verify each one against the GLB. A dev-only script lists the mesh names of a GLB.
-- `full-car` PPF = `zones.paint` (never glass).
-- Add a test that fails if any configured mesh name is missing from its GLB.
+- **Exact, stable node names only**: the source node name, or `{node}__{material}` from the pipeline's split step. Never three.js index names (`…_0_12`), never substring/keyword matching. `pnpm assets:inspect {vehicle}` lists the names.
+- **PPF is region-based, paint only.** A kit = every `zones.paint` mesh, clipped in object space: a fragment is covered when `dot(position, forward) >= ppf[kit].from`. `full-car` = all paint, no clip. PPF never applies to glass, chrome, matte metal or trim. Planes are measured per model (partial-front: 0.5 m behind the hood's front edge; full-front: the fender/door seam) and checked with highlight renders.
+- Glass zones cover every tinted pane; extra panes join an existing zone (the pickup's sunroof `window_top` follows `rearSide`).
+- No `trim` zone (YAGNI): the models' own trim materials are kept.
+- Camera presets are derived from the model's bounds and `forward`; per-vehicle overrides only if a preset looks wrong (the interior camera, §6.5, is Phase 4).
+- `tests/unit/vehicle-registry.test.ts` fails if a registry name is missing or ambiguous in the built GLB, a brand mark survived, a paint mesh isn't paint material, or a §9 budget is exceeded.
 
 ### 6.4 Rendering rules
 - `useGLTF(url)` → **clone the scene** per mount. Never mutate the cached scene.
@@ -227,19 +235,33 @@ platformLeads { id, name, email, company, message, createdAt }               // 
 
 ## 9. Assets
 
-- Delete `*-LP.glb` duplicates (~43MB, unused).
-- Optimize with `@gltf-transform/cli` as a script: `optimize --compress meshopt --texture-compress webp`, plus `simplify` on parts never seen (underbody, hidden interior). **Budget: < 4MB and < 250k triangles per vehicle.** Measure before/after and record them in the PR.
+**Quality over triangle count.** No simplification of paint, glass, or any visible exterior mesh (meshoptimizer simplification visibly smears shading on these models, even at its default error). A normal-aware simplifier may be tried on interior/underbody meshes only, accepted only if a before/after render diff passes.
+
+**Budgets (per model):**
+- Size ≤ 4.5 MB (meshopt), served with brotli and `Cache-Control: public, max-age=31536000, immutable`.
+- Draw calls ≤ 120 (`renderer.info.render.calls`).
+- Frame: 60 fps desktop, ≥ 30 fps on a mid-range phone (measured and reported, not assumed).
+
+**Pipeline** (`pnpm assets:build`, `scripts/assets/` (see its README), sources read-only from `legacy/public`; the stock `optimize` command merges meshes and destroys the names the registry binds to):
+1. **Split** every multi-primitive mesh into one node per material, named `{node}__{material}`. These are the stable names the registry uses (three.js keeps `__`; it strips `.` `:` `/` `[` `]`). Index-suffixed names three.js generates for primitives (`…_0_12`) are never used.
+2. **Strip transmission**: `KHR_materials_transmission`/`volume` → plain alpha-blended material, so three.js never runs the transmission pass (it re-renders the opaque scene; the SUV went from 1.63M to 0.83M triangles per frame). Glass zones get the tint `ShaderMaterial` at runtime anyway.
+3. **Remove `hidden`** nodes (brand marks: logos, badges, model text) listed in the vehicle config (white-label, D1).
+   Licence plates keep their geometry and name but get one blank material (the tenant's name may be printed later).
+4. **Join** everything that is not a registry mesh by material (`flatten` + `join` with a filter); registry meshes stay named and unjoined. No `instance()`: `EXT_mesh_gpu_instancing` rendered the coupe wheels wrong.
+5. **Pack**: lossless `weld`, `prune`, meshopt compression, WebP textures. Output: versioned `public/models/{vehicle}.v{n}.glb`.
+
+The build fails if any registry or `hidden` name is missing from its source model; the mesh-name test (§6.3) checks the built files.
+
 - Prefer Meshopt over Draco (faster decode, good on mobile). drei's `useGLTF` supports it.
-- Versioned filenames (`bronco.v1.glb`) + `Cache-Control: public, max-age=31536000, immutable`.
 - Replace `bgImage.svg` / `bgMobileScreen.svg` (1.6MB raster-in-SVG each) with AVIF/WebP, or drop them in favor of the studio scene.
 
-Current measurements (uncompressed, no Draco/Meshopt):
+Measurements (2026-11-28, headless Chromium, glass zones on a stand-in shader):
 
-| Model | Size | Triangles | Meshes |
-|---|---|---|---|
-| Car.glb (Coupe) | 13.3MB | 294k | 28 (58 materials) |
-| Bronco LP2 (SUV) | 20.6MB | 764k | 151 |
-| Sierra LP2 (Pickup) | 22.1MB | 607k | 171 |
+| Model | Source | Built (meshopt) | Brotli | Draw calls | Triangles / frame |
+|---|---|---|---|---|---|
+| Coupe (`Car.glb`) | 13.3MB, 294k tris, 110 meshes | 2.44MB, 292k, 55 meshes | 1.67MB | 131 → 62 | 309k → 304k |
+| SUV (Bronco LP2) | 20.6MB, 764k tris, 157 meshes | 3.57MB, 754k, 37 meshes | 2.06MB | 342 → 43 | 1.63M → 0.83M |
+| Pickup (Sierra LP2) | 22.1MB, 607k tris, 178 meshes | 3.42MB, 573k, 37 meshes | 1.92MB | 383 → 40 | 1.28M → 0.63M |
 
 ## 10. Legacy bugs — do NOT port these
 
@@ -268,7 +290,7 @@ Estimates are rough guesses for one developer, not measured.
 - Asset pipeline (§9), vehicle registry (§6.3) with mesh-name test.
 - Viewer per §6.4, Zustand store, URL sync, stepper UI desktop + mobile.
 - Summary + lead form + `submitLead` + Resend emails.
-- ✅ Each model < 4MB. Changing any option creates zero new materials (verify with `renderer.info.programs`). Lead appears in DB with the exact configuration. Lighthouse mobile performance ≥ 80 on `/configure`.
+- ✅ Each model within the §9 budgets (size, draw calls, fps measured on desktop and a mid-range phone). Changing any option creates zero new materials (verify with `renderer.info.programs`). Lead appears in DB with the exact configuration. Lighthouse mobile performance ≥ 80 on `/configure`.
 
 **Phase 3 — Sites + dashboard (≈1.5 weeks)**
 - Platform pages §5 with the scroll-driven hero. Tenant pages §5.
