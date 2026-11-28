@@ -1,0 +1,10 @@
+legacy/
+node_modules/
+.next/
+drizzle/
+pnpm-lock.yaml
+playwright-report/
+test-results/
+.mail/
+docs/
+src/db/schema/auth.ts

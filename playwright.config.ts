@@ -1,0 +1,56 @@
+import { defineConfig, devices } from '@playwright/test';
+
+import { E2E_HOST, E2E_PORT } from './tests/e2e/fixtures';
+
+/**
+ * E2E against `next dev` (NODE_ENV=development): the .mail/ dev transport is impossible in
+ * production by design (env.ts), and the invite test reads its link from there.
+ * Requires Postgres migrated (`pnpm db:up && pnpm db:migrate`); global setup seeds the rest.
+ */
+const PORT = E2E_PORT;
+const isCI = Boolean(process.env.CI);
+
+export default defineConfig({
+  testDir: './tests/e2e',
+  globalSetup: './tests/e2e/global-setup.ts',
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: isCI,
+  retries: isCI ? 1 : 0,
+  reporter: isCI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  use: {
+    baseURL: `http://${E2E_HOST}:${PORT}`,
+    trace: 'retain-on-failure',
+  },
+  projects: [
+    {
+      name: 'chromium',
+      use: {
+        ...devices['Desktop Chrome'],
+        // The e2e root domain and its tenant subdomains resolve to loopback on every OS/CI runner.
+        launchOptions: {
+          args: [`--host-resolver-rules=MAP ${E2E_HOST} 127.0.0.1, MAP *.${E2E_HOST} 127.0.0.1`],
+        },
+      },
+    },
+  ],
+  webServer: {
+    // Dedicated port so an unrelated local server on :3000 is never reused by mistake.
+    command: `pnpm exec next dev --port ${PORT}`,
+    // Port check: http://localhost is an unknown host here and correctly 404s.
+    port: PORT,
+    // A non-localhost root (like production). `next dev` builds request.url from its bind origin
+    // (http://localhost:PORT) and relativizes proxy redirects to that origin, so a localhost root
+    // would turn the www → apex 308 into a loop. Production (real Host) is unaffected.
+    env: {
+      BETTER_AUTH_URL: `http://${E2E_HOST}:${PORT}`,
+      PLATFORM_ROOT_DOMAIN: `${E2E_HOST}:${PORT}`,
+    },
+    // Opt-in only: reusing an unknown server on this port would test the wrong app.
+    reuseExistingServer: process.env.E2E_REUSE_SERVER === '1',
+    timeout: 180_000,
+    stdout: 'pipe',
+  },
+});
