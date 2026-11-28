@@ -10,7 +10,7 @@ export const suv = {
   id: 'suv',
   label: 'SUV',
   source: 'legacy/public/Ford_Bronco_(Mk6)_(U725)_4door_Raptor_2022-LP2.glb',
-  modelUrl: '/models/suv.v2.glb',
+  modelUrl: '/models/suv.v3.glb',
   forward: [0, 0, -1],
   zones: {
     paint: [

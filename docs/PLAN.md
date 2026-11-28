@@ -253,7 +253,9 @@ platformLeads { id, name, email, company, message, createdAt }               // 
    Licence plates keep their geometry and name but get one blank material (the tenant's name may be printed later).
    **Texture edits** (`textureEdits[]` in the vehicle config): brand marks baked into textures that customers can see (tyre sidewall lettering, caliper lettering, dashboard screen) are painted out on the pipeline's copy (colour, border-median or radial-median fill over a UV rect/annulus). Each edit is checked with UV-usage overlays and before/after close-ups.
 4. **Join** everything that is not a registry mesh by material (`flatten` + `join` with a filter); registry meshes stay named and unjoined. No `instance()`: `EXT_mesh_gpu_instancing` rendered the coupe wheels wrong.
-5. **Pack**: lossless `weld`, `prune`, meshopt compression, WebP textures. Output: versioned `public/models/{vehicle}.v{n}.glb`.
+5. **Pack**: lossless `weld`, `prune`, meshopt compression, **KTX2 textures** (Basis Universal, encoded with Khronos KTX-Software `ktx create`): ETC1S for colour and ORM (and emissive), UASTC + zstd for normal maps; they stay compressed on the GPU. The Basis transcoder is self-hosted under `/basis/`. Output: versioned `public/models/{vehicle}.v{n}.glb`.
+
+   KTX2 vs WebP (2026-11-28, coupe; the SUV and pickup have no textures): 17 textures, 470 KiB WebP → 694 KiB ETC1S (q128; q255 was 1003 KiB with no visible gain); model 2.42 → 2.65 MB. GPU memory for those textures ≈ 38 MB (WebP decoded to RGBA8 + mips) → ≈ 5–9 MB. Close-up renders (wheel, headlight, dashboard) vs WebP: mean |Δ| 0.3–0.9 / 255, ≤ 0.54 % of pixels > 24 / 255, no visible difference. No model has normal or ORM maps today.
 
 The build fails if any registry or `hidden` name is missing from its source model; the mesh-name test (§6.3) checks the built files.
 

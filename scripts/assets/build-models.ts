@@ -6,10 +6,11 @@
  *
  * Steps: split multi-primitive meshes into `{node}__{material}` nodes → strip transmission →
  * remove `hidden` brand marks → blank licence plates → join everything outside the registry by
- * material → weld (lossless), prune, meshopt, WebP. No simplification, no instancing (see README).
+ * material → weld (lossless), prune, KTX2 textures (ktx2-textures.ts), meshopt. No simplification, no instancing (see README).
  * Fails on: missing source file, registry/hidden name not found, registry mesh lost, budget exceeded.
  */
 import { existsSync, statSync } from 'node:fs';
+import { copyFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -20,22 +21,14 @@ import {
   type Texture,
 } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, type Transmission } from '@gltf-transform/extensions';
-import {
-  dedup,
-  flatten,
-  join,
-  meshopt,
-  prune,
-  textureCompress,
-  weld,
-} from '@gltf-transform/functions';
+import { dedup, flatten, join, meshopt, prune, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
-import sharp from 'sharp';
 
 import { type VehicleId } from '@/config/domain';
 import { VEHICLES, type VehicleConfig } from '@/features/vehicles';
 
 import { BUDGET, registryNames } from './budget';
+import { checkKtxTool, encodeTexturesKtx2, KtxToolError } from './ktx2-textures';
 import { splitMultiPrimitiveMeshes } from './lib';
 import { applyTextureEdit, decode, encodePng } from './texture-edits';
 
@@ -177,9 +170,9 @@ async function buildVehicle(io: NodeIO, vehicle: VehicleConfig) {
     join({ keepNamed: false, filter: (node) => !keep.has(node.getName()) }),
     weld(),
     prune(),
-    textureCompress({ encoder: sharp, targetFormat: 'webp' }),
-    meshopt({ encoder: MeshoptEncoder, level: 'high' }),
   );
+  const ktx2 = await encodeTexturesKtx2(doc);
+  await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high' }));
 
   const after = meshNodesByName(doc);
   const lost = registry.filter((n) => !after.has(n));
@@ -210,7 +203,8 @@ async function buildVehicle(io: NodeIO, vehicle: VehicleConfig) {
   }
   console.log(
     `${vehicle.id.padEnd(7)} ${(bytes / 1e6).toFixed(2)} MB, ${primitives} primitives ` +
-      `(split ${split}, transmission stripped ${stripped}, hidden ${vehicle.hidden.length}, texture edits ${edited}) → public${vehicle.modelUrl}`,
+      `(split ${split}, transmission stripped ${stripped}, hidden ${vehicle.hidden.length}, texture edits ${edited}, ` +
+      `KTX2 ${ktx2.count} [ETC1S ${ktx2.etc1s}, UASTC ${ktx2.uastc}] ${(ktx2.bytesBefore / 1024).toFixed(0)} → ${(ktx2.bytesAfter / 1024).toFixed(0)} KiB) → public${vehicle.modelUrl}`,
   );
 }
 
@@ -219,6 +213,8 @@ async function main() {
   const unknown = requested.filter((id) => !(id in VEHICLES));
   if (unknown.length) throw new BuildError(`Unknown vehicle(s): ${unknown.join(', ')}`);
 
+  console.log(`KTX-Software: ${await checkKtxTool()}`);
+  await copyBasisTranscoder();
   await MeshoptDecoder.ready;
   await MeshoptEncoder.ready;
   const io = new NodeIO()
@@ -233,6 +229,17 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  console.error(error instanceof BuildError ? `\n✖ ${error.message}\n` : error);
+  console.error(
+    error instanceof BuildError || error instanceof KtxToolError ? `\n✖ ${error.message}\n` : error,
+  );
   process.exitCode = 1;
 });
+
+/** Self-host three's Basis transcoder (KTX2Loader) at /basis/: no external CDN (PLAN §6.4). */
+async function copyBasisTranscoder() {
+  const from = path.join(ROOT, 'node_modules/three/examples/jsm/libs/basis');
+  const to = path.join(ROOT, 'public/basis');
+  await mkdir(to, { recursive: true });
+  for (const file of ['basis_transcoder.js', 'basis_transcoder.wasm'])
+    await copyFile(path.join(from, file), path.join(to, file));
+}

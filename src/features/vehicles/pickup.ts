@@ -12,7 +12,7 @@ export const pickup = {
   id: 'pickup',
   label: 'Pickup',
   source: 'legacy/public/GMC_Sierra_(Mk5f)_1500_CrewCab_ShortBox_2022-LP2.glb',
-  modelUrl: '/models/pickup.v2.glb',
+  modelUrl: '/models/pickup.v3.glb',
   forward: [0, 0, -1],
   zones: {
     paint: [
