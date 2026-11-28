@@ -182,9 +182,9 @@ export const suv = {
 - On load, bind zones once to `Map<zone, Mesh[]>` and create materials **once**: one paint material, one PPF material, one glass `ShaderMaterial` per glass zone.
 - Changes only update existing materials (`color.set`, `uniforms.alpha.value`, `roughness` for matte PPF) and call `invalidate()`. No material creation in effects or render.
 - `<Canvas frameloop="demand" dpr={[1, 2]}>`, `PerformanceMonitor` to drop dpr on weak devices.
-- Lighting: one baked "night studio" PMREM (`engine/studio.ts`): the self-hosted CC0 1k HDR at low intensity + a neutral fill dome + softbox strips (overhead and side lines give dark gloss paint its form), baked once per mount, shared by paint and the glass shader. Khronos PBR Neutral tone mapping keeps catalogue colours true. `ContactShadows` (frames={1}). No `Stage`, no real-time shadow maps, no external HDR CDN.
+- Lighting: one baked "night studio" PMREM (`engine/studio.ts`): the CC0 1k HDR at low intensity + a neutral fill dome + softbox strips (overhead and side lines give dark gloss paint its form), shared by paint and the glass shader. Baked at **build time** (`pnpm assets:bake-env`) into `public/env/studio.v{n}.ktx2` (RGBA16F cube with its prefiltered mips, zstd); the browser only uploads it (no HDR download, no PMREM passes). Khronos PBR Neutral tone mapping keeps catalogue colours true. `ContactShadows` (frames={1}). No `Stage`, no real-time shadow maps, no external HDR CDN.
 - Dispose geometries/materials/textures when switching vehicles.
-- After first model load, preload the other two on `requestIdleCallback`.
+- Prefetch other vehicles (network only, into the HTTP cache) only while the vehicle step is open (after the first model is on screen, when idle) or on hover/focus of a vehicle option. Never when `navigator.connection.saveData` is true or `effectiveType` is `slow-2g`/`2g`/`3g` (`configurator/prefetch.ts`).
 - Real loading progress (`useProgress`) with a branded loader; error boundary for model load failure with retry.
 - Tint film type affects rendering: ceramic = slightly lower reflectance/clearer tint color than standard.
 
@@ -242,7 +242,7 @@ platformLeads { id, name, email, company, message, createdAt }               // 
 **Quality over triangle count.** No simplification of paint, glass, or any visible exterior mesh (meshoptimizer simplification visibly smears shading on these models, even at its default error). A normal-aware simplifier may be tried on interior/underbody meshes only, accepted only if a before/after render diff passes.
 
 **Budgets (per model):**
-- Size ≤ 4.5 MB (meshopt), served with brotli and `Cache-Control: public, max-age=31536000, immutable`.
+- Size ≤ 4.5 MB (meshopt), served with `Cache-Control: public, max-age=31536000, immutable`. Brotli is a deployment task (§13): `next start` does not compress `.glb`, and Vercel does not document `model/gltf-binary` as compressible.
 - Draw calls ≤ 120 (`renderer.info.render.calls`).
 - Frame: 60 fps desktop, ≥ 30 fps on a mid-range phone (measured and reported, not assumed).
 
@@ -295,7 +295,7 @@ Estimates are rough guesses for one developer, not measured.
 - Asset pipeline (§9), vehicle registry (§6.3) with mesh-name test.
 - Viewer per §6.4, Zustand store, URL sync, stepper UI desktop + mobile.
 - Summary + lead form + `submitLead` + Resend emails.
-- ✅ Each model within the §9 budgets (size, draw calls, fps measured on desktop and a mid-range phone). Changing any option creates zero new materials (verify with `renderer.info.programs`). Lead appears in DB with the exact configuration. Lighthouse mobile performance ≥ 80 on `/configure`.
+- ✅ Each model within the §9 budgets (size, draw calls, fps measured on desktop and a mid-range phone; the phone measurement is deferred to the pre-launch checklist, §13). Changing any option creates zero new materials (verify with `renderer.info.programs`). Lead appears in DB with the exact configuration. Lighthouse mobile performance ≥ 80 on `/configure`.
 
 **Phase 3 — Sites + dashboard (≈1.5 weeks)**
 - Platform pages §5 with the scroll-driven hero. Tenant pages §5.
@@ -313,3 +313,10 @@ Estimates are rough guesses for one developer, not measured.
 All earlier questions are resolved (D8–D13). Still to decide before the related phase:
 - Platform name and domain (D8), needed before deploying to production.
 - Billing provider and plans (D11), not before Phase 4.
+
+## 13. Pre-launch checklist
+
+Must be done (and reported) before the first production launch:
+- **Phone performance:** measure the §9 frame budget (≥ 30 fps) on a real iPhone (15 Plus, Safari) and a mid-range Android (Chrome), on a preview deployment with `?perf=1`: each vehicle, a heavy build (matte full-front PPF + ceramic tint), 10 s idle and 10 s orbiting; report fps 10 s, p95 frame time, draw calls, triangles and dpr.
+- **Models on the CDN (deployment):** move `public/models/*` to Cloudflare R2 behind a CDN, versioned names and `Cache-Control: public, max-age=31536000, immutable` kept, served with brotli. Verify with `curl -sI -H "Accept-Encoding: br" <model url>` → `Content-Encoding: br`.
+- **Model licences:** resolve the "unknown" licences in ASSETS.md (blocks launch).

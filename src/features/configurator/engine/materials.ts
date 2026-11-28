@@ -151,7 +151,10 @@ void main() {
   vec3 V = normalize(cameraPosition - vWorldPos);
   float NoV = clamp(dot(N, V), 0.0, 1.0);
   float fresnel = uF0 + (1.0 - uF0) * pow(1.0 - NoV, 5.0);
-  vec3 reflection = textureLod(envMap, reflect(-V, N), 0.0).rgb * uEnvIntensity;
+  // The baked studio cube is stored mirrored in X (three flips X for non-render-target cubes in
+  // its own materials; this shader samples directly, so it flips too). See bake-studio.ts.
+  vec3 R = reflect(-V, N);
+  vec3 reflection = textureLod(envMap, vec3(-R.x, R.yz), 0.0).rgb * uEnvIntensity;
   // Visor strip: darker top band of the windshield (off on other panes: uVisorFrom = 1e6).
   float opacity = max(uOpacity, step(uVisorFrom, vWorldPos.y) * uVisorOpacity);
   vec3 color = mix(uTint, reflection, fresnel);
@@ -169,7 +172,7 @@ export interface TintMaterial {
 }
 
 /**
- * `envMap` must be a PMREM cube (r187+: PMREMGenerator output, a mipmapped CubeTexture). The material
+ * `envMap` must be the baked studio PMREM cube (use-studio-environment.ts: stored mirrored in X). The material
  * samples its sharpest level for a crisp glass reflection.
  */
 export function createTintMaterial(envMap: Texture | CubeTexture, envIntensity = 1): TintMaterial {

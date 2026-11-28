@@ -1,37 +1,82 @@
-import { useEnvironment } from '@react-three/drei';
-import { useThree } from '@react-three/fiber';
-import { useLayoutEffect, useState } from 'react';
-import { type Texture } from 'three';
+import { useLoader, useThree } from '@react-three/fiber';
+import { useLayoutEffect, useMemo } from 'react';
+import {
+  CompressedCubeTexture,
+  HalfFloatType,
+  LinearFilter,
+  LinearMipmapLinearFilter,
+  LinearSRGBColorSpace,
+  RGBAFormat,
+  type CompressedPixelFormat,
+  type DataTexture,
+  type Texture,
+} from 'three';
+import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 
-import { buildStudioEnvironment } from './studio';
+import { BASIS_TRANSCODER_PATH } from './ktx2';
 
-const ENV_FILE = '/env/studio-1k.v1.hdr';
+/** Pre-baked night-studio PMREM (`pnpm assets:bake-env`, scripts/assets/bake-studio.ts). */
+const ENV_FILE = '/env/studio.v1.ktx2';
+
+interface Level {
+  data: Uint16Array;
+  width: number;
+  height: number;
+}
 
 /**
- * Bakes the night-studio environment (studio.ts), installs it as scene.environment and returns it for
- * the glass tint shader. Creation and disposal live in the SAME effect: with useMemo + effect cleanup,
- * React StrictMode's mount → cleanup → mount would reinstall an already-disposed texture (black).
- * Returns `null` until the first bake.
+ * KTX2Loader returns an uncompressed cube as a flat DataTexture (each level = 6 faces back to back).
+ * Rebuild it as a mipmapped cube three treats exactly like PMREMGenerator output (isPMREMTexture;
+ * base size and max LOD come from image[0].mipmaps). The bake stores the cube mirrored in X, which
+ * three undoes for non-render-target cubes, so materials see the original studio.
  */
-export function useStudioEnvironment(): Texture | null {
-  const gl = useThree((s) => s.gl);
+export function pmremCubeFromKtx2(flat: DataTexture): CompressedCubeTexture {
+  const levels = flat.mipmaps as unknown as Level[];
+  const faces = [0, 1, 2, 3, 4, 5].map((face) => {
+    const mipmaps = levels.map(({ data, width, height }) => {
+      const n = width * height * 4;
+      return { data: data.subarray(face * n, (face + 1) * n), width, height };
+    });
+    return { mipmaps, width: levels[0]!.width, height: levels[0]!.height };
+  });
+  // @types/three allows only compressed formats here; three's cube upload has a raw branch for
+  // RGBAFormat (texImage2D per face and level), which is what this relies on.
+  const cube = new CompressedCubeTexture(
+    faces as unknown as ConstructorParameters<typeof CompressedCubeTexture>[0],
+    RGBAFormat as unknown as CompressedPixelFormat,
+    HalfFloatType,
+  );
+  cube.isPMREMTexture = true;
+  cube.colorSpace = LinearSRGBColorSpace;
+  cube.minFilter = LinearMipmapLinearFilter;
+  cube.magFilter = LinearFilter;
+  cube.generateMipmaps = false;
+  cube.needsUpdate = true;
+  return cube;
+}
+
+/**
+ * Loads the pre-baked studio environment, installs it as scene.environment and returns it for the
+ * glass tint shader (which flips X itself, see materials.ts). Suspends until loaded; the texture
+ * lives for the page (shared cache), so it is not disposed on unmount.
+ */
+export function useStudioEnvironment(): Texture {
   const get = useThree((s) => s.get);
-  const hdr = useEnvironment({ files: ENV_FILE });
-  const [texture, setTexture] = useState<Texture | null>(null);
+  const gl = useThree((s) => s.gl);
+  // Typed as CompressedTexture; for uncompressed vkFormats KTX2Loader returns a DataTexture.
+  const flat = useLoader(KTX2Loader, ENV_FILE, (loader) => {
+    loader.setTranscoderPath(BASIS_TRANSCODER_PATH).detectSupport(gl);
+  }) as unknown as DataTexture;
+  const texture = useMemo(() => pmremCubeFromKtx2(flat), [flat]);
 
   useLayoutEffect(() => {
-    const target = buildStudioEnvironment(gl, hdr);
     const { scene, invalidate } = get();
-    scene.environment = target.texture;
-    // The bake depends on the renderer, which only exists after mount; state carries it to children.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setTexture(target.texture);
+    scene.environment = texture;
     invalidate();
     return () => {
       scene.environment = null;
-      target.dispose();
     };
-  }, [gl, hdr, get]);
+  }, [get, texture]);
 
   return texture;
 }

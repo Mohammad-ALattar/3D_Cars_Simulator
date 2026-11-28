@@ -21,6 +21,10 @@ import {
  * baked ONCE into a single PMREM. It lights every built-in material (scene.environment) and is the
  * reflection source of the glass tint shader, so paint and glass reflect the same studio.
  *
+ * The bake runs at BUILD time (`pnpm assets:bake-env` → public/env/studio.v{n}.ktx2); the browser only
+ * loads the result (use-studio-environment.ts). After changing anything here, re-bake, bump the
+ * version in the file name, and re-check the paint strip.
+ *
  * The strips are what give dark gloss paint its form: long highlight lines along hood, roof, doors
  * and rockers. Car space: Y up, car centred at the origin, ~5 m long along Z.
  */
