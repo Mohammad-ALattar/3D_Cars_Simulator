@@ -1,0 +1,78 @@
+import { z } from 'zod';
+
+/**
+ * Server-side environment. Parsed once at module load; `src/instrumentation.ts` imports this
+ * so a misconfigured deployment fails at boot instead of on the first request.
+ *
+ * Not marked `server-only` because CLI scripts (seed, admin:create, drizzle-kit) import it too.
+ * Never import it from a client component.
+ */
+const emptyToUndefined = (value: unknown) => (value === '' ? undefined : value);
+
+const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+
+    DATABASE_URL: z.url(),
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(20).default(5),
+
+    BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET must be at least 32 characters'),
+    BETTER_AUTH_URL: z.url(),
+
+    PLATFORM_ROOT_DOMAIN: z
+      .string()
+      .min(1)
+      .regex(/^[a-z0-9.-]+(:\d+)?$/, 'PLATFORM_ROOT_DOMAIN must be a bare host, e.g. example.com')
+      .transform((value) => value.toLowerCase()),
+    PLATFORM_NAME: z.string().min(1),
+
+    RESEND_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+    EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().min(3).optional()),
+
+    // Set by Vercel. Previews run on *.vercel.app (no wildcard subdomains): see routing.ts.
+    VERCEL_ENV: z.preprocess(
+      emptyToUndefined,
+      z.enum(['production', 'preview', 'development']).optional(),
+    ),
+    VERCEL_URL: z.preprocess(emptyToUndefined, z.string().optional()),
+    VERCEL_BRANCH_URL: z.preprocess(emptyToUndefined, z.string().optional()),
+  })
+  .superRefine((env, ctx) => {
+    // The dev mail transport must be impossible in production.
+    if (env.NODE_ENV !== 'production') return;
+    for (const key of ['RESEND_API_KEY', 'EMAIL_FROM'] as const) {
+      if (!env[key]) {
+        ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required in production` });
+      }
+    }
+  });
+
+export type Env = z.infer<typeof envSchema>;
+
+export function parseEnv(raw: Record<string, string | undefined>): Env {
+  const result = envSchema.safeParse(withPreviewDefaults(raw));
+  if (!result.success) {
+    const details = result.error.issues
+      .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
+      .join('\n');
+    throw new Error(`Invalid environment variables:\n${details}`);
+  }
+  return result.data;
+}
+
+/** On Vercel previews, BETTER_AUTH_URL defaults to the stable branch URL when not set explicitly. */
+function withPreviewDefaults(raw: Record<string, string | undefined>) {
+  if (raw.VERCEL_ENV !== 'preview' || raw.BETTER_AUTH_URL) return raw;
+  const host = raw.VERCEL_BRANCH_URL || raw.VERCEL_URL;
+  return host ? { ...raw, BETTER_AUTH_URL: `https://${host}` } : raw;
+}
+
+/** Preview deployment origins (both the per-deployment and the branch URL). */
+export function previewOrigins(e: Pick<Env, 'VERCEL_ENV' | 'VERCEL_URL' | 'VERCEL_BRANCH_URL'>) {
+  if (e.VERCEL_ENV !== 'preview') return [];
+  return [e.VERCEL_URL, e.VERCEL_BRANCH_URL]
+    .filter((h): h is string => Boolean(h))
+    .map((h) => `https://${h}`);
+}
+
+export const env = parseEnv(process.env);
