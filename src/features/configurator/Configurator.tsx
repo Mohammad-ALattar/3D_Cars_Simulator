@@ -1,12 +1,15 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { preload } from 'react-dom';
 import dynamic from 'next/dynamic';
 
 import { type Configuration } from '@/config/domain';
 import { type TenantCatalog } from '@/features/catalog/types';
+import { VEHICLES } from '@/features/vehicles';
 import { cn } from '@/lib/utils';
 
+import { STUDIO_ENV_URL } from './engine/asset-urls';
 import { type CameraPreset } from './engine/params';
 import { whenIdle } from './prefetch';
 import { ConfiguratorProvider, useConfigurator } from './state/context';
@@ -45,6 +48,16 @@ function ConfiguratorInner({
   useUrlSync(defaults, catalog);
   const vehicle = useConfigurator((s) => s.config.vehicle);
   const ready = useConfigurator((s) => s.viewerReady);
+
+  // Start downloading what the viewer needs first while the page hydrates; the viewer's own
+  // (main-thread) work still waits for idle. Low priority: the poster and CSS go first. `as: fetch`
+  // + anonymous matches the loaders' fetch() requests, so the preloaded responses are reused.
+  preload(VEHICLES[vehicle].modelUrl, {
+    as: 'fetch',
+    crossOrigin: 'anonymous',
+    fetchPriority: 'low',
+  });
+  preload(STUDIO_ENV_URL, { as: 'fetch', crossOrigin: 'anonymous', fetchPriority: 'low' });
 
   // Poster first (PLAN §6.4): the pre-rendered image is the first paint; the 3D viewer (and its
   // three.js chunk) starts when the browser is idle and crossfades in on its first frame.

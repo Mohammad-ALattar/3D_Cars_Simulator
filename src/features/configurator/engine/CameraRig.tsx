@@ -4,6 +4,7 @@ import { useEffect, useRef, type ComponentRef } from 'react';
 
 import { useConfigurator } from '../state/context';
 import { type Step } from '../state/store';
+import { afterNextPaint } from './asset-urls';
 import { cameraPreset, type Bounds, type CameraPreset } from './params';
 
 /** PLAN §6.1: each step has a camera preset and animates to it. */
@@ -40,9 +41,21 @@ export function CameraRig({
       forward,
       aspect,
     );
-    // First placement is instant; later step changes animate.
-    void controls.current.setLookAt(...position, ...target, placed.current);
-    placed.current = true;
+    const cameraControls = controls.current;
+    // First placement is instant. Later step changes animate, starting after the next paint so the
+    // new step's panel paints first (INP).
+    if (!placed.current) {
+      void cameraControls.setLookAt(...position, ...target, false);
+      placed.current = true;
+      return;
+    }
+    let cancelled = false;
+    afterNextPaint(() => {
+      if (!cancelled) void cameraControls.setLookAt(...position, ...target, true);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [bounds, forward, step, forcedPreset, aspect]);
 
   return (

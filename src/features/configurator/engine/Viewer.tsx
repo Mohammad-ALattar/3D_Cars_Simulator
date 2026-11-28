@@ -19,6 +19,8 @@ import { useStudioEnvironment } from './use-studio-environment';
 import { VehicleModel } from './VehicleModel';
 
 const BACKGROUND = '#0b0c0e';
+/** Performance mark for real-user monitoring and the scripted UX metrics. */
+export const INTERACTIVE_3D_MARK = 'configurator:3d-interactive';
 
 function Scene({ catalog, preset }: { catalog: TenantCatalog; preset?: CameraPreset }) {
   const vehicleId = useConfigurator((s) => s.config.vehicle);
@@ -27,6 +29,11 @@ function Scene({ catalog, preset }: { catalog: TenantCatalog; preset?: CameraPre
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const setViewerReady = useConfigurator((s) => s.setViewerReady);
   const onReady = useCallback((b: Bounds) => setBounds(b), []);
+  // "Interactive 3D" (PLAN §11): the first frame that shows the car; orbiting works from here.
+  const onFirstFrame = useCallback(() => {
+    performance.mark(INTERACTIVE_3D_MARK);
+    setViewerReady();
+  }, [setViewerReady]);
 
   return (
     <>
@@ -38,7 +45,7 @@ function Scene({ catalog, preset }: { catalog: TenantCatalog; preset?: CameraPre
           glassEnv={glassEnv}
           catalog={catalog}
           onReady={onReady}
-          onFirstFrame={setViewerReady}
+          onFirstFrame={onFirstFrame}
         />
       )}
       {/* frames={1}: baked once per vehicle, no per-frame shadow cost. */}

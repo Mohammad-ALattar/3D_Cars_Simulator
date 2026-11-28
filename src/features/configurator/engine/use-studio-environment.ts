@@ -13,10 +13,8 @@ import {
 } from 'three';
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js';
 
+import { STUDIO_ENV_URL } from './asset-urls';
 import { BASIS_TRANSCODER_PATH } from './ktx2';
-
-/** Pre-baked night-studio PMREM (`pnpm assets:bake-env`, scripts/assets/bake-studio.ts). */
-const ENV_FILE = '/env/studio.v1.ktx2';
 
 interface Level {
   data: Uint16Array;
@@ -64,7 +62,7 @@ export function useStudioEnvironment(): Texture {
   const get = useThree((s) => s.get);
   const gl = useThree((s) => s.gl);
   // Typed as CompressedTexture; for uncompressed vkFormats KTX2Loader returns a DataTexture.
-  const flat = useLoader(KTX2Loader, ENV_FILE, (loader) => {
+  const flat = useLoader(KTX2Loader, STUDIO_ENV_URL, (loader) => {
     loader.setTranscoderPath(BASIS_TRANSCODER_PATH).detectSupport(gl);
   }) as unknown as DataTexture;
   const texture = useMemo(() => pmremCubeFromKtx2(flat), [flat]);

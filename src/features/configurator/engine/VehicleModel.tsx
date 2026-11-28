@@ -15,6 +15,7 @@ import {
   type PaintMaterial,
   type TintMaterial,
 } from './materials';
+import { afterNextPaint } from './asset-urls';
 import { getKTX2Loader } from './ktx2';
 import { PAINT_FINISHES, ppfPlane, tintParams, VISOR, type Bounds } from './params';
 
@@ -135,13 +136,14 @@ export function VehicleModel({
   );
   const model = useMemo(() => bindModel(scene, vehicle, glassEnv), [scene, vehicle, glassEnv]);
 
-  // Store → uniforms, outside React render (no re-render on slider drag).
+  // Store → uniforms, outside React render (no re-render on slider drag). The WebGL frame is
+  // requested after the next paint, so the click's own UI feedback paints first (INP).
   useLayoutEffect(() => {
     const unsubscribe = store.subscribe(
       (s) => s.config,
       (config) => {
         apply(model, vehicle, catalog, config);
-        invalidate();
+        afterNextPaint(invalidate);
       },
       { fireImmediately: true },
     );

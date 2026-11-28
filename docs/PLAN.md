@@ -298,7 +298,9 @@ Estimates are rough guesses for one developer, not measured.
 - Asset pipeline (§9), vehicle registry (§6.3) with mesh-name test.
 - Viewer per §6.4, Zustand store, URL sync, stepper UI desktop + mobile.
 - Summary + lead form + `submitLead` + Resend emails.
-- ✅ Each model within the §9 budgets (size, draw calls, fps measured on desktop and a mid-range phone; the phone measurement is deferred to the pre-launch checklist, §13). Changing any option creates zero new materials (verify with `renderer.info.programs`). Lead appears in DB with the exact configuration. Lighthouse mobile performance ≥ 80 on `/configure`.
+- ✅ Each model within the §9 budgets (size, draw calls, fps measured on desktop and a mid-range phone; the phone measurement is deferred to the pre-launch checklist, §13). Changing any option creates zero new materials (verify with `renderer.info.programs`). Lead appears in DB with the exact configuration. Real-UX metrics on `/configure` (mobile, simulated 4G, 4× CPU, median of 3, `pnpm perf:ux`): **LCP < 2.5 s, INP < 200 ms, CLS < 0.1, interactive 3D < 4 s** (first frame with the vehicle: the `configurator:3d-interactive` mark).
+  - This replaces "Lighthouse mobile performance ≥ 80": after the build-time lighting bake, KTX2 textures and poster-first, Lighthouse mobile stayed at 65–66 (TBT 4–7 s → 1.7 s; its simulated LCP charges JS evaluation at 4× CPU to the poster, whose real paint is at ~0.6 s).
+  - Measured 2026-11-29 (production build, Chromium, GPU on), 4G = 9 Mbps / 170 ms: LCP 0.74–0.78 s ✅, INP 208–240 ms ❌, CLS 0 ✅, interactive 3D 4.45–5.28 s ❌. Lighthouse slow 4G = 1.47 Mbps / 562 ms: LCP 1.84–1.94 s ✅, INP 208–216 ms ❌, CLS 0 ✅, interactive 3D 21–23 s ❌ (network-bound: ~3.5 MB before the first frame).
 
 **Phase 3 — Sites + dashboard (≈1.5 weeks)**
 - Platform pages §5 with the scroll-driven hero. Tenant pages §5.
@@ -316,6 +318,7 @@ Estimates are rough guesses for one developer, not measured.
 All earlier questions are resolved (D8–D13). Still to decide before the related phase:
 - Platform name and domain (D8), needed before deploying to production.
 - Billing provider and plans (D11), not before Phase 4.
+- Which network profile "simulated 4G" means for the Phase 2 UX budgets: `4g` (9 Mbps, 170 ms RTT) or Lighthouse's slow 4G (1.47 Mbps, 562 ms). At slow 4G, "interactive 3D < 4 s" needs the first vehicle + lighting under ~0.6 MB.
 
 ## 13. Pre-launch checklist
 

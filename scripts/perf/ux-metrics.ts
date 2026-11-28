@@ -1,0 +1,177 @@
+/**
+ * Real-UX metrics for /configure (PLAN §11, Phase 2): LCP, INP, CLS and "interactive 3D" on simulated
+ * 4G with a 4x CPU slowdown, mobile viewport, GPU on. Cold cache per run; median of RUNS per vehicle.
+ *
+ * Usage (against a production build): pnpm perf:ux http://demo.localhost:3002/configure [slow4g|4g]
+ *
+ * - LCP / CLS: the browser's own PerformanceObserver entries (largest-contentful-paint, layout-shift).
+ * - INP: Event Timing API over a scripted set of real interactions once the 3D view is up (vehicle,
+ *   paint, steps, PPF, tint slider keys); worst interaction (fewer than 50 interactions).
+ * - Interactive 3D: the `configurator:3d-interactive` mark (first frame with the car; orbiting works).
+ */
+import { chromium, type Page } from '@playwright/test';
+
+const url = process.argv[2] ?? '';
+if (!url) {
+  console.error('Usage: pnpm perf:ux <configure page url>');
+  process.exit(1);
+}
+
+const RUNS = 3;
+/**
+ * Network profiles. `slow4g`: Lighthouse's DevTools ("applied") mobile throttling (~1.5 Mbps,
+ * 562.5 ms). `4g`: WebPageTest's "4G" preset (9 Mbps both ways, 170 ms RTT).
+ */
+const PROFILES = {
+  slow4g: { latency: 562.5, downKbps: 1474.56, upKbps: 675 },
+  '4g': { latency: 170, downKbps: 9000, upKbps: 9000 },
+} as const;
+const profileName = (process.argv[3] ?? 'slow4g') as keyof typeof PROFILES;
+const profile = PROFILES[profileName];
+if (!profile) {
+  console.error(`Unknown network profile "${profileName}" (${Object.keys(PROFILES).join(', ')})`);
+  process.exit(1);
+}
+const NETWORK = {
+  offline: false,
+  latency: profile.latency,
+  downloadThroughput: (profile.downKbps * 1024) / 8,
+  uploadThroughput: (profile.upKbps * 1024) / 8,
+};
+const CPU_SLOWDOWN = 4;
+const BUDGET = { lcp: 2500, inp: 200, cls: 0.1, interactive3d: 4000 };
+
+interface Result {
+  lcp: number;
+  cls: number;
+  inp: number;
+  interactive3d: number;
+}
+
+async function interact(page: Page) {
+  const pick = (name: RegExp | string) =>
+    page.getByRole('radio', { name }).first().locator('xpath=ancestor::label[1]').click();
+  await pick(/SUV/);
+  await page.getByTestId('step-next').click();
+  await pick('Racing Red, Solid');
+  await pick('Deep Blue, Metallic');
+  await page.getByTestId('step-next').click();
+  await pick(/Full Front/);
+  await pick('Matte (satin)');
+  await page.getByTestId('step-next').click();
+  await pick(/^Ceramic/);
+  await page.getByRole('slider', { name: 'Front side windows' }).focus();
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await page.getByTestId('step-next').click();
+}
+
+async function run(vehicle: string): Promise<Result> {
+  const browser = await chromium.launch({
+    args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'],
+  });
+  try {
+    const context = await browser.newContext({
+      viewport: { width: 412, height: 823 },
+      deviceScaleFactor: 1.75,
+      isMobile: true,
+      hasTouch: true,
+      userAgent:
+        'Mozilla/5.0 (Linux; Android 11; moto g power (2022)) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36',
+    });
+    const page = await context.newPage();
+    const cdp = await context.newCDPSession(page);
+    await cdp.send('Network.enable');
+    await cdp.send('Network.emulateNetworkConditions', NETWORK);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU_SLOWDOWN });
+    await page.addInitScript(() => {
+      const w = window as unknown as {
+        __ux: { lcp: number; cls: number; events: Map<number, number> };
+      };
+      w.__ux = { lcp: 0, cls: 0, events: new Map() };
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) w.__ux.lcp = e.startTime;
+      }).observe({ type: 'largest-contentful-paint', buffered: true });
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as (PerformanceEntry & {
+          value: number;
+          hadRecentInput: boolean;
+        })[])
+          if (!e.hadRecentInput) w.__ux.cls += e.value;
+      }).observe({ type: 'layout-shift', buffered: true });
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries() as (PerformanceEntry & { interactionId: number })[])
+          if (e.interactionId)
+            w.__ux.events.set(
+              e.interactionId,
+              Math.max(w.__ux.events.get(e.interactionId) ?? 0, e.duration),
+            );
+      }).observe({
+        type: 'event',
+        buffered: true,
+        durationThreshold: 16,
+      } as PerformanceObserverInit);
+    });
+
+    await page.goto(`${url}${url.includes('?') ? '&' : '?'}v=${vehicle}`);
+    await page.waitForFunction(
+      () => performance.getEntriesByName('configurator:3d-interactive').length > 0,
+      null,
+      { timeout: 120_000, polling: 100 },
+    );
+    const interactive3d = await page.evaluate(
+      () => performance.getEntriesByName('configurator:3d-interactive')[0]!.startTime,
+    );
+    await interact(page);
+    await page.waitForTimeout(1000);
+    return await page.evaluate((i3d) => {
+      const w = window as unknown as {
+        __ux: { lcp: number; cls: number; events: Map<number, number> };
+      };
+      return {
+        lcp: w.__ux.lcp,
+        cls: w.__ux.cls,
+        inp: Math.max(0, ...w.__ux.events.values()),
+        interactive3d: i3d,
+      };
+    }, interactive3d);
+  } finally {
+    await browser.close();
+  }
+}
+
+const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
+const rows: Record<string, string | number>[] = [];
+let pass = true;
+for (const vehicle of ['coupe', 'suv', 'pickup']) {
+  const results: Result[] = [];
+  for (let i = 0; i < RUNS; i++) results.push(await run(vehicle));
+  const m = {
+    lcp: median(results.map((r) => r.lcp)),
+    inp: median(results.map((r) => r.inp)),
+    cls: median(results.map((r) => r.cls)),
+    interactive3d: median(results.map((r) => r.interactive3d)),
+  };
+  const ok =
+    m.lcp < BUDGET.lcp &&
+    m.inp < BUDGET.inp &&
+    m.cls < BUDGET.cls &&
+    m.interactive3d < BUDGET.interactive3d;
+  pass &&= ok;
+  rows.push({
+    vehicle,
+    'LCP ms': Math.round(m.lcp),
+    'INP ms': Math.round(m.inp),
+    CLS: +m.cls.toFixed(3),
+    'interactive 3D ms': Math.round(m.interactive3d),
+    runs: results
+      .map((r) => `${Math.round(r.lcp)}/${Math.round(r.inp)}/${Math.round(r.interactive3d)}`)
+      .join('  '),
+    pass: ok ? 'yes' : 'NO',
+  });
+}
+console.table(rows);
+console.log(
+  `Budgets: LCP < ${BUDGET.lcp} ms, INP < ${BUDGET.inp} ms, CLS < ${BUDGET.cls}, interactive 3D < ${BUDGET.interactive3d} ms` +
+    ` (network ${profileName}, ${CPU_SLOWDOWN}x CPU, median of ${RUNS}). ${pass ? 'All pass.' : 'FAILED.'}`,
+);
+process.exitCode = pass ? 0 : 1;
