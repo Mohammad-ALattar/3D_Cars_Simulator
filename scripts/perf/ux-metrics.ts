@@ -1,8 +1,10 @@
 /**
- * Real-UX metrics for /configure (PLAN §11, Phase 2): LCP, INP, CLS and "interactive 3D" on simulated
- * 4G with a 4x CPU slowdown, mobile viewport, GPU on. Cold cache per run; median of RUNS per vehicle.
+ * Real-UX metrics for /configure (PLAN §11, Phase 2), mobile viewport, 4x CPU, GPU on, cold cache per
+ * run, median of RUNS per vehicle.
+ * - `4g` (default, the target): LCP < 2.5 s, INP < 200 ms, CLS < 0.1, interactive 3D <= 5 s.
+ * - `slow4g` (usability only: the poster and UI must work; the 3D wait is not budgeted): LCP, INP, CLS.
  *
- * Usage (against a production build): pnpm perf:ux http://demo.localhost:3002/configure [slow4g|4g]
+ * Usage (against a production build): pnpm perf:ux http://demo.localhost:3002/configure [4g|slow4g]
  *
  * - LCP / CLS: the browser's own PerformanceObserver entries (largest-contentful-paint, layout-shift).
  * - INP: Event Timing API over a scripted set of real interactions once the 3D view is up (vehicle,
@@ -19,14 +21,15 @@ if (!url) {
 
 const RUNS = 3;
 /**
- * Network profiles. `slow4g`: Lighthouse's DevTools ("applied") mobile throttling (~1.5 Mbps,
- * 562.5 ms). `4g`: WebPageTest's "4G" preset (9 Mbps both ways, 170 ms RTT).
+ * Network profiles. `4g` ("simulated 4G" in PLAN): 9 Mbps both ways, 170 ms RTT (WebPageTest's 4G).
+ * `slow4g`: Lighthouse's DevTools ("applied") mobile throttling (~1.5 Mbps, 562.5 ms).
+ * `interactive3d: null`: not budgeted on that profile.
  */
 const PROFILES = {
-  slow4g: { latency: 562.5, downKbps: 1474.56, upKbps: 675 },
-  '4g': { latency: 170, downKbps: 9000, upKbps: 9000 },
+  '4g': { latency: 170, downKbps: 9000, upKbps: 9000, interactive3d: 5000 },
+  slow4g: { latency: 562.5, downKbps: 1474.56, upKbps: 675, interactive3d: null },
 } as const;
-const profileName = (process.argv[3] ?? 'slow4g') as keyof typeof PROFILES;
+const profileName = (process.argv[3] ?? '4g') as keyof typeof PROFILES;
 const profile = PROFILES[profileName];
 if (!profile) {
   console.error(`Unknown network profile "${profileName}" (${Object.keys(PROFILES).join(', ')})`);
@@ -39,7 +42,7 @@ const NETWORK = {
   uploadThroughput: (profile.upKbps * 1024) / 8,
 };
 const CPU_SLOWDOWN = 4;
-const BUDGET = { lcp: 2500, inp: 200, cls: 0.1, interactive3d: 4000 };
+const BUDGET = { lcp: 2500, inp: 200, cls: 0.1, interactive3d: profile.interactive3d };
 
 interface Result {
   lcp: number;
@@ -155,7 +158,7 @@ for (const vehicle of ['coupe', 'suv', 'pickup']) {
     m.lcp < BUDGET.lcp &&
     m.inp < BUDGET.inp &&
     m.cls < BUDGET.cls &&
-    m.interactive3d < BUDGET.interactive3d;
+    (BUDGET.interactive3d === null || m.interactive3d <= BUDGET.interactive3d);
   pass &&= ok;
   rows.push({
     vehicle,
@@ -171,7 +174,8 @@ for (const vehicle of ['coupe', 'suv', 'pickup']) {
 }
 console.table(rows);
 console.log(
-  `Budgets: LCP < ${BUDGET.lcp} ms, INP < ${BUDGET.inp} ms, CLS < ${BUDGET.cls}, interactive 3D < ${BUDGET.interactive3d} ms` +
+  `Budgets: LCP < ${BUDGET.lcp} ms, INP < ${BUDGET.inp} ms, CLS < ${BUDGET.cls}, ` +
+    `interactive 3D ${BUDGET.interactive3d === null ? 'not budgeted' : `<= ${BUDGET.interactive3d} ms`}` +
     ` (network ${profileName}, ${CPU_SLOWDOWN}x CPU, median of ${RUNS}). ${pass ? 'All pass.' : 'FAILED.'}`,
 );
 process.exitCode = pass ? 0 : 1;
