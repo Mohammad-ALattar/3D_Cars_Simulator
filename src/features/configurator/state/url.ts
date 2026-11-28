@@ -185,7 +185,12 @@ export function configurationFromParams(
   };
 }
 
+/**
+ * 'success' is never restored from a URL: a reload or shared link must not claim a request was sent.
+ * Such a link lands on the summary of the same build instead.
+ */
 export function stepFromParams(params: URLSearchParams, fallback: Step): Step {
   const value = params.get(STEP_KEY);
+  if (value === 'success') return 'summary';
   return (STEPS as readonly string[]).includes(value ?? '') ? (value as Step) : fallback;
 }

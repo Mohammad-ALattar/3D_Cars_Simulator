@@ -4,7 +4,11 @@ import { type Configuration } from '@/config/domain';
 import { DEFAULT_CATALOG } from '@/features/catalog/defaults';
 import { mergeCatalog } from '@/features/catalog/overrides';
 import { defaultConfiguration } from '@/features/configurator/state/defaults';
-import { configurationFromParams, configurationToParams } from '@/features/configurator/state/url';
+import {
+  configurationFromParams,
+  configurationToParams,
+  stepFromParams,
+} from '@/features/configurator/state/url';
 
 const catalog = DEFAULT_CATALOG;
 const defaults = defaultConfiguration(catalog)!;
@@ -126,5 +130,19 @@ describe('configurator URL state', () => {
         limited,
       ).paint,
     ).toEqual(limitedDefaults.paint);
+  });
+});
+
+describe('stepFromParams', () => {
+  const step = (q: string) => stepFromParams(new URLSearchParams(q), 'vehicle');
+
+  it('restores a real step and falls back on unknown values', () => {
+    expect(step('step=tint')).toBe('tint');
+    expect(step('step=nope')).toBe('vehicle');
+    expect(step('')).toBe('vehicle');
+  });
+
+  it('never restores the success screen from a link', () => {
+    expect(step('step=success')).toBe('summary');
   });
 });

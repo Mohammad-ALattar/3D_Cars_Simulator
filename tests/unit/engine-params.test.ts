@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  CAMERA_FOV,
   cameraPreset,
+  FRAME_FILL,
   PAINT_FINISHES,
   PPF_ALL,
   PPF_MATTE,
@@ -85,7 +87,9 @@ describe('cameraPreset', () => {
 
   it('rotates with the forward axis', () => {
     const z = cameraPreset('front', bounds, [0, 0, -1]).position;
-    const x = cameraPreset('front', bounds, [1, 0, 0]).position;
+    // Same car turned 90°: its length now runs along x.
+    const turned = { center: bounds.center, size: [4.6, 1.4, 2] } as const;
+    const x = cameraPreset('front', turned, [1, 0, 0]).position;
     expect(x[0]).toBeCloseTo(-z[2]);
   });
 });
@@ -99,5 +103,41 @@ describe('cameraPreset aspect', () => {
     };
     expect(dist(16 / 9)).toBeCloseTo(dist(16 / 10));
     expect(dist(9 / 16)).toBeGreaterThan(dist(16 / 10) * 2);
+  });
+});
+
+describe('cameraPreset framing', () => {
+  // Pickup-sized box: long, tall.
+  const bounds = { center: [0, 0.95, 0], size: [2.1, 1.9, 5.9] } as const;
+  const presets = ['overview', 'side', 'front', 'rear'] as const;
+
+  it.each(presets)('keeps every corner of the car inside the frame (%s)', (preset) => {
+    for (const aspect of [0.46, 0.75, 1.11, 1.28, 16 / 9]) {
+      const { position, target } = cameraPreset(preset, bounds, [0, 0, -1], aspect);
+      const view = position.map((p, i) => p - target[i]!);
+      const dist = Math.hypot(...view);
+      const v = view.map((x) => x / dist);
+      const right = [v[2]! / Math.hypot(v[0]!, v[2]!), 0, -v[0]! / Math.hypot(v[0]!, v[2]!)];
+      const up = [
+        v[1]! * right[2]! - v[2]! * right[1]!,
+        v[2]! * right[0]! - v[0]! * right[2]!,
+        v[0]! * right[1]! - v[1]! * right[0]!,
+      ];
+      const tanV = Math.tan(((CAMERA_FOV / 2) * Math.PI) / 180);
+      for (const sx of [-0.5, 0.5])
+        for (const sy of [-0.5, 0.5])
+          for (const sz of [-0.5, 0.5]) {
+            const c = [
+              bounds.center[0] + bounds.size[0] * sx - position[0],
+              bounds.center[1] + bounds.size[1] * sy - position[1],
+              bounds.center[2] + bounds.size[2] * sz - position[2],
+            ];
+            const depth = -(c[0]! * v[0]! + c[1]! * v[1]! + c[2]! * v[2]!);
+            const x = (c[0]! * right[0]! + c[2]! * right[2]!) / depth;
+            const y = (c[0]! * up[0]! + c[1]! * up[1]! + c[2]! * up[2]!) / depth;
+            expect(Math.abs(x)).toBeLessThanOrEqual(tanV * aspect * FRAME_FILL + 1e-9);
+            expect(Math.abs(y)).toBeLessThanOrEqual(tanV * FRAME_FILL + 1e-9);
+          }
+    }
   });
 });

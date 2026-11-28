@@ -155,6 +155,13 @@ export function ppfPlane(vehicle: VehicleConfig, pkg: PpfPackage): number {
 
 export type CameraPreset = 'overview' | 'side' | 'front' | 'rear';
 
+/** Vertical field of view of the configurator camera, in degrees. */
+export const CAMERA_FOV = 35;
+/** Share of the half field of view the car may fill (the rest is margin). */
+export const FRAME_FILL = 0.88;
+
+type Vec3 = [number, number, number];
+
 export interface Bounds {
   center: readonly [number, number, number];
   size: readonly [number, number, number];
@@ -170,6 +177,8 @@ export function cameraPreset(
   forward: readonly [number, number, number],
   /** Viewport width / height. Narrow (portrait) viewports move the camera back to keep the car in frame. */
   aspect = 16 / 10,
+  /** Vertical field of view in degrees (matches the Viewer camera). */
+  fov = CAMERA_FOV,
 ): { position: [number, number, number]; target: [number, number, number] } {
   const [cx, cy, cz] = bounds.center;
   const radius = Math.hypot(...bounds.size) / 2;
@@ -187,10 +196,58 @@ export function cameraPreset(
   const dx = fx * a + sx * b;
   const dz = fz * a + sz * b;
   const len = Math.hypot(dx, up, dz);
-  const d = radius * k * Math.max(1, 1.45 / aspect);
   const targetY = cy - bounds.size[1] * 0.1;
+  const view: Vec3 = [dx / len, up / len, dz / len];
+  const d = Math.max(
+    radius * k * Math.max(1, 1.45 / aspect),
+    fitDistance(bounds, [cx, targetY, cz], view, aspect, fov),
+  );
   return {
     position: [cx + (dx / len) * d, targetY + (up / len) * d, cz + (dz / len) * d],
     target: [cx, targetY, cz],
   };
+}
+
+/**
+ * Smallest camera distance (from `target` along unit vector `view`) at which every corner of the
+ * bounding box lies inside both the vertical and horizontal field of view, scaled by FRAME_FILL.
+ * Narrow viewports are limited by the horizontal FOV, so a long car seen from the side backs off.
+ */
+export function fitDistance(
+  bounds: Bounds,
+  target: readonly [number, number, number],
+  view: readonly [number, number, number],
+  aspect: number,
+  fov: number,
+): number {
+  const tanV = Math.tan(((fov / 2) * Math.PI) / 180) * FRAME_FILL;
+  const tanH = tanV * aspect;
+  // Camera basis: right = worldUp × view, camUp = view × right.
+  const [vx, vy, vz] = view;
+  const rl = Math.hypot(vz, vx) || 1;
+  const right: Vec3 = [vz / rl, 0, -vx / rl];
+  const camUp: Vec3 = [
+    vy * right[2] - vz * right[1],
+    vz * right[0] - vx * right[2],
+    vx * right[1] - vy * right[0],
+  ];
+  const dot = (a: Vec3, b: readonly number[]) => a[0] * b[0]! + a[1] * b[1]! + a[2] * b[2]!;
+
+  let d = 0;
+  for (const sx of [-0.5, 0.5])
+    for (const sy of [-0.5, 0.5])
+      for (const sz of [-0.5, 0.5]) {
+        const c: Vec3 = [
+          bounds.center[0] + bounds.size[0] * sx - target[0],
+          bounds.center[1] + bounds.size[1] * sy - target[1],
+          bounds.center[2] + bounds.size[2] * sz - target[2],
+        ];
+        const toward = dot(c, view); // depth toward the camera
+        d = Math.max(
+          d,
+          toward + Math.abs(dot(c, right)) / tanH,
+          toward + Math.abs(dot(c, camUp)) / tanV,
+        );
+      }
+  return d;
 }

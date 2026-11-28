@@ -11,7 +11,7 @@ import { useConfigurator } from '../state/context';
 import { CameraRig } from './CameraRig';
 import { DebugStats } from './DebugStats';
 import { ModelErrorBoundary } from './ModelErrorBoundary';
-import { type Bounds, type CameraPreset } from './params';
+import { CAMERA_FOV, type Bounds, type CameraPreset } from './params';
 import { STUDIO_EXPOSURE } from './studio';
 import { useStudioEnvironment } from './use-studio-environment';
 import { VehicleModel } from './VehicleModel';
@@ -95,7 +95,7 @@ export default function Viewer({ catalog, preset }: ViewerProps) {
       <Canvas
         frameloop="demand"
         dpr={dpr}
-        camera={{ fov: 35, near: 0.1, far: 100, position: [6, 2.5, 6] }}
+        camera={{ fov: CAMERA_FOV, near: 0.1, far: 100, position: [6, 2.5, 6] }}
         gl={{
           antialias: true,
           powerPreference: 'high-performance',

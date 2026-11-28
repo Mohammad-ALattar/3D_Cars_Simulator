@@ -11,6 +11,8 @@ import { type CameraPreset } from './engine/params';
 import { ConfiguratorProvider } from './state/context';
 import { type Step } from './state/store';
 import { useUrlSync } from './state/use-url-sync';
+import { CatalogProvider } from './ui/catalog-context';
+import { ConfiguratorLayout } from './ui/Layout';
 
 // WebGL is client-only (PLAN §3): no SSR for the 3D viewer.
 const Viewer = dynamic(() => import('./engine/Viewer'), { ssr: false });
@@ -20,6 +22,7 @@ export interface ConfiguratorProps {
   initialStep: Step;
   defaults: Configuration;
   catalog: TenantCatalog;
+  turnstileSiteKey: string;
   /** Dev screenshots only. */
   cameraPreset?: CameraPreset;
 }
@@ -43,17 +46,23 @@ function LoadingOverlay() {
 function ConfiguratorInner({ defaults, catalog, cameraPreset }: ConfiguratorProps) {
   useUrlSync(defaults, catalog);
   return (
-    <div className="absolute inset-0">
-      <Viewer catalog={catalog} preset={cameraPreset} />
-      <LoadingOverlay />
-    </div>
+    <ConfiguratorLayout
+      canvas={
+        <div className="absolute inset-0">
+          <Viewer catalog={catalog} preset={cameraPreset} />
+          <LoadingOverlay />
+        </div>
+      }
+    />
   );
 }
 
 export function Configurator(props: ConfiguratorProps) {
   return (
     <ConfiguratorProvider initial={props.initial} step={props.initialStep}>
-      <ConfiguratorInner {...props} />
+      <CatalogProvider catalog={props.catalog} turnstileSiteKey={props.turnstileSiteKey}>
+        <ConfiguratorInner {...props} />
+      </CatalogProvider>
     </ConfiguratorProvider>
   );
 }

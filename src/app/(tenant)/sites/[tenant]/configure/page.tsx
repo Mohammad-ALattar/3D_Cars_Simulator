@@ -8,6 +8,7 @@ import { defaultConfiguration } from '@/features/configurator/state/defaults';
 import { configurationFromParams, stepFromParams } from '@/features/configurator/state/url';
 import { getTenantCatalog } from '@/lib/catalog/queries';
 import { getTenantBySlug } from '@/lib/tenancy/queries';
+import { turnstileSiteKey } from '@/lib/turnstile';
 
 export const metadata: Metadata = { title: 'Design yours' };
 
@@ -49,6 +50,7 @@ export default async function ConfigurePage({
         initialStep={stepFromParams(query, 'vehicle')}
         defaults={defaults}
         catalog={catalog}
+        turnstileSiteKey={turnstileSiteKey()}
         cameraPreset={cameraPreset}
       />
     </main>
