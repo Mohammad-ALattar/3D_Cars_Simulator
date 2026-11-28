@@ -69,3 +69,46 @@ test('configure → summary → contact → submit sends the lead', async ({ pag
   expect(shopMail.subject).toBe('New quote request: Pickup (Test Buyer)');
   expect(shopMail.text).toContain('Ceramic Coating (1 year)');
 });
+
+/**
+ * Turnstile blocked (content blocker / strict privacy): the visitor sees why, can retry once it is
+ * reachable again, and never loses what they typed (retry, or going back to the summary).
+ */
+test('blocked verification shows a retry and keeps the form data', async ({ page }) => {
+  test.setTimeout(120_000);
+  const email = `blocked-${uniqueSuffix()}@example.com`;
+  await page.route('**/challenges.cloudflare.com/**', (route) => route.abort('blockedbyclient'));
+
+  await page.goto(tenantUrl('demo', '/configure?v=coupe&step=contact'));
+  const submit = page.getByTestId('submit-lead');
+  await expect(submit).toBeDisabled();
+  await page.getByLabel('Full name').fill('Blocked Buyer');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Phone').fill('+1 555 0123');
+  await page.getByLabel('ZIP / postal code').fill('73301');
+
+  await expect(page.getByRole('alert').filter({ hasText: 'not a robot' })).toBeVisible({
+    timeout: 30_000,
+  });
+  await expect(submit).toBeDisabled();
+
+  // Back to the summary and return: the draft is kept in memory.
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByTestId('step-next').click();
+  await expect(page.getByLabel('Full name')).toHaveValue('Blocked Buyer');
+
+  // The remounted form verifies again and fails again while still blocked.
+  await expect(page.getByRole('alert').filter({ hasText: 'not a robot' })).toBeVisible({
+    timeout: 30_000,
+  });
+
+  await page.unroute('**/challenges.cloudflare.com/**');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(submit).toBeEnabled({ timeout: 30_000 });
+  await expect(page.getByLabel('Email')).toHaveValue(email);
+
+  await submit.click();
+  await expect(page.getByRole('heading', { name: 'Request sent' })).toBeVisible({
+    timeout: 30_000,
+  });
+});

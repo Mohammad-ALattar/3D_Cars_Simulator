@@ -11,6 +11,7 @@ import {
   type VehicleId,
   type Vlt,
 } from '@/config/domain';
+import { type LeadFormValues } from '@/lib/leads/schema';
 
 /** PLAN §6.1 stepper. */
 export const STEPS = ['vehicle', 'paint', 'ppf', 'tint', 'summary', 'contact', 'success'] as const;
@@ -21,6 +22,9 @@ export type ShadedZone = 'windshield' | 'frontSide' | 'rearSide' | 'rearWindshie
 export interface ConfiguratorState {
   config: Configuration;
   step: Step;
+  /** Contact form values while the visitor moves between steps. Memory only, never in the URL. */
+  contactDraft: LeadFormValues | null;
+  setContactDraft(values: LeadFormValues | null): void;
   setVehicle(vehicle: VehicleId): void;
   setPaint(id: string): void;
   setCustomPaint(hex: string, finish: PaintFinish): void;
@@ -64,6 +68,8 @@ export function createConfiguratorStore(initial: Configuration, step: Step = 've
       return {
         config: initial,
         step,
+        contactDraft: null,
+        setContactDraft: (values) => set({ contactDraft: values }),
         setVehicle: (vehicle) => patch((c) => ({ ...c, vehicle })),
         setPaint: (id) => patch((c) => ({ ...c, paint: { id } })),
         setCustomPaint: (hex, finish) =>

@@ -71,6 +71,11 @@ export const configuratorCopy = {
     honeypot: 'Leave this field empty',
     submit: 'Send request',
     submitting: 'Sending…',
+    verifying: 'Verifying…',
+    verifyInteractive: 'Please complete the quick check above to continue.',
+    verifyFailed:
+      "We couldn't confirm you're not a robot. Content blockers or strict privacy settings can cause this. Your details are kept; try again.",
+    verifyRetry: 'Try again',
     errors: {
       invalid: 'Some details look wrong. Please check the form.',
       bot: 'We could not verify the request. Please try again.',

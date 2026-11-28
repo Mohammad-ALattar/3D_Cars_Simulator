@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { FormError, FormField } from '@/components/form-field';
@@ -11,69 +11,66 @@ import { configuratorCopy } from '../../copy';
 import { useConfigurator, useConfiguratorStore } from '../../state/context';
 import { useTurnstileSiteKey } from '../catalog-context';
 import { SectionTitle } from '../OptionCard';
-import { Turnstile, type TurnstileHandle } from '../Turnstile';
+import { Turnstile, type TurnstileHandle, type Verification } from '../Turnstile';
 
 const copy = configuratorCopy.contact;
-const TOKEN_WAIT_MS = 10_000;
+const EMPTY: LeadFormValues = {
+  customer: { fullName: '', email: '', phone: '', zip: '' },
+  vehicleInfo: { year: '', make: '', model: '' },
+  website: '',
+};
 
 export function ContactStep() {
   const store = useConfiguratorStore();
   const setStep = useConfigurator((s) => s.setStep);
   const siteKey = useTurnstileSiteKey();
   const turnstile = useRef<TurnstileHandle>(null);
-  // Turnstile resolves asynchronously; a quick submit waits for the token instead of failing.
-  const token = useRef('');
-  const tokenWaiters = useRef<((token: string) => void)[]>([]);
+  const [verification, setVerification] = useState<Verification>({
+    status: 'verifying',
+    token: '',
+  });
   const [formError, setFormError] = useState<string | null>(null);
   const {
     register,
     handleSubmit,
+    getValues,
     formState: { errors, isSubmitting },
   } = useForm<LeadFormValues>({
     resolver: zodResolver(leadFormSchema),
-    defaultValues: {
-      customer: { fullName: '', email: '', phone: '', zip: '' },
-      vehicleInfo: { year: '', make: '', model: '' },
-      website: '',
-    },
+    defaultValues: store.getState().contactDraft ?? EMPTY,
   });
 
-  const onToken = (value: string) => {
-    token.current = value;
-    if (value) for (const resolve of tokenWaiters.current.splice(0)) resolve(value);
-  };
-  const waitForToken = () =>
-    token.current
-      ? Promise.resolve(token.current)
-      : new Promise<string>((resolve) => {
-          tokenWaiters.current.push(resolve);
-          setTimeout(() => resolve(token.current), TOKEN_WAIT_MS);
-        });
+  // Keep what was typed when the visitor goes back to the summary and returns.
+  useEffect(() => () => store.getState().setContactDraft(getValues()), [store, getValues]);
 
+  const ready = verification.status === 'ready';
   const submit = async (values: LeadFormValues) => {
+    if (!ready) return; // the button is disabled; this guards Enter-to-submit
     setFormError(null);
-    const turnstileToken = await waitForToken();
-    if (!turnstileToken) {
-      setFormError(copy.errors.bot);
-      return;
-    }
     let result: SubmitLeadResult;
     try {
       result = await submitLead({
         ...values,
         configuration: store.getState().config,
-        turnstileToken,
+        turnstileToken: verification.token,
       });
     } catch {
       result = { ok: false, code: 'server' };
     }
     if (result.ok) {
+      store.getState().setContactDraft(null);
       setStep('success');
       return;
     }
     setFormError(copy.errors[result.code]);
     turnstile.current?.reset(); // tokens are single-use
   };
+
+  const submitLabel = isSubmitting
+    ? copy.submitting
+    : ready || verification.status === 'failed'
+      ? copy.submit
+      : copy.verifying;
 
   return (
     <form
@@ -144,7 +141,26 @@ export function ContactStep() {
         </label>
       </div>
 
-      <Turnstile ref={turnstile} siteKey={siteKey} onToken={onToken} />
+      <Turnstile ref={turnstile} siteKey={siteKey} onChange={setVerification} />
+      {verification.status === 'interactive' && (
+        <p className="text-xs text-neutral-600">{copy.verifyInteractive}</p>
+      )}
+      {verification.status === 'failed' && (
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-[var(--radius)] border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900"
+        >
+          <p className="flex-1">{copy.verifyFailed}</p>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => turnstile.current?.retry()}
+          >
+            {copy.verifyRetry}
+          </Button>
+        </div>
+      )}
 
       <div className="flex gap-2 pt-1">
         <Button
@@ -158,10 +174,11 @@ export function ContactStep() {
         <Button
           type="submit"
           className="flex-[2]"
-          disabled={isSubmitting}
+          disabled={isSubmitting || !ready}
+          aria-busy={verification.status === 'verifying' || isSubmitting}
           data-testid="submit-lead"
         >
-          {isSubmitting ? copy.submitting : copy.submit}
+          {submitLabel}
         </Button>
       </div>
     </form>
