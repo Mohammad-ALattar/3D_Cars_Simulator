@@ -44,12 +44,12 @@ import { quantizeHalfMantissa } from './half-float';
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const HDR = path.join(ROOT, 'scripts/assets/sources/studio_small_03_1k.hdr');
 const STUDIO_TS = path.join(ROOT, 'src/features/configurator/engine/studio.ts');
-const OUT = process.env.BAKE_OUT ?? path.join(ROOT, 'public/env/studio.v2.ktx2');
+const OUT = process.env.BAKE_OUT ?? path.join(ROOT, 'public/env/studio.v3.ktx2');
 const PAGE_JS = path.join(ROOT, 'scripts/assets/bake-studio.page.js');
 const THREE = path.join(ROOT, 'node_modules/three');
 const ORIGIN = 'http://bake.local';
 /** Half-float mantissa bits kept in the shipped cube (see quantizeHalfMantissa). */
-const ENV_MANTISSA_BITS = 9;
+const ENV_MANTISSA_BITS = 6;
 
 const TYPES: Record<string, string> = {
   '.js': 'text/javascript',
