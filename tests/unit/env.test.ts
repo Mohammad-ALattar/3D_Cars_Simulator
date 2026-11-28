@@ -38,12 +38,20 @@ describe('parseEnv', () => {
     ).toThrow(/RESEND_API_KEY/);
   });
 
+  it('fails in production without Turnstile keys (test keys are dev-only)', () => {
+    expect(() =>
+      parseEnv({ ...base, NODE_ENV: 'production', RESEND_API_KEY: 're_x', EMAIL_FROM: 'a@b.c' }),
+    ).toThrow(/TURNSTILE_SITE_KEY/);
+  });
+
   it('accepts production with email settings', () => {
     const env = parseEnv({
       ...base,
       NODE_ENV: 'production',
       RESEND_API_KEY: 're_x',
       EMAIL_FROM: 'Platform <noreply@example.com>',
+      TURNSTILE_SITE_KEY: 'site',
+      TURNSTILE_SECRET_KEY: 'secret',
     });
     expect(env.NODE_ENV).toBe('production');
   });
@@ -63,6 +71,8 @@ describe('Vercel previews', () => {
     NODE_ENV: 'production',
     RESEND_API_KEY: 're_x',
     EMAIL_FROM: 'a@b.c',
+    TURNSTILE_SITE_KEY: 'site',
+    TURNSTILE_SECRET_KEY: 'secret',
     VERCEL_ENV: 'preview',
     VERCEL_URL: 'app-abc.vercel.app',
     VERCEL_BRANCH_URL: 'app-git-x.vercel.app',

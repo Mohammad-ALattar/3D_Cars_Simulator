@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { decideRoute, routingConfigFromEnv } from '@/lib/tenancy/routing';
+import { decideRoute, routingConfigFromEnv, TENANT_HEADER } from '@/lib/tenancy/routing';
 
 /**
  * Host-based tenancy (PLAN §4). Decisions live in src/lib/tenancy/routing.ts (pure, unit-tested):
@@ -16,17 +16,17 @@ export function proxy(request: NextRequest) {
     routingConfigFromEnv(process.env),
   );
 
-  switch (decision.type) {
-    case 'next':
-      return NextResponse.next();
-    case 'redirect':
-      return NextResponse.redirect(decision.url, decision.status);
-    case 'rewrite': {
-      const url = request.nextUrl.clone();
-      url.pathname = decision.pathname;
-      return NextResponse.rewrite(url);
-    }
-  }
+  if (decision.type === 'redirect') return NextResponse.redirect(decision.url, decision.status);
+
+  // The tenant header is set here only; a client-sent value is always dropped.
+  const headers = new Headers(request.headers);
+  headers.delete(TENANT_HEADER);
+  if (decision.tenantSlug) headers.set(TENANT_HEADER, decision.tenantSlug);
+
+  if (decision.type === 'next') return NextResponse.next({ request: { headers } });
+  const url = request.nextUrl.clone();
+  url.pathname = decision.pathname;
+  return NextResponse.rewrite(url, { request: { headers } });
 }
 
 export const config = {

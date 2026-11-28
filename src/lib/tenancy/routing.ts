@@ -26,10 +26,17 @@ export function routingConfigFromEnv(env: Record<string, string | undefined>): R
   };
 }
 
+/**
+ * `tenantSlug`: the tenant the request is for, as derived from the host (or from a direct
+ * /sites/:slug path in dev/previews). The proxy forwards it as TENANT_HEADER, always overwriting any
+ * client-sent value; server code (e.g. lead submission) trusts only that header (PLAN §8).
+ */
 export type RouteDecision =
-  | { type: 'next' }
-  | { type: 'rewrite'; pathname: string }
+  | { type: 'next'; tenantSlug?: string }
+  | { type: 'rewrite'; pathname: string; tenantSlug?: string }
   | { type: 'redirect'; url: string; status: 308 };
+
+export const TENANT_HEADER = 'x-tenant-slug';
 
 // `_`-prefixed folders are private in the App Router, so this path can never match a route.
 export const NOT_FOUND_PATH = '/_not-found-internal';
@@ -62,10 +69,15 @@ export function decideRoute(
       if (isSitesTree && !config.allowDirectSites) {
         return { type: 'rewrite', pathname: NOT_FOUND_PATH };
       }
-      return { type: 'next' };
+      const slug = isSitesTree ? request.pathname.split('/')[2] : undefined;
+      return slug ? { type: 'next', tenantSlug: slug } : { type: 'next' };
     }
     case 'tenant':
-      return { type: 'rewrite', pathname: tenantRewritePath(resolution.slug, request.pathname) };
+      return {
+        type: 'rewrite',
+        pathname: tenantRewritePath(resolution.slug, request.pathname),
+        tenantSlug: resolution.slug,
+      };
     case 'unknown':
       return { type: 'rewrite', pathname: NOT_FOUND_PATH };
   }

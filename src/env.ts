@@ -29,6 +29,10 @@ const envSchema = z
     RESEND_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().min(3).optional()),
 
+    // Cloudflare Turnstile. Outside production the official always-pass test keys are the default.
+    TURNSTILE_SITE_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+    TURNSTILE_SECRET_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+
     // Set by Vercel. Previews run on *.vercel.app (no wildcard subdomains): see routing.ts.
     VERCEL_ENV: z.preprocess(
       emptyToUndefined,
@@ -38,9 +42,14 @@ const envSchema = z
     VERCEL_BRANCH_URL: z.preprocess(emptyToUndefined, z.string().optional()),
   })
   .superRefine((env, ctx) => {
-    // The dev mail transport must be impossible in production.
+    // The dev mail transport and Turnstile test keys must be impossible in production.
     if (env.NODE_ENV !== 'production') return;
-    for (const key of ['RESEND_API_KEY', 'EMAIL_FROM'] as const) {
+    for (const key of [
+      'RESEND_API_KEY',
+      'EMAIL_FROM',
+      'TURNSTILE_SITE_KEY',
+      'TURNSTILE_SECRET_KEY',
+    ] as const) {
       if (!env[key]) {
         ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required in production` });
       }
