@@ -25,9 +25,13 @@ export function prefetchModel(url: string): void {
   const connection = (navigator as Navigator & { connection?: NetworkInformationLike }).connection;
   if (requested.has(url) || !canPrefetch(connection)) return;
   requested.add(url);
-  void fetch(url, { priority: 'low' }).catch(() => {
-    requested.delete(url); // a later intent may try again
-  });
+  // The body must be read for the response to finish downloading into the HTTP cache; it is
+  // drained into a discarding sink, not buffered in memory.
+  void fetch(url, { priority: 'low' })
+    .then((response) => response.body?.pipeTo(new WritableStream()))
+    .catch(() => {
+      requested.delete(url); // a later intent may try again
+    });
 }
 
 /**
