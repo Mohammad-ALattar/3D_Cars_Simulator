@@ -1,22 +1,24 @@
 import { index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
-import { type Film, type Paint, type PpfKit, type VehicleId } from '@/config/domain';
+import { type VehicleId } from '@/config/domain';
+import { type CatalogOverrides } from '@/features/catalog/overrides';
 
 import { tenants } from './tenants';
 
 /**
- * One catalog row per tenant (D12: content is per tenant, no global default).
- * PLAN §8 says `jsonb[]`; a single jsonb array is used instead: same shape, simpler to query
- * and update atomically.
+ * One catalog row per tenant holding ONLY its overrides of the platform default catalog
+ * (src/features/catalog/defaults.ts), merged on read (docs/CATALOG.md §5). Platform improvements
+ * reach every tenant; a tenant change never forks the whole catalog.
  */
 export const catalog = pgTable('catalog', {
   tenantId: uuid('tenant_id')
     .primaryKey()
     .references(() => tenants.id, { onDelete: 'cascade' }),
-  vehicles: text('vehicles').array().$type<VehicleId[]>().notNull().default([]),
-  ppfKits: text('ppf_kits').array().$type<PpfKit[]>().notNull().default([]),
-  paints: jsonb('paints').$type<Paint[]>().notNull().default([]),
-  films: jsonb('films').$type<Film[]>().notNull().default([]),
+  overrides: jsonb('overrides').$type<CatalogOverrides>().notNull().default({}),
+  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
 });
 
 export const galleryImages = pgTable(

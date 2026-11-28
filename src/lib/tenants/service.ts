@@ -1,25 +1,20 @@
 import { type Brand, type Contact, DEFAULT_BRAND, EMPTY_CONTACT } from '@/config/tenant';
-import { type Film, type Paint, type PpfKit, type VehicleId } from '@/config/domain';
 import { isUniqueViolation } from '@/db/errors';
 import { db } from '@/db';
 import { catalog, tenants } from '@/db/schema';
+import { type CatalogOverrides } from '@/features/catalog/overrides';
 
 import { type CreateTenantInput } from './schemas';
 
-export interface CatalogSeed {
-  vehicles: VehicleId[];
-  ppfKits: PpfKit[];
-  paints: Paint[];
-  films: Film[];
-}
-
-export const EMPTY_CATALOG: CatalogSeed = { vehicles: [], ppfKits: [], paints: [], films: [] };
-
 export type CreateTenantResult = { ok: true; tenantId: string } | { ok: false; code: 'slug_taken' };
 
-/** Creates a tenant and its catalog row in one transaction (PLAN §5: default empty catalog). */
+/** Creates a tenant and its catalog row (no overrides) in one transaction. */
 export async function createTenant(
-  input: CreateTenantInput & { brand?: Brand; contact?: Contact; catalog?: CatalogSeed },
+  input: CreateTenantInput & {
+    brand?: Brand;
+    contact?: Contact;
+    catalogOverrides?: CatalogOverrides;
+  },
 ): Promise<CreateTenantResult> {
   try {
     return await db.transaction(async (tx) => {
@@ -35,7 +30,10 @@ export async function createTenant(
         .returning({ id: tenants.id });
       if (!tenant) throw new Error('Tenant insert returned no row');
 
-      await tx.insert(catalog).values({ tenantId: tenant.id, ...(input.catalog ?? EMPTY_CATALOG) });
+      // Empty overrides = the platform default catalog (docs/CATALOG.md).
+      await tx
+        .insert(catalog)
+        .values({ tenantId: tenant.id, overrides: input.catalogOverrides ?? {} });
       return { ok: true, tenantId: tenant.id } as const;
     });
   } catch (error) {

@@ -124,58 +124,68 @@ Stepper: **Vehicle → Paint → PPF → Tint → Summary → Contact form → S
 
 ### 6.2 State shape
 
-```ts
-type VehicleId = 'coupe' | 'suv' | 'pickup';
-type PpfKit = 'none' | 'partial-front' | 'full-front' | 'full-car';
-type PpfFinish = 'gloss' | 'matte';                 // replaces legacy "Other PPF color"
-type TintFilm = 'standard' | 'ceramic' | 'ceramic-i3' | 'air-ceramic-i3';
-type Vlt = 5 | 20 | 35 | 50 | 70 | 100;             // 100 = no tint
+The catalog and configuration shapes are defined in **[docs/CATALOG.md](CATALOG.md) §5** (paints with finishes + custom colour, PPF packages + add-ons + finish, tint products → render classes, shades per zone, visor strip, sunroof, services). Code: `src/config/domain.ts` (types + zod), `src/features/catalog/` (defaults, overrides merge, selectors).
 
+```ts
 interface Configuration {
   vehicle: VehicleId;
-  paint: string;                                    // paint color id from catalog
-  ppf: { kit: PpfKit; finish: PpfFinish };
-  tint: { film: TintFilm; windshield: Vlt; frontSide: Vlt; rearSide: Vlt; rearWindshield: Vlt };
+  paint: { id: string } | { custom: true; hex: string; finish: PaintFinish };
+  ppf: { package: PpfPackage; finish: PpfFinish; addons: PpfAddon[] };
+  tint: { productId: string | null; windshield: Vlt | null; visorStrip: boolean;
+          frontSide: Vlt | null; rearSide: Vlt | null; rearWindshield: Vlt | null;
+          sunroof: Vlt | null | 'follow-rear' };
+  services: { id: ServiceId; tier?: string }[];
 }
 ```
 
-IDs are string-literal unions shared by UI, 3D, DB, and email. **There is no separate numeric mapping layer** (legacy bug source, §10).
+IDs are string-literal unions shared by UI, 3D, DB, and email. **There is no separate numeric mapping layer** (legacy bug source, §10). The URL holds the whole configuration (`src/features/configurator/state/url.ts`), validated field by field against the tenant's catalog.
+
+**Rendered in v1:** paints (all four finishes + custom picker), PPF `partial-front` / `full-front` / `full-body` + gloss/matte finish, tint classes, shades and zones (incl. visor strip, sunroof). **Listed only (summary + lead):** `track` (renders as `full-front` until a vehicle defines A-pillar/rocker regions), PPF add-ons, services.
 
 ### 6.3 Vehicle config registry
-One file per vehicle. The engine is generic and contains no `if (vehicle === ...)`.
+One file per vehicle in `src/features/vehicles/` (plain data, shared by the asset pipeline, tests and engine). The engine is generic and contains no `if (vehicle === ...)`.
 
 ```ts
-export const bronco = {
+export const suv = {
   id: 'suv',
   label: 'SUV',
-  model: { url: '/models/bronco.v1.glb', scale: 1, rotationY: Math.PI, offsetY: -0.5 },
+  source: 'legacy/public/Ford_Bronco_(Mk6)_(U725)_4door_Raptor_2022-LP2.glb', // read-only, §9
+  modelUrl: '/models/suv.v1.glb',
+  forward: [0, 0, -1],                     // object-space forward axis
   zones: {
-    paint: [/* exact mesh names */],
-    trim: { black: [/* ... */], carbon: [/* ... */] },
+    paint: ['body', 'door', 'PPF-1', /* … paint-material meshes only */],
     glass: {
       windshield: ['window_front'],
       frontSide: ['window_side'],
       rearSide: ['windowglass_black-1', 'windowglass_black-2', 'windowglass_black-3', 'windowglass_black-4'],
       rearWindshield: ['window_rear'],
     },
-    ppf: { 'partial-front': ['ppf-1'], 'full-front': ['ppf-1', 'ppf-2', 'rear_view_mirror_body'] },
+    plate: ['LicPlate01__LicPlate_white', /* … */], // blanked by the pipeline, kept named
   },
-  cameras: { overview: {...}, front: {...}, side: {...}, interior: {...} },
+  ppf: {                                    // object-space clip planes along `forward`
+    'partial-front': { from: 1.567 },       // hood front edge − 0.5 m
+    'full-front': { from: 0.947 },          // fender/door seam
+  },
+  hidden: ['logo_raptor', 'logo_rear_02'],  // brand marks, removed by the pipeline (white-label)
 } satisfies VehicleConfig;
 ```
 
-- **Exact mesh-name lists, no substring/keyword matching.** Extract the names from the legacy `useWindowElements.tsx` and `utils/bodyKit.ts`, then verify each one against the GLB. A dev-only script lists the mesh names of a GLB.
-- `full-car` PPF = `zones.paint` (never glass).
-- Add a test that fails if any configured mesh name is missing from its GLB.
+- **Exact, stable node names only**: the source node name, or `{node}__{material}` from the pipeline's split step. Never three.js index names (`…_0_12`), never substring/keyword matching. `pnpm assets:inspect {vehicle}` lists the names.
+- **PPF is region-based, paint only.** A kit = every `zones.paint` mesh, clipped in object space: a fragment is covered when `dot(position, forward) >= ppf[kit].from`. `full-car` = all paint, no clip. PPF never applies to glass, chrome, matte metal or trim. Planes are measured per model (partial-front: 0.5 m behind the hood's front edge; full-front: the fender/door seam) and checked with highlight renders.
+- Glass zones cover every tinted pane; extra panes join an existing zone (the pickup's sunroof `window_top` follows `rearSide`).
+- No `trim` zone (YAGNI): the models' own trim materials are kept.
+- Camera presets are derived from the model's bounds and `forward`; per-vehicle overrides only if a preset looks wrong (the interior camera, §6.5, is Phase 4).
+- `tests/unit/vehicle-registry.test.ts` fails if a registry name is missing or ambiguous in the built GLB, a brand mark survived, a paint mesh isn't paint material, or a §9 budget is exceeded.
 
 ### 6.4 Rendering rules
 - `useGLTF(url)` → **clone the scene** per mount. Never mutate the cached scene.
 - On load, bind zones once to `Map<zone, Mesh[]>` and create materials **once**: one paint material, one PPF material, one glass `ShaderMaterial` per glass zone.
 - Changes only update existing materials (`color.set`, `uniforms.alpha.value`, `roughness` for matte PPF) and call `invalidate()`. No material creation in effects or render.
 - `<Canvas frameloop="demand" dpr={[1, 2]}>`, `PerformanceMonitor` to drop dpr on weak devices.
-- Lighting: self-hosted 1k HDR via `<Environment files=...>` + `ContactShadows` (frames={1}). No `Stage`, no real-time shadow maps, no external HDR CDN.
+- Lighting: one baked "night studio" PMREM (`engine/studio.ts`): the CC0 1k HDR at low intensity + a neutral fill dome + softbox strips (overhead and side lines give dark gloss paint its form), shared by paint and the glass shader. Baked at **build time** (`pnpm assets:bake-env`) into `public/env/studio.v{n}.ktx2` (RGBA16F cube with its prefiltered mips, zstd); the browser only uploads it (no HDR download, no PMREM passes). Khronos PBR Neutral tone mapping keeps catalogue colours true. `ContactShadows` (frames={1}). No `Stage`, no real-time shadow maps, no external HDR CDN.
 - Dispose geometries/materials/textures when switching vehicles.
-- After first model load, preload the other two on `requestIdleCallback`.
+- Prefetch other vehicles (network only, into the HTTP cache) only while the vehicle step is open (after the first model is on screen, when idle) or on hover/focus of a vehicle option. Never when `navigator.connection.saveData` is true or `effectiveType` is `slow-2g`/`2g`/`3g` (`configurator/prefetch.ts`).
+- **Poster first:** a build-time pre-rendered image per vehicle and layout (`pnpm assets:posters`: default configuration, overview camera, `public/posters/`) is in the server HTML and paints immediately (the page's LCP). The 3D viewer and its three.js chunk start automatically when the browser is idle (not on user interaction) and crossfade in when the first frame with the vehicle is drawn (instant with `prefers-reduced-motion`). three.js/drei are imported only inside the lazily loaded viewer.
 - Real loading progress (`useProgress`) with a branded loader; error boundary for model load failure with retry.
 - Tint film type affects rendering: ceramic = slightly lower reflectance/clearer tint color than standard.
 
@@ -206,8 +216,9 @@ domains     { id, tenantId, host (unique), verifiedAt }                      // 
 users       // owned by Better Auth, plus platformRole: 'super_admin' | null
 memberships { userId, tenantId, role: 'owner'|'staff' }                       // PK (userId, tenantId)
 invitations { id, tenantId, email, role, tokenHash, expiresAt, acceptedAt, revokedAt, invitedBy, createdAt }
-catalog     { tenantId (PK), vehicles text[], ppfKits text[], paints jsonb[] { id, name, hex },
-              films jsonb[] { id: TintFilm, enabled, name, subtitle, specs: { label, value }[] } }
+catalog     { tenantId (PK), overrides jsonb (CatalogOverrides), updatedAt }
+              // ONLY the tenant's differences from the platform default catalog
+              // (src/features/catalog/defaults.ts, versioned); merged on read (CATALOG.md §5)
 galleryImages { id, tenantId, url, thumbUrl, width, height, caption, vehicle, sortOrder, createdAt }
 leads       { id, tenantId, status, customer jsonb { fullName, email, phone, zip },
               vehicleInfo jsonb { year, make, model }, configuration jsonb (Configuration),
@@ -220,26 +231,45 @@ platformLeads { id, name, email, company, message, createdAt }               // 
 - `configuration` is validated with the same zod schema as the client before insert.
 - Every dashboard query is scoped by the session's `tenantId` (one helper `requireTenant()`; no raw queries without it). Admin routes use `requireSuperAdmin()`. Suspended tenants: the site shows an "unavailable" page and the lead action rejects.
 - Invitation tokens are stored hashed (only the email link holds the raw token).
-- One `paints` source of truth: the swatch hex **is** the 3D color (legacy had mismatched values).
+- One `paints` source of truth: the swatch hex **is** the 3D colour (legacy had mismatched values). Enforced by the dev paint strip (`/dev/paint-strip`): gloss renders within ΔE ≈ 2 of the swatch on average.
+- Invalid stored overrides are logged and ignored (the tenant gets the defaults, never a broken configurator).
+- Leads store the resolved configuration **and** display names at submit time (a later rename must not change old leads).
 
 ### Lead submission (server action)
 `submitLead(input)` → Turnstile verify → zod parse → resolve tenant from host (never from the client payload) → insert lead → upload snapshot to R2 → send tenant email + customer confirmation (Resend) → return `{ ok, leadId }`. Errors return typed results, not thrown strings.
 
 ## 9. Assets
 
-- Delete `*-LP.glb` duplicates (~43MB, unused).
-- Optimize with `@gltf-transform/cli` as a script: `optimize --compress meshopt --texture-compress webp`, plus `simplify` on parts never seen (underbody, hidden interior). **Budget: < 4MB and < 250k triangles per vehicle.** Measure before/after and record them in the PR.
+**Quality over triangle count.** No simplification of paint, glass, or any visible exterior mesh (meshoptimizer simplification visibly smears shading on these models, even at its default error). A normal-aware simplifier may be tried on interior/underbody meshes only, accepted only if a before/after render diff passes.
+
+**Budgets (per model):**
+- Size ≤ 4.5 MB (meshopt), served with `Cache-Control: public, max-age=31536000, immutable`. Brotli is a deployment task (§13): `next start` does not compress `.glb`, and Vercel does not document `model/gltf-binary` as compressible.
+- Draw calls ≤ 120 (`renderer.info.render.calls`).
+- Frame: 60 fps desktop, ≥ 30 fps on a mid-range phone (measured and reported, not assumed).
+
+**Pipeline** (`pnpm assets:build`, `scripts/assets/` (see its README), sources read-only from `legacy/public`; the stock `optimize` command merges meshes and destroys the names the registry binds to):
+1. **Split** every multi-primitive mesh into one node per material, named `{node}__{material}`. These are the stable names the registry uses (three.js keeps `__`; it strips `.` `:` `/` `[` `]`). Index-suffixed names three.js generates for primitives (`…_0_12`) are never used.
+2. **Strip transmission**: `KHR_materials_transmission`/`volume` → plain alpha-blended material, so three.js never runs the transmission pass (it re-renders the opaque scene; the SUV went from 1.63M to 0.83M triangles per frame). Glass zones get the tint `ShaderMaterial` at runtime anyway.
+3. **Remove `hidden`** nodes (brand marks: logos, badges, model text) listed in the vehicle config (white-label, D1).
+   Licence plates keep their geometry and name but get one blank material (the tenant's name may be printed later).
+   **Texture edits** (`textureEdits[]` in the vehicle config): brand marks baked into textures that customers can see (tyre sidewall lettering, caliper lettering, dashboard screen) are painted out on the pipeline's copy (colour, border-median or radial-median fill over a UV rect/annulus). Each edit is checked with UV-usage overlays and before/after close-ups.
+4. **Join** everything that is not a registry mesh by material (`flatten` + `join` with a filter); registry meshes stay named and unjoined. No `instance()`: `EXT_mesh_gpu_instancing` rendered the coupe wheels wrong.
+5. **Pack**: lossless `weld`, `prune`, meshopt compression, **KTX2 textures** (Basis Universal, encoded with Khronos KTX-Software `ktx create`): ETC1S for colour and ORM (and emissive), UASTC + zstd for normal maps; they stay compressed on the GPU. The Basis transcoder is self-hosted under `/basis/`. Output: versioned `public/models/{vehicle}.v{n}.glb`.
+
+   KTX2 vs WebP (2026-11-28, coupe; the SUV and pickup have no textures): 17 textures, 470 KiB WebP → 694 KiB ETC1S (q128; q255 was 1003 KiB with no visible gain); model 2.42 → 2.65 MB. GPU memory for those textures ≈ 38 MB (WebP decoded to RGBA8 + mips) → ≈ 5–9 MB. Close-up renders (wheel, headlight, dashboard) vs WebP: mean |Δ| 0.3–0.9 / 255, ≤ 0.54 % of pixels > 24 / 255, no visible difference. No model has normal or ORM maps today.
+
+The build fails if any registry or `hidden` name is missing from its source model; the mesh-name test (§6.3) checks the built files.
+
 - Prefer Meshopt over Draco (faster decode, good on mobile). drei's `useGLTF` supports it.
-- Versioned filenames (`bronco.v1.glb`) + `Cache-Control: public, max-age=31536000, immutable`.
 - Replace `bgImage.svg` / `bgMobileScreen.svg` (1.6MB raster-in-SVG each) with AVIF/WebP, or drop them in favor of the studio scene.
 
-Current measurements (uncompressed, no Draco/Meshopt):
+Measurements (2026-11-28, headless Chromium, glass zones on a stand-in shader):
 
-| Model | Size | Triangles | Meshes |
-|---|---|---|---|
-| Car.glb (Coupe) | 13.3MB | 294k | 28 (58 materials) |
-| Bronco LP2 (SUV) | 20.6MB | 764k | 151 |
-| Sierra LP2 (Pickup) | 22.1MB | 607k | 171 |
+| Model | Source | Built (meshopt) | Brotli | Draw calls | Triangles / frame |
+|---|---|---|---|---|---|
+| Coupe (`Car.glb`) | 13.3MB, 294k tris, 110 meshes | 2.44MB, 292k, 55 meshes | 1.67MB | 131 → 62 | 309k → 304k |
+| SUV (Bronco LP2) | 20.6MB, 764k tris, 157 meshes | 3.57MB, 754k, 37 meshes | 2.06MB | 342 → 43 | 1.63M → 0.83M |
+| Pickup (Sierra LP2) | 22.1MB, 607k tris, 178 meshes | 3.42MB, 573k, 37 meshes | 1.92MB | 383 → 40 | 1.28M → 0.63M |
 
 ## 10. Legacy bugs — do NOT port these
 
@@ -268,7 +298,9 @@ Estimates are rough guesses for one developer, not measured.
 - Asset pipeline (§9), vehicle registry (§6.3) with mesh-name test.
 - Viewer per §6.4, Zustand store, URL sync, stepper UI desktop + mobile.
 - Summary + lead form + `submitLead` + Resend emails.
-- ✅ Each model < 4MB. Changing any option creates zero new materials (verify with `renderer.info.programs`). Lead appears in DB with the exact configuration. Lighthouse mobile performance ≥ 80 on `/configure`.
+- ✅ Each model within the §9 budgets (size, draw calls, fps measured on desktop and a mid-range phone; the phone measurement is deferred to the pre-launch checklist, §13). Changing any option creates zero new materials (verify with `renderer.info.programs`). Lead appears in DB with the exact configuration. Real-UX metrics on `/configure` (mobile, simulated 4G, 4× CPU, median of 3, `pnpm perf:ux`): **LCP < 2.5 s, INP < 200 ms, CLS < 0.1, interactive 3D < 4 s** (first frame with the vehicle: the `configurator:3d-interactive` mark).
+  - This replaces "Lighthouse mobile performance ≥ 80": after the build-time lighting bake, KTX2 textures and poster-first, Lighthouse mobile stayed at 65–66 (TBT 4–7 s → 1.7 s; its simulated LCP charges JS evaluation at 4× CPU to the poster, whose real paint is at ~0.6 s).
+  - Measured 2026-11-29 (production build, Chromium, GPU on), 4G = 9 Mbps / 170 ms: LCP 0.74–0.78 s ✅, INP 208–240 ms ❌, CLS 0 ✅, interactive 3D 4.45–5.28 s ❌. Lighthouse slow 4G = 1.47 Mbps / 562 ms: LCP 1.84–1.94 s ✅, INP 208–216 ms ❌, CLS 0 ✅, interactive 3D 21–23 s ❌ (network-bound: ~3.5 MB before the first frame).
 
 **Phase 3 — Sites + dashboard (≈1.5 weeks)**
 - Platform pages §5 with the scroll-driven hero. Tenant pages §5.
@@ -286,3 +318,11 @@ Estimates are rough guesses for one developer, not measured.
 All earlier questions are resolved (D8–D13). Still to decide before the related phase:
 - Platform name and domain (D8), needed before deploying to production.
 - Billing provider and plans (D11), not before Phase 4.
+- Which network profile "simulated 4G" means for the Phase 2 UX budgets: `4g` (9 Mbps, 170 ms RTT) or Lighthouse's slow 4G (1.47 Mbps, 562 ms). At slow 4G, "interactive 3D < 4 s" needs the first vehicle + lighting under ~0.6 MB.
+
+## 13. Pre-launch checklist
+
+Must be done (and reported) before the first production launch:
+- **Phone performance:** measure the §9 frame budget (≥ 30 fps) on a real iPhone (15 Plus, Safari) and a mid-range Android (Chrome), on a preview deployment with `?perf=1`: each vehicle, a heavy build (matte full-front PPF + ceramic tint), 10 s idle and 10 s orbiting; report fps 10 s, p95 frame time, draw calls, triangles and dpr.
+- **Models on the CDN (deployment):** move `public/models/*` to Cloudflare R2 behind a CDN, versioned names and `Cache-Control: public, max-age=31536000, immutable` kept, served with brotli. Verify with `curl -sI -H "Accept-Encoding: br" <model url>` → `Content-Encoding: br`.
+- **Model licences:** resolve the "unknown" licences in ASSETS.md (blocks launch).

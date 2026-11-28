@@ -13,6 +13,14 @@ export interface LeadCustomer {
   zip: string;
 }
 
+export interface LeadSummaryLine {
+  key: string;
+  label: string;
+  value: string;
+  notRendered?: boolean;
+  legalWarning?: boolean;
+}
+
 export interface LeadVehicleInfo {
   year: string;
   make: string;
@@ -31,6 +39,8 @@ export const leads = pgTable(
     vehicleInfo: jsonb('vehicle_info').$type<LeadVehicleInfo>(),
     // Null for `source = 'contact'` leads. Validated with configurationSchema before insert.
     configuration: jsonb('configuration').$type<Configuration>(),
+    /** Display names resolved at submit time (a later catalog rename never changes old leads). */
+    summary: jsonb('summary').$type<LeadSummaryLine[]>(),
     snapshotUrl: text('snapshot_url'),
     notes: text('notes'),
     source: leadSourceEnum('source').notNull(),

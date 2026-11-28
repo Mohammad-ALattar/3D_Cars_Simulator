@@ -58,9 +58,13 @@ describe('decideRoute: direct /sites/:slug on the platform host', () => {
   });
 
   it('is served in previews, including on *.vercel.app hosts', () => {
-    expect(decideRoute(req('example.com', '/sites/demo'), preview)).toEqual({ type: 'next' });
+    expect(decideRoute(req('example.com', '/sites/demo'), preview)).toEqual({
+      type: 'next',
+      tenantSlug: 'demo',
+    });
     expect(decideRoute(req('app-git-feature.vercel.app', '/sites/demo'), preview)).toEqual({
       type: 'next',
+      tenantSlug: 'demo',
     });
     expect(decideRoute(req('app-abc123.vercel.app', '/dashboard'), preview)).toEqual({
       type: 'next',
@@ -70,6 +74,7 @@ describe('decideRoute: direct /sites/:slug on the platform host', () => {
   it('is served in development', () => {
     expect(decideRoute(req('localhost:3000', '/sites/demo'), development)).toEqual({
       type: 'next',
+      tenantSlug: 'demo',
     });
   });
 
@@ -97,6 +102,7 @@ describe('decideRoute: hosts', () => {
     expect(decideRoute(req('demo.example.com', '/contact'), production)).toEqual({
       type: 'rewrite',
       pathname: '/sites/demo/contact',
+      tenantSlug: 'demo',
     });
     expect(decideRoute(req('evil.test'), production)).toEqual({
       type: 'rewrite',

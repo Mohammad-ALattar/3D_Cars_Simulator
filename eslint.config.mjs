@@ -51,5 +51,6 @@ export default defineConfig([
     'drizzle/**',
     'playwright-report/**',
     'test-results/**',
+    'public/basis/**', // three's Basis transcoder, vendored by pnpm assets:build
   ]),
 ]);

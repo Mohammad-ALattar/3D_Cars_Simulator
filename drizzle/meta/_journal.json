@@ -8,6 +8,27 @@
       "when": 1795860208883,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795878172614,
+      "tag": "0001_catalog_overrides",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795878188465,
+      "tag": "0002_catalog_drop_legacy_columns",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795887529518,
+      "tag": "0003_lead_summary",
+      "breakpoints": true
     }
   ]
 }
