@@ -31,7 +31,7 @@ That backend **is not available** and will not be used. The legacy code is a ref
 
 | Concern | Choice | Why / trade-off |
 |---|---|---|
-| Framework | Next.js (latest stable, App Router), React 19, TypeScript `strict` | SSR/SSG for marketing + tenant pages (SEO), middleware for host-based tenancy, server actions for the backend. |
+| Framework | Next.js (latest stable, App Router), React 19, TypeScript `strict` | SSR/SSG for marketing + tenant pages (SEO), `proxy.ts` (Next 16's renamed middleware) for host-based tenancy, server actions for the backend. |
 | 3D | `three`, `@react-three/fiber` v9, `@react-three/drei` v10 | Same ecosystem as legacy. The configurator is client-only (`dynamic(..., { ssr: false })`). |
 | Configurator state | Zustand | R3F can subscribe outside React render (no re-render on slider drag). Context + `useReducer` would re-render all consumers. |
 | Server state (client) | Server Components for reads. React Query only in the interactive dashboard (lead list filters, status updates, optimistic UI). | Avoids double-fetching. React Query stays where client caching actually helps. |
@@ -53,7 +53,10 @@ That backend **is not available** and will not be used. The legacy code is a ref
 - Platform: `example.com` (placeholder; real domain TBD).
 - Tenant sites: `{slug}.example.com`. Custom domains (`shop.com`) come in a later phase through a `domains` table.
 - Dashboard: `example.com/dashboard` (one login, user belongs to one or more tenants).
-- `middleware.ts` resolves the host to a tenant and **rewrites** to `app/(tenant)/_sites/[tenant]/...`. Unknown host → 404 page.
+- `src/proxy.ts` (Next 16 renamed `middleware.ts` to `proxy.ts`; Node runtime) resolves the host to a tenant and **rewrites** to `app/(tenant)/sites/[tenant]/...`. Unknown host → 404 page.
+- The internal `/sites/*` tree is not reachable directly in production: the proxy returns 404 for `/sites/*` on the platform host. In development and on Vercel previews (`VERCEL_ENV=preview`, no wildcard subdomains on `*.vercel.app`) direct `/sites/:slug` is served, and the preview's `VERCEL_URL`/`VERCEL_BRANCH_URL` hosts count as the platform. (Not `_sites`: `_`-prefixed folders are private in the App Router and cannot be rewritten to.)
+- `www.{root}` → 308 to the apex, path and query preserved.
+- Platform-only routes (`/dashboard`, `/admin`, `/login`, `/invite`, `/api/auth`) 404 on tenant hosts, because they don't exist under `/sites/[tenant]`.
 - Tenant branding (logo, primary/accent colors, radius, contact info) is loaded in the tenant layout and injected as CSS variables. Components use only tokens, never hardcoded hex.
 - No tokens in URLs. The tenant comes from the host, and lead ownership comes from `tenantId`.
 
@@ -62,7 +65,7 @@ app/
   (platform)/            marketing site (SSG)
     page.tsx             /
     features/  how-it-works/  demo/  contact/
-    login/  signup/
+    login/               no public signup (D9)
   (dashboard)/dashboard/ auth-protected
     page.tsx             overview
     leads/  leads/[id]/
@@ -71,7 +74,7 @@ app/
     page.tsx             overview
     tenants/  tenants/[id]/  platform-leads/
   invite/[token]/        accept invitation, set password
-  (tenant)/_sites/[tenant]/
+  (tenant)/sites/[tenant]/   reached only via the proxy rewrite
     page.tsx             tenant home
     configure/           3D configurator (client-only)
     services/            PPF + tint explained
@@ -256,7 +259,7 @@ Estimates are rough guesses for one developer, not measured.
 **Phase 1 — Foundation (≈1 week)**
 - New Next.js repo, TS strict, ESLint, Prettier, Vitest, Playwright, pnpm, CI (typecheck + lint + test).
 - Drizzle + Neon, schema §8, migrations, seed with one demo tenant.
-- Middleware host → tenant resolution. Tenant layout injects brand CSS variables.
+- `proxy.ts` host → tenant resolution. Tenant layout injects brand CSS variables.
 - Better Auth + dashboard shell with `requireTenant()`, admin shell with `requireSuperAdmin()`.
 - `pnpm admin:create` script. Admin: create tenant + invite owner + accept invitation flow.
 - ✅ `demo.localhost:3000` renders the demo tenant home. Unknown host 404s. Dashboard/admin unreachable without the right role. A new tenant can be created and its owner can log in from the invite email, end to end.
