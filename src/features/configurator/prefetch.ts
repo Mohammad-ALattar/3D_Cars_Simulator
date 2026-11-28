@@ -30,12 +30,15 @@ export function prefetchModel(url: string): void {
   });
 }
 
-/** Runs `fn` when the browser is idle (Safari has no requestIdleCallback). Returns a cancel. */
-export function whenIdle(fn: () => void): () => void {
+/**
+ * Runs `fn` when the browser is idle, at the latest after `timeout` ms (Safari has no
+ * requestIdleCallback: a timer stands in). Returns a cancel.
+ */
+export function whenIdle(fn: () => void, timeout = 4000): () => void {
   if ('requestIdleCallback' in window) {
-    const id = window.requestIdleCallback(fn, { timeout: 4000 });
+    const id = window.requestIdleCallback(fn, { timeout });
     return () => window.cancelIdleCallback(id);
   }
-  const id = setTimeout(fn, 1500);
+  const id = setTimeout(fn, Math.min(timeout, 1500));
   return () => clearTimeout(id);
 }

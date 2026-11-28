@@ -20,6 +20,7 @@ const nextConfig: NextConfig = {
     return [
       { source: '/models/:file*', headers: IMMUTABLE },
       { source: '/env/:file*', headers: IMMUTABLE },
+      { source: '/posters/:file*', headers: IMMUTABLE },
     ];
   },
 };

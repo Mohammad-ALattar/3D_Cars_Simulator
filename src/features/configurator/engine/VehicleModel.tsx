@@ -1,6 +1,6 @@
 import { useGLTF } from '@react-three/drei';
-import { useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box3, type Mesh, type Object3D, type Texture } from 'three';
 
 import { type Configuration } from '@/config/domain';
@@ -110,12 +110,15 @@ export function VehicleModel({
   glassEnv,
   catalog,
   onReady,
+  onFirstFrame,
 }: {
   vehicle: VehicleConfig;
   glassEnv: Texture;
   /** Resolved tenant catalog: paint id → hex + finish, tint product → class. */
   catalog: TenantCatalog;
   onReady: (bounds: Bounds) => void;
+  /** The first frame that shows this vehicle has been drawn (poster crossfade). */
+  onFirstFrame: () => void;
 }) {
   const store = useConfiguratorStore();
   const invalidate = useThree((s) => s.invalidate);
@@ -184,6 +187,14 @@ export function VehicleModel({
       cancelled = true;
     };
   }, [gl, camera, rootScene, model, invalidate]);
+
+  // useFrame runs right before the render, so this fires in the first frame that shows the car.
+  const signaled = useRef(false);
+  useFrame(() => {
+    if (compiledFor !== model || signaled.current) return;
+    signaled.current = true;
+    onFirstFrame();
+  });
 
   return compiledFor === model ? <primitive object={model.root} /> : null;
 }

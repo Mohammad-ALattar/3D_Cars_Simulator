@@ -10,6 +10,7 @@ import { configuratorCopy } from '../copy';
 import { useConfigurator } from '../state/context';
 import { CameraRig } from './CameraRig';
 import { DebugStats } from './DebugStats';
+import { LoadingOverlay } from './LoadingOverlay';
 import { ModelErrorBoundary } from './ModelErrorBoundary';
 import { CAMERA_FOV, type Bounds, type CameraPreset } from './params';
 import { createPerfRecorder, PerfHud, PerfProbe } from './PerfOverlay';
@@ -25,15 +26,7 @@ function Scene({ catalog, preset }: { catalog: TenantCatalog; preset?: CameraPre
   const glassEnv = useStudioEnvironment();
   const [bounds, setBounds] = useState<Bounds | null>(null);
   const setViewerReady = useConfigurator((s) => s.setViewerReady);
-
-  // Other vehicles are prefetched by the vehicle step (prefetch.ts), not here.
-  const onReady = useCallback(
-    (b: Bounds) => {
-      setBounds(b);
-      setViewerReady();
-    },
-    [setViewerReady],
-  );
+  const onReady = useCallback((b: Bounds) => setBounds(b), []);
 
   return (
     <>
@@ -45,6 +38,7 @@ function Scene({ catalog, preset }: { catalog: TenantCatalog; preset?: CameraPre
           glassEnv={glassEnv}
           catalog={catalog}
           onReady={onReady}
+          onFirstFrame={setViewerReady}
         />
       )}
       {/* frames={1}: baked once per vehicle, no per-frame shadow cost. */}
@@ -112,6 +106,7 @@ export default function Viewer({ catalog, preset, perf = false }: ViewerProps) {
         </Canvas>
       </ModelErrorBoundary>
       {perf && <PerfHud recorder={recorder} />}
+      <LoadingOverlay />
     </>
   );
 }

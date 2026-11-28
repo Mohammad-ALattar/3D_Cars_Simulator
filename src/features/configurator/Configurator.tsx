@@ -1,20 +1,24 @@
 'use client';
 
-import { useProgress } from '@react-three/drei';
+import { useEffect, useState } from 'react';
 import dynamic from 'next/dynamic';
 
 import { type Configuration } from '@/config/domain';
 import { type TenantCatalog } from '@/features/catalog/types';
+import { cn } from '@/lib/utils';
 
-import { configuratorCopy } from './copy';
 import { type CameraPreset } from './engine/params';
-import { ConfiguratorProvider } from './state/context';
+import { whenIdle } from './prefetch';
+import { ConfiguratorProvider, useConfigurator } from './state/context';
 import { type Step } from './state/store';
 import { useUrlSync } from './state/use-url-sync';
 import { CatalogProvider } from './ui/catalog-context';
 import { ConfiguratorLayout } from './ui/Layout';
+import { Poster } from './ui/Poster';
 
 // WebGL is client-only (PLAN §3): no SSR for the 3D viewer.
+/** Upper bound for waiting on an idle moment before starting the 3D viewer. */
+const START_3D_TIMEOUT_MS = 2000;
 const Viewer = dynamic(() => import('./engine/Viewer'), { ssr: false });
 
 export interface ConfiguratorProps {
@@ -31,22 +35,6 @@ export interface ConfiguratorProps {
   desktopGuess: boolean;
 }
 
-function LoadingOverlay() {
-  const { active, progress } = useProgress();
-  if (!active) return null;
-  return (
-    <div
-      role="status"
-      aria-live="polite"
-      className="pointer-events-none absolute inset-x-0 bottom-6 flex justify-center"
-    >
-      <span className="rounded-full bg-black/60 px-4 py-2 text-sm text-neutral-200 backdrop-blur">
-        {configuratorCopy.loading(progress)}
-      </span>
-    </div>
-  );
-}
-
 function ConfiguratorInner({
   defaults,
   catalog,
@@ -55,13 +43,30 @@ function ConfiguratorInner({
   desktopGuess,
 }: ConfiguratorProps) {
   useUrlSync(defaults, catalog);
+  const vehicle = useConfigurator((s) => s.config.vehicle);
+  const ready = useConfigurator((s) => s.viewerReady);
+
+  // Poster first (PLAN §6.4): the pre-rendered image is the first paint; the 3D viewer (and its
+  // three.js chunk) starts when the browser is idle and crossfades in on its first frame.
+  const [start3d, setStart3d] = useState(false);
+  useEffect(() => whenIdle(() => setStart3d(true), START_3D_TIMEOUT_MS), []);
+
   return (
     <ConfiguratorLayout
       desktopGuess={desktopGuess}
       canvas={
         <div className="absolute inset-0">
-          <Viewer catalog={catalog} preset={cameraPreset} perf={perf} />
-          <LoadingOverlay />
+          <Poster vehicle={vehicle} hidden={ready} />
+          {start3d && (
+            <div
+              className={cn(
+                'absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none',
+                ready ? 'opacity-100' : 'opacity-0',
+              )}
+            >
+              <Viewer catalog={catalog} preset={cameraPreset} perf={perf} />
+            </div>
+          )}
         </div>
       }
     />

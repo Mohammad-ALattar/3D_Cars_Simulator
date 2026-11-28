@@ -29,7 +29,8 @@
     "test:integration": "vitest run --config vitest.integration.config.mts",
     "assets:build": "tsx scripts/assets/build-models.ts",
     "assets:bake-env": "tsx scripts/assets/bake-studio.ts",
-    "assets:inspect": "tsx scripts/assets/inspect-model.ts"
+    "assets:inspect": "tsx scripts/assets/inspect-model.ts",
+    "assets:posters": "tsx scripts/assets/render-posters.ts"
   },
   "dependencies": {
     "@better-auth/core": "1.7.28",
