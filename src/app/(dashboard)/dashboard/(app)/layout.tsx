@@ -1,0 +1,51 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+
+import { SignOutButton } from '@/components/sign-out-button';
+import { dashboardCopy } from '@/content/copy';
+import { requireTenant } from '@/lib/guards';
+import { listMembershipsForUser } from '@/lib/tenancy/queries';
+
+export const metadata: Metadata = { title: dashboardCopy.title };
+
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const { session, tenant } = await requireTenant();
+  const memberships = await listMembershipsForUser(session.user.id);
+
+  return (
+    <div className="min-h-dvh">
+      <header className="border-b">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex items-center gap-3">
+            <Link href="/dashboard" className="font-semibold">
+              {tenant.name}
+            </Link>
+            {memberships.length > 1 && (
+              <Link
+                href="/dashboard/select-tenant"
+                className="text-sm text-muted-foreground underline-offset-4 hover:underline"
+              >
+                {dashboardCopy.switchTenant}
+              </Link>
+            )}
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="hidden text-sm text-muted-foreground sm:inline">
+              {session.user.email}
+            </span>
+            <SignOutButton />
+          </div>
+        </div>
+      </header>
+      {tenant.status === 'suspended' && (
+        <div
+          role="status"
+          className="bg-destructive/10 px-4 py-2 text-center text-sm text-destructive"
+        >
+          {dashboardCopy.suspendedBanner}
+        </div>
+      )}
+      <main className="mx-auto max-w-6xl px-4 py-8">{children}</main>
+    </div>
+  );
+}
