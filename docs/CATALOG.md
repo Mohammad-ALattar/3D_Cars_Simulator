@@ -145,7 +145,7 @@ interface TenantCatalog {                              // defaults + tenant over
   ppf: { packages: { id: PpfPackage; name: string; enabled: boolean; specs: Spec[] }[];
          addons: { id: PpfAddon; name: string; enabled: boolean }[]; finishes: PpfFinish[] };
   tint: { products: { id: string; name: string; class: TintClass; enabled: boolean; specs: Spec[] }[];
-          shades: Vlt[]; windshieldShades: Vlt[]; visorStrip: boolean;
+          shades: Vlt[]; windshieldShades: Vlt[]; visorStrip: boolean; visorStripVlt: Vlt; // default 15
           legal: { minVlt: Partial<Record<'windshield' | 'frontSide' | 'rearSide' | 'rearWindshield', Vlt>>; note?: string } };
   services: { id: ServiceId; name: string; enabled: boolean; tiers?: string[] }[];
 }

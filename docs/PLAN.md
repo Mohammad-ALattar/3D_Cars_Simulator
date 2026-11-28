@@ -251,6 +251,7 @@ platformLeads { id, name, email, company, message, createdAt }               // 
 2. **Strip transmission**: `KHR_materials_transmission`/`volume` → plain alpha-blended material, so three.js never runs the transmission pass (it re-renders the opaque scene; the SUV went from 1.63M to 0.83M triangles per frame). Glass zones get the tint `ShaderMaterial` at runtime anyway.
 3. **Remove `hidden`** nodes (brand marks: logos, badges, model text) listed in the vehicle config (white-label, D1).
    Licence plates keep their geometry and name but get one blank material (the tenant's name may be printed later).
+   **Texture edits** (`textureEdits[]` in the vehicle config): brand marks baked into textures that customers can see (tyre sidewall lettering, caliper lettering, dashboard screen) are painted out on the pipeline's copy (colour, border-median or radial-median fill over a UV rect/annulus). Each edit is checked with UV-usage overlays and before/after close-ups.
 4. **Join** everything that is not a registry mesh by material (`flatten` + `join` with a filter); registry meshes stay named and unjoined. No `instance()`: `EXT_mesh_gpu_instancing` rendered the coupe wheels wrong.
 5. **Pack**: lossless `weld`, `prune`, meshopt compression, WebP textures. Output: versioned `public/models/{vehicle}.v{n}.glb`.
 

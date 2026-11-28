@@ -83,6 +83,7 @@ export const catalogOverridesSchema = z.object({
       shades: z.array(vltSchema).min(1).optional(),
       windshieldShades: z.array(vltSchema).optional(),
       visorStrip: z.boolean().optional(),
+      visorStripVlt: vltSchema.optional(),
       legal: z
         .object({
           minVlt: z.partialRecord(
@@ -195,6 +196,7 @@ export function mergeCatalog(
         (a, b) => a - b,
       ),
       visorStrip: overrides.tint?.visorStrip ?? base.tint.visorStrip,
+      visorStripVlt: overrides.tint?.visorStripVlt ?? base.tint.visorStripVlt,
       legal: overrides.tint?.legal ?? base.tint.legal,
     },
     services: mergeById(base.services, overrides.services),

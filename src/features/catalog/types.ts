@@ -50,6 +50,8 @@ export interface TenantCatalog {
     shades: Vlt[];
     windshieldShades: Vlt[];
     visorStrip: boolean;
+    /** Shade of the windshield visor strip when chosen. */
+    visorStripVlt: Vlt;
     legal: { minVlt: Partial<Record<LegalZone, Vlt>>; note?: string };
   };
   services: { id: ServiceId; name: string; enabled: boolean; tiers?: string[] }[];

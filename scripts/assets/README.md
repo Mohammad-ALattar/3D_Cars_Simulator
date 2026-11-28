@@ -19,6 +19,10 @@ If a source file is missing, the build stops with a message naming the file and 
    transmission pass, which re-renders the whole opaque scene.
 4. **Remove `hidden`** brand marks (logos, badges, model text).
 5. **Blank licence plates**: same geometry, one plain `Plate_Blank` material; plates stay named.
+   **Texture edits** (`textureEdits`): brand marks baked into textures are painted out on the build's copy
+   (fill: colour, median of the surrounding border, or per-radius median for ring textures like tyre
+   sidewalls). Before adding one, check the region is actually sampled by visible geometry (a UV-usage
+   overlay) and verify with before/after close-ups.
 6. **Join** every mesh that is _not_ in the registry by material (`flatten` + `join` with a filter).
 7. **Pack**: lossless `weld`, `prune`, WebP textures, meshopt compression.
 8. **Check** that no registry mesh was lost and no brand mark survived, and enforce the size and

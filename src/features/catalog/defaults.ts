@@ -115,6 +115,7 @@ export const DEFAULT_CATALOG: TenantCatalog = {
     shades: [5, 15, 20, 35, 50, 70],
     windshieldShades: [70, 80],
     visorStrip: true,
+    visorStripVlt: 15,
     legal: { minVlt: {} },
   },
   services: [

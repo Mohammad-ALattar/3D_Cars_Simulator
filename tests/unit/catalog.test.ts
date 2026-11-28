@@ -20,6 +20,8 @@ describe('default catalog (docs/CATALOG.md)', () => {
   it('uses the standard shade sets and one product per tint class', () => {
     expect(DEFAULT_CATALOG.tint.shades).toEqual([5, 15, 20, 35, 50, 70]);
     expect(DEFAULT_CATALOG.tint.windshieldShades).toEqual([70, 80]);
+    expect(DEFAULT_CATALOG.tint.visorStripVlt).toBe(15);
+    expect(mergeCatalog({ tint: { visorStripVlt: 5 } }).tint.visorStripVlt).toBe(5);
     expect(DEFAULT_CATALOG.tint.products.map((p) => p.class)).toEqual([
       'dyed',
       'carbon',

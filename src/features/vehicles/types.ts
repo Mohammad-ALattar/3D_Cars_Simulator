@@ -19,6 +19,28 @@ export type GlassZone = TintZone;
  */
 export type ClippedPpfPackage = Extract<PpfPackage, 'partial-front' | 'full-front'>;
 
+/**
+ * A build-time edit of a texture (white-label: brand marks baked into textures). Applied by the asset
+ * pipeline to its own copy; source files are never touched. UV space follows glTF: origin at the
+ * image's top-left, v downwards.
+ */
+export interface TextureEdit {
+  /** Why (shown in build output and reviews). */
+  reason: string;
+  /** Materials whose texture in `slot` is edited (an image shared by several is edited once). */
+  materials: readonly string[];
+  slot: 'baseColor' | 'emissive';
+  region:
+    | { kind: 'rect'; u0: number; v0: number; u1: number; v1: number }
+    | { kind: 'annulus'; cu: number; cv: number; r0: number; r1: number };
+  fill:
+    | { kind: 'color'; hex: string }
+    /** Median colour of a thin band just outside the rect. */
+    | { kind: 'border-median' }
+    /** Per radius, the median colour around the ring: removes lettering, keeps the radial profile. */
+    | { kind: 'radial-median' };
+}
+
 export interface VehicleConfig {
   id: VehicleId;
   label: string;
@@ -45,4 +67,6 @@ export interface VehicleConfig {
   ppf: Readonly<Record<ClippedPpfPackage, { from: number }>>;
   /** Brand marks (logos, badges, model text): removed by the pipeline (white-label, D1). */
   hidden: readonly string[];
+  /** Brand marks baked into textures, painted out by the pipeline. */
+  textureEdits?: readonly TextureEdit[];
 }

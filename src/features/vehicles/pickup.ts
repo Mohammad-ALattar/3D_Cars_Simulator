@@ -12,7 +12,7 @@ export const pickup = {
   id: 'pickup',
   label: 'Pickup',
   source: 'legacy/public/GMC_Sierra_(Mk5f)_1500_CrewCab_ShortBox_2022-LP2.glb',
-  modelUrl: '/models/pickup.v1.glb',
+  modelUrl: '/models/pickup.v2.glb',
   forward: [0, 0, -1],
   zones: {
     paint: [
@@ -58,5 +58,10 @@ export const pickup = {
     'logo_side_SIERRA_text',
     'trunk_logo',
     'light_rear_reflector_logo',
+    // v2: brand lettering on the four wheel centre caps.
+    'wheel_part',
+    'wheel_part19',
+    'wheel_part30',
+    'wheel_part41',
   ],
 } as const satisfies VehicleConfig;

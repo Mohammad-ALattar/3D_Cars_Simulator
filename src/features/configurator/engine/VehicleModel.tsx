@@ -100,7 +100,7 @@ function apply(
   for (const zone of GLASS_ZONES) model.tints[zone].set(tintParams(tintClass, vlt[zone]));
   model.tints.windshield.setVisor(
     tint.visorStrip ? model.visorFromY : null,
-    tintParams(tintClass, VISOR.vlt).opacity,
+    tintParams(tintClass, catalog.tint.visorStripVlt).opacity,
   );
 }
 

@@ -131,8 +131,8 @@ export function tintParams(tintClass: TintClass, vlt: Vlt | null): TintParams {
   };
 }
 
-/** Visor strip: dark top band on the windshield (~5–6" along the glass). */
-export const VISOR = { depthMeters: 0.14, vlt: 15 as Vlt } as const;
+/** Visor strip: dark top band on the windshield (~5–6" along the glass). Shade: catalog tint.visorStripVlt. */
+export const VISOR = { depthMeters: 0.14 } as const;
 
 // ─── PPF coverage ────────────────────────────────────────────────────────────────
 

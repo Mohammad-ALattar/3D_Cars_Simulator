@@ -12,7 +12,13 @@
 import { existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 
-import { type Document, NodeIO, type Material, type Node } from '@gltf-transform/core';
+import {
+  type Document,
+  NodeIO,
+  type Material,
+  type Node,
+  type Texture,
+} from '@gltf-transform/core';
 import { ALL_EXTENSIONS, type Transmission } from '@gltf-transform/extensions';
 import {
   dedup,
@@ -31,6 +37,7 @@ import { VEHICLES, type VehicleConfig } from '@/features/vehicles';
 
 import { BUDGET, registryNames } from './budget';
 import { splitMultiPrimitiveMeshes } from './lib';
+import { applyTextureEdit, decode, encodePng } from './texture-edits';
 
 const ROOT = process.cwd();
 
@@ -60,6 +67,40 @@ function stripTransmission(doc: Document): number {
         .some((m) => m.getExtension(name))
     ) {
       ext.dispose();
+    }
+  }
+  return count;
+}
+
+/** Paints out brand marks baked into textures (vehicle.textureEdits). Fails if a target is missing. */
+async function applyTextureEdits(doc: Document, vehicle: VehicleConfig): Promise<number> {
+  let count = 0;
+  for (const edit of vehicle.textureEdits ?? []) {
+    const textures = new Set<Texture>();
+    for (const name of edit.materials) {
+      const material = doc
+        .getRoot()
+        .listMaterials()
+        .find((m) => m.getName() === name);
+      if (!material)
+        throw new BuildError(`[${vehicle.id}] textureEdits: material "${name}" not found`);
+      const texture =
+        edit.slot === 'baseColor' ? material.getBaseColorTexture() : material.getEmissiveTexture();
+      if (!texture)
+        throw new BuildError(`[${vehicle.id}] textureEdits: "${name}" has no ${edit.slot} texture`);
+      textures.add(texture);
+    }
+    for (const texture of textures) {
+      const image = texture.getImage();
+      if (!image)
+        throw new BuildError(
+          `[${vehicle.id}] textureEdits: texture of "${edit.materials[0]}" has no image`,
+        );
+      const rgba = await decode(image);
+      const pixels = applyTextureEdit(rgba, edit);
+      texture.setImage(await encodePng(rgba)).setMimeType('image/png');
+      console.log(`  ${vehicle.id}: texture edit "${edit.reason}" (${pixels} px)`);
+      count++;
     }
   }
   return count;
@@ -112,6 +153,7 @@ async function buildVehicle(io: NodeIO, vehicle: VehicleConfig) {
     );
   }
 
+  const edited = await applyTextureEdits(doc, vehicle);
   const stripped = stripTransmission(doc);
 
   for (const name of vehicle.hidden) {
@@ -168,7 +210,7 @@ async function buildVehicle(io: NodeIO, vehicle: VehicleConfig) {
   }
   console.log(
     `${vehicle.id.padEnd(7)} ${(bytes / 1e6).toFixed(2)} MB, ${primitives} primitives ` +
-      `(split ${split}, transmission stripped ${stripped}, hidden ${vehicle.hidden.length}) → public${vehicle.modelUrl}`,
+      `(split ${split}, transmission stripped ${stripped}, hidden ${vehicle.hidden.length}, texture edits ${edited}) → public${vehicle.modelUrl}`,
   );
 }
 
