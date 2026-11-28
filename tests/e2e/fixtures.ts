@@ -1,0 +1,86 @@
+import { readdir, readFile } from 'node:fs/promises';
+import path from 'node:path';
+
+import { expect, type Page } from '@playwright/test';
+
+export const E2E_ADMIN = { email: 'e2e-admin@example.com', password: 'e2e-admin-password-1' };
+export const E2E_PORT = Number(process.env.E2E_PORT ?? 4317);
+/** Reserved .test TLD, mapped to 127.0.0.1 by Chromium (playwright.config.ts). */
+export const E2E_HOST = 'platform.test';
+export const ROOT = `${E2E_HOST}:${E2E_PORT}`;
+export const tenantUrl = (slug: string, pathname = '/') => `http://${slug}.${ROOT}${pathname}`;
+
+const MAIL_DIR = path.join(process.cwd(), '.mail');
+
+interface StoredMail {
+  to: string;
+  subject: string;
+  html: string;
+  text: string;
+  sentAt: string;
+}
+
+/** Polls .mail/ (dev transport) for the newest email to `to` sent after `since`. */
+export async function waitForEmail(
+  to: string,
+  since: Date,
+  timeoutMs = 15_000,
+): Promise<StoredMail> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const files = await readdir(MAIL_DIR).catch(() => [] as string[]);
+    const mails = await Promise.all(
+      files
+        .filter((f) => f.endsWith('.json'))
+        .map(async (f) => JSON.parse(await readFile(path.join(MAIL_DIR, f), 'utf8')) as StoredMail),
+    );
+    const match = mails
+      .filter((m) => m.to === to && new Date(m.sentAt) >= since)
+      .sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0];
+    if (match) return match;
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`No email to ${to} within ${timeoutMs}ms`);
+}
+
+export function extractInviteLink(mail: StoredMail): string {
+  const match = mail.text.match(/https?:\/\/\S+\/invite\/[A-Za-z0-9_-]{43}/);
+  if (!match) throw new Error('No invite link in email');
+  return match[0];
+}
+
+export async function login(page: Page, email: string, password: string) {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
+}
+
+export async function expectNotFound(page: Page, url: string) {
+  const response = await page.goto(url);
+  expect(response?.status(), url).toBe(404);
+  await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
+}
+
+export const uniqueSuffix = () =>
+  `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** Super admin: create a tenant through the UI; leaves the page on the tenant detail page. */
+export async function createTenantAsAdmin(admin: Page, name: string, slug: string) {
+  await admin.goto('/admin/tenants/new');
+  await admin.getByLabel('Shop name').fill(name);
+  await admin.getByLabel('Subdomain').fill(slug);
+  await admin.getByLabel('Notification email').fill(`leads-${slug}@example.com`);
+  await admin.getByRole('button', { name: 'Create tenant' }).click();
+  await expect(admin.getByRole('heading', { level: 1, name })).toBeVisible();
+  return admin.url();
+}
+
+/** Super admin, on a tenant detail page: invite an owner and return the emailed invite link. */
+export async function inviteOwnerAsAdmin(admin: Page, email: string): Promise<string> {
+  const sentAfter = new Date(Date.now() - 1000);
+  await admin.getByLabel('Owner email').fill(email);
+  await admin.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(admin.getByRole('status')).toHaveText(`Invitation sent to ${email}.`);
+  return extractInviteLink(await waitForEmail(email, sentAfter));
+}
