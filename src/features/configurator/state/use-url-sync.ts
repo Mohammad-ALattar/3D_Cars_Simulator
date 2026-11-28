@@ -5,21 +5,21 @@ import { useEffect } from 'react';
 import { type Configuration } from '@/config/domain';
 
 import { useConfiguratorStore } from './context';
-import { STEPS, type Step } from './store';
-import { configurationFromParams, configurationToParams, type CatalogOptions } from './url';
+import { type Step } from './store';
+import {
+  configurationFromParams,
+  configurationToParams,
+  STEP_KEY,
+  stepFromParams,
+  type CatalogOptions,
+} from './url';
 
-const STEP_KEY = 'step';
 const REPLACE_DELAY_MS = 200;
 
 const toQuery = (config: Configuration, step: Step) => {
   const params = configurationToParams(config);
   params.set(STEP_KEY, step);
   return `?${params.toString()}`;
-};
-
-export const stepFromParams = (params: URLSearchParams, fallback: Step): Step => {
-  const value = params.get(STEP_KEY);
-  return (STEPS as readonly string[]).includes(value ?? '') ? (value as Step) : fallback;
 };
 
 /**

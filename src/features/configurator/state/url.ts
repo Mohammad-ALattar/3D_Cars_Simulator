@@ -10,6 +10,8 @@ import {
   type VehicleId,
 } from '@/config/domain';
 
+import { STEPS, type Step } from './store';
+
 /**
  * Configuration <-> URL search params (PLAN §6.1: shareable link, back/forward).
  * Parsing is lenient per field: a bad or unavailable value falls back to the default for that field
@@ -104,4 +106,11 @@ export function constrainToCatalog(config: Configuration, catalog: CatalogOption
     ppf: { ...config.ppf, kit: within(config.ppf.kit, catalog.ppfKits, 'none') },
     tint: { ...config.tint, film: within(config.tint.film, catalog.films, config.tint.film) },
   };
+}
+
+export const STEP_KEY = 'step';
+
+export function stepFromParams(params: URLSearchParams, fallback: Step): Step {
+  const value = params.get(STEP_KEY);
+  return (STEPS as readonly string[]).includes(value ?? '') ? (value as Step) : fallback;
 }
