@@ -3,7 +3,6 @@ import { Drawer } from 'vaul';
 
 import { configuratorCopy } from '../copy';
 import { useConfigurator } from '../state/context';
-import { type Step } from '../state/store';
 import { StepPanel } from './StepPanel';
 
 const DESKTOP_QUERY = '(min-width: 1024px)';
@@ -43,7 +42,8 @@ export function ConfiguratorLayout({
   desktopGuess: boolean;
 }) {
   const isDesktop = useIsDesktop(desktopGuess);
-  const step = useConfigurator((s) => s.step);
+  // Narrow selection: the layout (and the vaul sheet) must not re-render on every step change.
+  const isContact = useConfigurator((s) => s.step === 'contact');
 
   if (isDesktop) {
     return (
@@ -59,19 +59,17 @@ export function ConfiguratorLayout({
     );
   }
 
-  return <MobileLayout canvas={canvas} step={step} />;
+  return <MobileLayout canvas={canvas} isContact={isContact} />;
 }
 
-function MobileLayout({ canvas, step }: { canvas: ReactNode; step: Step }) {
-  const [snap, setSnap] = useState<number | string | null>(
-    step === 'contact' ? SNAPS[1] : SNAPS[0],
-  );
+function MobileLayout({ canvas, isContact }: { canvas: ReactNode; isContact: boolean }) {
+  const [snap, setSnap] = useState<number | string | null>(isContact ? SNAPS[1] : SNAPS[0]);
   // The contact form needs room (and the on-screen keyboard): expand when the visitor reaches it.
   // State adjusted during render on step change, not in an effect.
-  const [prevStep, setPrevStep] = useState(step);
-  if (step !== prevStep) {
-    setPrevStep(step);
-    if (step === 'contact') setSnap(SNAPS[1]);
+  const [wasContact, setWasContact] = useState(isContact);
+  if (isContact !== wasContact) {
+    setWasContact(isContact);
+    if (isContact) setSnap(SNAPS[1]);
   }
   const fraction = typeof snap === 'number' ? snap : SNAPS[0];
   const expanded = fraction === SNAPS[1];
