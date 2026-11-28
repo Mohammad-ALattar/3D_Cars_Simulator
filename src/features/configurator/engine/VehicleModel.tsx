@@ -1,6 +1,6 @@
 import { useGLTF } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
-import { useLayoutEffect, useMemo } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Box3, type Mesh, type Object3D, type Texture } from 'three';
 
 import { type Configuration } from '@/config/domain';
@@ -118,6 +118,9 @@ export function VehicleModel({
 }) {
   const store = useConfiguratorStore();
   const invalidate = useThree((s) => s.invalidate);
+  const gl = useThree((s) => s.gl);
+  const camera = useThree((s) => s.camera);
+  const rootScene = useThree((s) => s.scene);
   const { scene } = useGLTF(vehicle.modelUrl);
   const model = useMemo(() => bindModel(scene, vehicle, glassEnv), [scene, vehicle, glassEnv]);
 
@@ -157,5 +160,22 @@ export function VehicleModel({
     [model],
   );
 
-  return <primitive object={model.root} />;
+  // Compile every shader before the car joins the scene. compileAsync uses
+  // KHR_parallel_shader_compile where available, so the main thread is not blocked for seconds
+  // while the driver compiles (it was the largest long task on mobile). Without the extension it
+  // compiles synchronously, as a first render would.
+  const [compiledFor, setCompiledFor] = useState<typeof model | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void gl.compileAsync(model.root, camera, rootScene).then(() => {
+      if (cancelled) return;
+      setCompiledFor(model);
+      invalidate();
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [gl, camera, rootScene, model, invalidate]);
+
+  return compiledFor === model ? <primitive object={model.root} /> : null;
 }

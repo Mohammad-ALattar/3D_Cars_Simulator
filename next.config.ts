@@ -6,8 +6,15 @@ const nextConfig: NextConfig = {
   typedRoutes: true,
   poweredByHeader: false,
   // `next dev` only: lets the e2e root domain (platform.test, see playwright.config.ts) and its
-  // tenant subdomains load dev resources. *.localhost is allowed by default.
-  allowedDevOrigins: ['platform.test', '*.platform.test'],
+  // tenant subdomains load dev resources. *.localhost is allowed by default. DEV_ALLOWED_ORIGINS
+  // (comma-separated hostnames) adds e.g. this machine's LAN IP for testing on a phone.
+  allowedDevOrigins: [
+    'platform.test',
+    '*.platform.test',
+    ...(process.env.DEV_ALLOWED_ORIGINS?.split(',')
+      .map((h) => h.trim())
+      .filter(Boolean) ?? []),
+  ],
   // Versioned 3D assets (PLAN §9): a changed file gets a new name, so they can be cached forever.
   async headers() {
     return [

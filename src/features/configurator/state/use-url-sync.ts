@@ -11,9 +11,17 @@ import { configurationFromParams, configurationToParams, STEP_KEY, stepFromParam
 
 const REPLACE_DELAY_MS = 200;
 
+/** Tool params that are not part of the configuration but must survive URL updates. */
+const KEPT_PARAMS = ['perf', 'cam'] as const;
+
 const toQuery = (config: Configuration, step: Step) => {
   const params = configurationToParams(config);
   params.set(STEP_KEY, step);
+  const current = new URLSearchParams(window.location.search);
+  for (const key of KEPT_PARAMS) {
+    const value = current.get(key);
+    if (value !== null) params.set(key, value);
+  }
   return `?${params.toString()}`;
 };
 

@@ -1,6 +1,8 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import { notFound } from 'next/navigation';
 
+import { env } from '@/env';
 import { Configurator } from '@/features/configurator/Configurator';
 import { configuratorCopy } from '@/features/configurator/copy';
 import { type CameraPreset } from '@/features/configurator/engine/params';
@@ -8,11 +10,14 @@ import { defaultConfiguration } from '@/features/configurator/state/defaults';
 import { configurationFromParams, stepFromParams } from '@/features/configurator/state/url';
 import { getTenantCatalog } from '@/lib/catalog/queries';
 import { getTenantBySlug } from '@/lib/tenancy/queries';
+import { isMobileUserAgent } from '@/lib/user-agent';
 import { turnstileSiteKey } from '@/lib/turnstile';
 
 export const metadata: Metadata = { title: 'Design yours' };
 
 const DEV_PRESETS: readonly CameraPreset[] = ['overview', 'side', 'front', 'rear'];
+/** Measurement tools (`?perf=1`): development and Vercel previews, never production. */
+const DEV_TOOLS = process.env.NODE_ENV !== 'production' || env.VERCEL_ENV === 'preview';
 
 export default async function ConfigurePage({
   params,
@@ -52,6 +57,8 @@ export default async function ConfigurePage({
         catalog={catalog}
         turnstileSiteKey={turnstileSiteKey()}
         cameraPreset={cameraPreset}
+        perf={DEV_TOOLS && query.get('perf') === '1'}
+        desktopGuess={!isMobileUserAgent((await headers()).get('user-agent'))}
       />
     </main>
   );

@@ -25,6 +25,10 @@ export interface ConfiguratorProps {
   turnstileSiteKey: string;
   /** Dev screenshots only. */
   cameraPreset?: CameraPreset;
+  /** Performance overlay; the page enables it only in dev and on previews. */
+  perf?: boolean;
+  /** Server-side layout guess from the user agent (see ConfiguratorLayout). */
+  desktopGuess: boolean;
 }
 
 function LoadingOverlay() {
@@ -43,13 +47,20 @@ function LoadingOverlay() {
   );
 }
 
-function ConfiguratorInner({ defaults, catalog, cameraPreset }: ConfiguratorProps) {
+function ConfiguratorInner({
+  defaults,
+  catalog,
+  cameraPreset,
+  perf,
+  desktopGuess,
+}: ConfiguratorProps) {
   useUrlSync(defaults, catalog);
   return (
     <ConfiguratorLayout
+      desktopGuess={desktopGuess}
       canvas={
         <div className="absolute inset-0">
-          <Viewer catalog={catalog} preset={cameraPreset} />
+          <Viewer catalog={catalog} preset={cameraPreset} perf={perf} />
           <LoadingOverlay />
         </div>
       }
