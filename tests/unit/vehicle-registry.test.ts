@@ -1,0 +1,88 @@
+import { statSync } from 'node:fs';
+import path from 'node:path';
+
+import { NodeIO, type Document } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { MeshoptDecoder } from 'meshoptimizer';
+import { beforeAll, describe, expect, it } from 'vitest';
+
+import { VEHICLES } from '@/features/vehicles';
+
+import { BUDGET, registryNames } from '../../scripts/assets/budget';
+
+/**
+ * PLAN §6.3 mesh-name test, against the *built* models in /public (what the browser loads).
+ * Fails if a registry name is missing or ambiguous, a brand mark survived, or a budget is exceeded.
+ * Rebuild with `pnpm assets:build` after changing a vehicle config.
+ */
+const docs = new Map<string, Document>();
+
+beforeAll(async () => {
+  await MeshoptDecoder.ready;
+  const io = new NodeIO()
+    .registerExtensions(ALL_EXTENSIONS)
+    .registerDependencies({ 'meshopt.decoder': MeshoptDecoder });
+  for (const v of Object.values(VEHICLES)) {
+    docs.set(v.id, await io.read(path.join('public', v.modelUrl)));
+  }
+});
+
+const meshNodeNames = (doc: Document) =>
+  doc
+    .getRoot()
+    .listNodes()
+    .filter((n) => n.getMesh())
+    .map((n) => n.getName());
+
+describe.each(Object.values(VEHICLES))('$id', (vehicle) => {
+  it('contains every registry mesh exactly once', () => {
+    const names = meshNodeNames(docs.get(vehicle.id)!);
+    for (const name of registryNames(vehicle)) {
+      expect(
+        names.filter((n) => n === name),
+        name,
+      ).toHaveLength(1);
+    }
+  });
+
+  it('has no brand marks left', () => {
+    const names = meshNodeNames(docs.get(vehicle.id)!);
+    expect(names.filter((n) => vehicle.hidden.includes(n))).toEqual([]);
+  });
+
+  it('blanks the licence plates', () => {
+    const doc = docs.get(vehicle.id)!;
+    for (const node of doc.getRoot().listNodes()) {
+      if (!vehicle.zones.plate.includes(node.getName())) continue;
+      for (const prim of node.getMesh()!.listPrimitives()) {
+        expect(prim.getMaterial()?.getName(), node.getName()).toBe('Plate_Blank');
+      }
+    }
+  });
+
+  it('only lists paint-material meshes as paint (PPF never touches glass, chrome or trim)', () => {
+    const doc = docs.get(vehicle.id)!;
+    for (const node of doc.getRoot().listNodes()) {
+      if (!vehicle.zones.paint.includes(node.getName())) continue;
+      for (const prim of node.getMesh()!.listPrimitives()) {
+        expect(prim.getMaterial()?.getName(), node.getName()).toMatch(/^(carpaint|Body_Color)/);
+      }
+    }
+  });
+
+  it('keeps PPF planes ordered: partial-front ahead of full-front', () => {
+    expect(vehicle.ppf['partial-front'].from).toBeGreaterThan(vehicle.ppf['full-front'].from);
+  });
+
+  it('meets the §9 budgets', () => {
+    expect(statSync(path.join('public', vehicle.modelUrl)).size).toBeLessThanOrEqual(
+      BUDGET.maxBytes,
+    );
+    const primitives = docs
+      .get(vehicle.id)!
+      .getRoot()
+      .listMeshes()
+      .reduce((s, m) => s + m.listPrimitives().length, 0);
+    expect(primitives).toBeLessThanOrEqual(BUDGET.maxPrimitives);
+  });
+});
