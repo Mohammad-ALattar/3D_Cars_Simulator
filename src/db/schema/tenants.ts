@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { check, index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  index,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
 
 import { type Brand, type Contact } from '@/config/tenant';
 
@@ -31,8 +41,15 @@ export const domains = pgTable(
       .references(() => tenants.id, { onDelete: 'cascade' }),
     host: text('host').notNull().unique(),
     verifiedAt: timestamp('verified_at', { withTimezone: true }),
+    /** The tenant's canonical domain (SEO); aliases are never canonical. One per tenant. */
+    isPrimary: boolean('is_primary').notNull().default(false),
   },
-  (t) => [index('domains_tenant_id_idx').on(t.tenantId)],
+  (t) => [
+    index('domains_tenant_id_idx').on(t.tenantId),
+    uniqueIndex('domains_one_primary_per_tenant')
+      .on(t.tenantId)
+      .where(sql`${t.isPrimary}`),
+  ],
 );
 
 export type TenantRow = typeof tenants.$inferSelect;

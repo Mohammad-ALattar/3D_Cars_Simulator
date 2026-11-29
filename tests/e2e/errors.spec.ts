@@ -16,10 +16,9 @@ test.describe('404 and error pages', () => {
     expect(res?.status()).toBe(404);
     await expect(page.getByTestId('tenant-not-found')).toBeVisible();
     await expect(page.locator('[data-tenant="demo"] main.studio')).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Design yours' })).toHaveAttribute(
-      'href',
-      '/configure',
-    );
+    await expect(
+      page.getByTestId('tenant-not-found').getByRole('link', { name: 'Design yours' }),
+    ).toHaveAttribute('href', '/configure');
   });
 
   test('platform error boundary offers a retry', async ({ page }) => {

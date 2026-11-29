@@ -1,10 +1,16 @@
 import { type MetadataRoute } from 'next';
 import { headers } from 'next/headers';
 
-import { PLATFORM_SITEMAP_PATHS, sitemapEntries, surfaceForHost } from '@/lib/seo/rules';
-import { getTenantBySlug } from '@/lib/tenancy/queries';
+import { getSite } from '@/features/site/data';
+import {
+  PLATFORM_SITEMAP_PATHS,
+  sitemapEntries,
+  surfaceForHost,
+  tenantSitemapPaths,
+} from '@/lib/seo/rules';
+import { getTenantCanonicalOrigin } from '@/lib/seo/tenant';
 import { routingConfigFromEnv } from '@/lib/tenancy/routing';
-import { platformUrl, tenantSiteUrl } from '@/lib/urls';
+import { platformUrl } from '@/lib/urls';
 
 /** One sitemap per host (see robots.ts). Canonical URLs only. */
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -14,9 +20,9 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return sitemapEntries(platformUrl('/'), PLATFORM_SITEMAP_PATHS);
   }
   if (surface.kind === 'tenant') {
-    const tenant = await getTenantBySlug(surface.slug);
-    if (!tenant || tenant.status !== 'active') return [];
-    return sitemapEntries(tenantSiteUrl(tenant.slug), ['/', '/configure']);
+    const site = await getSite(surface.slug);
+    if (!site || site.tenant.status !== 'active') return [];
+    return sitemapEntries(await getTenantCanonicalOrigin(site.tenant), tenantSitemapPaths(site));
   }
   return [];
 }

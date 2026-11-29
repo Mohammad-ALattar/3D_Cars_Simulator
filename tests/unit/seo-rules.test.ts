@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { PLATFORM_DISALLOW, robotsFor, sitemapEntries, surfaceForHost } from '@/lib/seo/rules';
+import {
+  PLATFORM_DISALLOW,
+  robotsFor,
+  robotsHeaderFor,
+  sitemapEntries,
+  surfaceForHost,
+  tenantSitemapPaths,
+} from '@/lib/seo/rules';
 
 const config = {
   rootDomain: 'example.com',
@@ -46,6 +53,31 @@ describe('sitemapEntries', () => {
     expect(sitemapEntries('https://example.com/', ['/', '/features'])).toEqual([
       { url: 'https://example.com/' },
       { url: 'https://example.com/features' },
+    ]);
+  });
+});
+
+describe('robotsHeaderFor', () => {
+  it('marks previews noindex, nothing else', () => {
+    expect(robotsHeaderFor('preview')).toBe('noindex, nofollow');
+    expect(robotsHeaderFor('production')).toBeNull();
+    expect(robotsHeaderFor(undefined)).toBeNull();
+  });
+});
+
+describe('tenantSitemapPaths', () => {
+  it('lists gallery and contact only when they have content', () => {
+    expect(tenantSitemapPaths({ hasGallery: false, hasContact: false })).toEqual([
+      '/',
+      '/configure',
+      '/services',
+    ]);
+    expect(tenantSitemapPaths({ hasGallery: true, hasContact: true })).toEqual([
+      '/',
+      '/configure',
+      '/services',
+      '/gallery',
+      '/contact',
     ]);
   });
 });

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
+import { robotsHeaderFor } from '@/lib/seo/rules';
 import { decideRoute, routingConfigFromEnv, TENANT_HEADER } from '@/lib/tenancy/routing';
 
 /**
@@ -17,16 +18,24 @@ export function proxy(request: NextRequest) {
   );
 
   if (decision.type === 'redirect') return NextResponse.redirect(decision.url, decision.status);
+  const robots = robotsHeaderFor(process.env.VERCEL_ENV);
 
   // The tenant header is set here only; a client-sent value is always dropped.
   const headers = new Headers(request.headers);
   headers.delete(TENANT_HEADER);
   if (decision.tenantSlug) headers.set(TENANT_HEADER, decision.tenantSlug);
 
-  if (decision.type === 'next') return NextResponse.next({ request: { headers } });
-  const url = request.nextUrl.clone();
-  url.pathname = decision.pathname;
-  return NextResponse.rewrite(url, { request: { headers } });
+  let response: NextResponse;
+  if (decision.type === 'next') {
+    response = NextResponse.next({ request: { headers } });
+  } else {
+    const url = request.nextUrl.clone();
+    url.pathname = decision.pathname;
+    response = NextResponse.rewrite(url, { request: { headers } });
+  }
+  // Previews are never indexed (robots.txt says so too, for paths the proxy skips).
+  if (robots) response.headers.set('X-Robots-Tag', robots);
+  return response;
 }
 
 export const config = {

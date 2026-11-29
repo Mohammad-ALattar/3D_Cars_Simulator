@@ -19,6 +19,22 @@ export function surfaceForHost(host: string | null, config: RoutingConfig): Surf
   return { kind: 'none' };
 }
 
+/** X-Robots-Tag for every response (the proxy): previews are never indexed. */
+export function robotsHeaderFor(vercelEnv: string | undefined): string | null {
+  return vercelEnv === 'preview' ? 'noindex, nofollow' : null;
+}
+
+/** Public tenant pages that have content (gallery and contact only when filled in). */
+export function tenantSitemapPaths(site: { hasGallery: boolean; hasContact: boolean }): string[] {
+  return [
+    '/',
+    '/configure',
+    '/services',
+    ...(site.hasGallery ? ['/gallery'] : []),
+    ...(site.hasContact ? ['/contact'] : []),
+  ];
+}
+
 /** Public platform pages, in sitemap order. */
 export const PLATFORM_SITEMAP_PATHS = ['/', '/features', '/how-it-works', '/request-access'];
 /** Never indexed on the platform host. */

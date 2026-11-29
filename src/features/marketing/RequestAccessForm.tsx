@@ -13,6 +13,7 @@ import {
   type Verification,
 } from '@/features/configurator/ui/Turnstile';
 import { requestAccess } from '@/lib/platform-leads/actions';
+import { useNearViewport } from '@/lib/webgl-slot';
 import {
   requestAccessFormSchema,
   type RequestAccessFormValues,
@@ -29,6 +30,11 @@ export function RequestAccessForm({ turnstileSiteKey }: { turnstileSiteKey: stri
     token: '',
   });
   const [serverError, setServerError] = useState<string | null>(null);
+  // Turnstile (a third-party script and challenge) starts only when the form is near the screen,
+  // so it never competes with the home page's 3D hero for the main thread.
+  const { ref: formRef, near } = useNearViewport<HTMLFormElement>('600px');
+  const [startCheck, setStartCheck] = useState(false);
+  if (near && !startCheck) setStartCheck(true);
   const [done, setDone] = useState(false);
   const {
     register,
@@ -72,6 +78,7 @@ export function RequestAccessForm({ turnstileSiteKey }: { turnstileSiteKey: stri
   const ready = verification.status === 'ready';
   return (
     <form
+      ref={formRef}
       onSubmit={(e) => void handleSubmit(submit)(e)}
       noValidate
       aria-label={copy.eyebrow}
@@ -112,7 +119,9 @@ export function RequestAccessForm({ turnstileSiteKey }: { turnstileSiteKey: stri
         <input type="text" tabIndex={-1} autoComplete="off" {...register('website')} />
       </div>
       <div className="sm:col-span-2">
-        <Turnstile ref={turnstile} siteKey={turnstileSiteKey} onChange={setVerification} />
+        {startCheck && (
+          <Turnstile ref={turnstile} siteKey={turnstileSiteKey} onChange={setVerification} />
+        )}
         {verification.status === 'interactive' && (
           <p className="text-sm text-studio-muted">{copy.interactive}</p>
         )}
