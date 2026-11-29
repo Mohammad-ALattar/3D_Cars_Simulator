@@ -16,10 +16,24 @@ export default async function DashboardLayout({ children }: { children: React.Re
     <div className="min-h-dvh">
       <header className="border-b">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-4">
             <Link href="/dashboard" className="font-semibold">
               {tenant.name}
             </Link>
+            <nav aria-label={dashboardCopy.title} className="flex gap-4 text-sm">
+              <Link href="/dashboard" className="text-muted-foreground hover:text-foreground">
+                {dashboardCopy.nav.overview}
+              </Link>
+              <Link href="/dashboard/leads" className="text-muted-foreground hover:text-foreground">
+                {dashboardCopy.nav.leads}
+              </Link>
+              <Link
+                href="/dashboard/settings"
+                className="text-muted-foreground hover:text-foreground"
+              >
+                {dashboardCopy.nav.settings}
+              </Link>
+            </nav>
             {memberships.length > 1 && (
               <Link
                 href="/dashboard/select-tenant"

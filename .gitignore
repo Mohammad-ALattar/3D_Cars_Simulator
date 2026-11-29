@@ -17,6 +17,8 @@ next-env.d.ts
 
 # dev mail transport output
 .mail/
+# dev upload driver (local stand-in for R2)
+.uploads/
 
 # tests
 coverage/

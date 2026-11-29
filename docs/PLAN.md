@@ -39,7 +39,7 @@ That backend **is not available** and will not be used. The legacy code is a ref
 | DB | Postgres (Neon) + Drizzle ORM | Typed schema, SQL-first, light. |
 | Auth | Better Auth (email + password, magic link later) | Self-hosted and owns its tables in our DB, so no per-user SaaS cost. |
 | Email | Resend (+ React Email templates) | Lead notification to the tenant, confirmation to the customer. |
-| File storage | Cloudflare R2 (S3 API) | Tenant logos and hero images. GLB models stay as static, versioned assets. |
+| File storage | Cloudflare R2 (S3 API), `aws4fetch` (SigV4), `sharp` (validation + WebP) | Tenant logos and gallery photos: presigned browser PUT to `tmp/`, then a server finalize (docs/STORAGE.md). GLB models stay as static, versioned assets. |
 | Bot protection | Cloudflare Turnstile + honeypot field on the lead form | Public lead form = spam target. |
 | UI | Tailwind + shadcn/ui (only the components actually used), `vaul` for mobile sheets, `lucide-react` | |
 | Tests | Vitest (pure logic), Playwright (flows) | |
@@ -62,24 +62,25 @@ That backend **is not available** and will not be used. The legacy code is a ref
 
 ```
 app/
-  (platform)/            marketing site (SSG)
-    page.tsx             /
-    features/  how-it-works/  demo/  contact/
-    login/               no public signup (D9)
+  (platform)/(site)/     marketing site (per request: the demo link reads the DB)
+    page.tsx             /  (scroll hero, value props, brand playground, mini configurator, …)
+    features/  how-it-works/  request-access/  demo/ (→ DEMO_TENANT_SLUG's /configure)
+  (platform)/login/      no public signup (D9)
+  (platform)/dev/        development only (404 in production builds)
   (dashboard)/dashboard/ auth-protected
     page.tsx             overview
     leads/  leads/[id]/
-    settings/branding/  settings/catalog/  settings/team/
+    settings/branding/  settings/catalog/  settings/gallery/   (settings/team/: Phase 4)
   (admin)/admin/         super admin only (users.platformRole = 'super_admin')
     page.tsx             overview
     tenants/  tenants/[id]/  platform-leads/
   invite/[token]/        accept invitation, set password
   (tenant)/sites/[tenant]/   reached only via the proxy rewrite
-    page.tsx             tenant home
-    configure/           3D configurator (client-only)
-    services/            PPF + tint explained
-    contact/
-  api/                   only for webhooks / things server actions can't do
+    (site)/              home, services/, gallery/ (404 without photos), contact/, branded 404
+    configure/           3D configurator (client-only), its own full-screen layout
+    og-image/            share image (route handler: stable URL, cached)
+  robots.ts  sitemap.ts  one per host (these paths skip the proxy)
+  api/dev-uploads/       local stand-in for R2, development only
 ```
 
 ## 5. Page map
@@ -309,6 +310,13 @@ Estimates are rough guesses for one developer, not measured.
 - Dashboard: leads list/detail/status/notes, branding settings with preview, catalog settings (incl. film spec text), gallery upload.
 - Admin: tenant detail, suspend/reactivate, platform leads inbox.
 - ✅ Branding change is visible on the tenant site without redeploy. The full flow passes in Playwright: visit tenant → configure → submit → lead visible in dashboard.
+  - Done 2026-11-29: `tests/e2e/full-flow.spec.ts` (visit → configure → submit → lead in the dashboard → status change → branding change on the site), plus platform, tenant site, dashboard, settings, admin, SEO, keyboard and one-WebGL-context specs.
+  - Design decisions recorded with the work: Volt Cyan platform accent; hero effects only in a hero-only shader variant (`HERO_FX`; the configurator's program is pinned to its Phase 2 source); one WebGL canvas per page; reduced motion = baked frames, no WebGL; lead status transitions `new → contacted → booked → done`, any open → `lost`, `lost → contacted`; uploads never through server actions (docs/STORAGE.md); canonical URL = primary verified domain, else the subdomain.
+  - Budgets (production build, Chromium, GPU on, 4G 9 Mbps / 170 ms, 4× CPU, median of 3), measured 2026-11-29 at the end of step 5 and re-measured at the end of step 10 (with unrelated builds running on the same machine, hence the spread):
+    - Platform home: LCP 0.77–0.94 s, INP 64–80 ms, CLS 0, hero interactive 3D 4.26–4.91 s ✅ (≤ 5 s).
+    - Tenant home: LCP 0.66–0.68 s, INP 48 ms, CLS 0 ✅ (no 3D above the fold).
+    - `/configure`: LCP 0.74–0.86 s, INP 64–128 ms, CLS 0, interactive 3D 3.84–4.80 s ✅.
+    - Hero scroll (`pnpm perf:hero-scroll`, ≥ 50 fps, no task > 100 ms, INP < 200 ms): desktop 59.7 fps, 4× CPU 57.6–59.6 fps, iPhone 15 Plus size at 4× CPU 58.8–59.7 fps ✅.
 
 **Phase 4 — Creative + scale (≈1–1.5 weeks)**
 - PPF highlight, driver's-seat view, day/night, snapshot, share link.
@@ -327,3 +335,6 @@ Must be done (and reported) before the first production launch:
 - **Phone performance:** measure the §9 frame budget (≥ 30 fps) on a real iPhone (15 Plus, Safari) and a mid-range Android (Chrome), on a preview deployment with `?perf=1`: each vehicle, a heavy build (matte full-front PPF + ceramic tint), 10 s idle and 10 s orbiting; report fps 10 s, p95 frame time, draw calls, triangles and dpr.
 - **Models on the CDN (deployment):** move `public/models/*` to Cloudflare R2 behind a CDN, versioned names and `Cache-Control: public, max-age=31536000, immutable` kept, served with brotli. Verify with `curl -sI -H "Accept-Encoding: br" <model url>` → `Content-Encoding: br`.
 - **Model licences:** resolve the "unknown" licences in ASSETS.md (blocks launch).
+- **Uploads (R2):** bucket, public domain, scoped API token, CORS for `PUT` from the platform origin, lifecycle rule `tmp/` → delete after 1 day (docs/STORAGE.md). Then one real upload end to end on a preview (logo + gallery photo).
+- **Platform site settings:** `DEMO_TENANT_SLUG` (an active demo shop) and `PLATFORM_LEADS_EMAIL` (who gets access requests).
+- **Hero budget margin:** the platform hero's interactive 3D sits at 4.3–4.9 s of the 5 s budget on 4G + 4× CPU; re-measure on the preview deployment (real CDN, brotli) before launch.

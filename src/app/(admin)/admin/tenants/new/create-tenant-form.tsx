@@ -8,18 +8,21 @@ import { FormError, FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { adminCopy, commonCopy } from '@/content/copy';
 import { createTenantSchema, type CreateTenantInput } from '@/lib/tenants/schemas';
+import { slugify } from '@/lib/tenants/slug';
 
 import { createTenantAction } from '../actions';
 
-const slugify = (value: string) =>
-  value
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40);
-
-export function CreateTenantForm({ rootDomain }: { rootDomain: string }) {
+export function CreateTenantForm({
+  rootDomain,
+  defaults,
+  fromPlatformLeadId,
+}: {
+  rootDomain: string;
+  /** Prefill (e.g. from an access request). */
+  defaults?: Partial<CreateTenantInput>;
+  /** The access request this comes from: marked "converted" together with the creation. */
+  fromPlatformLeadId?: string;
+}) {
   const [formError, setFormError] = useState<string | null>(null);
   const [slugEdited, setSlugEdited] = useState(false);
   const {
@@ -28,12 +31,15 @@ export function CreateTenantForm({ rootDomain }: { rootDomain: string }) {
     setValue,
     setError,
     formState: { errors, isSubmitting },
-  } = useForm<CreateTenantInput>({ resolver: zodResolver(createTenantSchema) });
+  } = useForm<CreateTenantInput>({
+    resolver: zodResolver(createTenantSchema),
+    defaultValues: defaults,
+  });
 
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     // On success the action redirects to the tenant page.
-    const state = await createTenantAction(values);
+    const state = await createTenantAction(values, fromPlatformLeadId);
     if (state.status !== 'error') return;
     const fieldErrors = state.fieldErrors ?? {};
     for (const [field, message] of Object.entries(fieldErrors)) {

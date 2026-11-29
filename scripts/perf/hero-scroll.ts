@@ -2,10 +2,10 @@
  * Platform hero scroll performance (Phase 3 budgets). Production build only, e.g.
  *   pnpm build && pnpm start -p 3201
  *   pnpm perf:hero-scroll http://localhost:3201/
- * Scrolls the hero for ~6 s (60 wheel steps), tapping "Skip intro" halfway, median of 3 per setup.
+ * Scrolls the hero for ~6 s (60 wheel steps), tapping "Skip intro" halfway, median of PERF_RUNS runs per setup (default 3).
  * Budgets: fps ≥ 50 (median), no long task > 100 ms, INP < 200 ms. GPU on; CPU throttled by CDP.
  */
-import { chromium, devices, type BrowserContextOptions } from '@playwright/test';
+import { chromium, devices, type BrowserContextOptions, type Response } from '@playwright/test';
 
 import { HERO_INTERACTIVE_MARK } from '@/features/marketing/hero/marks';
 
@@ -14,7 +14,8 @@ if (!url) {
   console.error('Usage: pnpm perf:hero-scroll <platform home url>');
   process.exit(1);
 }
-const RUNS = 3;
+/** Median of PERF_RUNS runs (default 3; release measurements use 5). */
+const RUNS = Math.max(1, Number(process.env.PERF_RUNS ?? 3) || 3);
 const BUDGET = { fps: 50, longTaskMs: 100, inp: 200 };
 
 const iphone = (({ viewport, userAgent, isMobile, hasTouch, deviceScaleFactor }) => ({
@@ -29,6 +30,17 @@ const SETUPS: [string, BrowserContextOptions, number][] = [
   ['desktop 1440x900, 4x CPU', { viewport: { width: 1440, height: 900 } }, 4],
   ['iPhone 15 Plus, 4x CPU', iphone, 4],
 ];
+
+/**
+ * Fail fast: a measured page must answer 200. An error page (e.g. the database is down) would
+ * otherwise be measured as a fast, "passing" page.
+ */
+function assertOk(response: Response | null, target: string) {
+  const status = response?.status() ?? 0;
+  if (status !== 200) {
+    throw new Error(`${target} returned HTTP ${status}, not 200: nothing was measured.`);
+  }
+}
 
 interface Result {
   fps: number;
@@ -62,7 +74,7 @@ async function run(options: BrowserContextOptions, cpu: number): Promise<Result>
         }).observe({ type: 'event', buffered: true, durationThreshold: 16 });
       `,
     });
-    await page.goto(url, { waitUntil: 'load' });
+    assertOk(await page.goto(url, { waitUntil: 'load' }), url);
     await page.waitForFunction(
       (mark) => performance.getEntriesByName(mark).length > 0,
       HERO_INTERACTIVE_MARK,

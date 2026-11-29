@@ -3,7 +3,7 @@ import { index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-cor
 import { type Configuration } from '@/config/domain';
 
 import { user } from './auth';
-import { leadEventTypeEnum, leadSourceEnum, leadStatusEnum } from './enums';
+import { leadEventTypeEnum, leadSourceEnum, leadStatusEnum, platformLeadStatusEnum } from './enums';
 import { tenants } from './tenants';
 
 export interface LeadCustomer {
@@ -72,11 +72,16 @@ export const leadEvents = pgTable(
 );
 
 /** "Request access" form on the platform site. */
-export const platformLeads = pgTable('platform_leads', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  name: text('name').notNull(),
-  email: text('email').notNull(),
-  company: text('company'),
-  message: text('message'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
+export const platformLeads = pgTable(
+  'platform_leads',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    name: text('name').notNull(),
+    email: text('email').notNull(),
+    company: text('company'),
+    message: text('message'),
+    status: platformLeadStatusEnum('status').notNull().default('new'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('platform_leads_status_created_idx').on(t.status, t.createdAt.desc())],
+);

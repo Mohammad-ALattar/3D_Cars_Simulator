@@ -4,6 +4,10 @@ import path from 'node:path';
 import { expect, type Page } from '@playwright/test';
 
 export const E2E_ADMIN = { email: 'e2e-admin@example.com', password: 'e2e-admin-password-1' };
+/** Owner of the "e2e-leads" fixture tenant (tests/e2e/seed-fixtures.ts). */
+export const E2E_OWNER = { email: 'e2e-owner@example.com', password: 'e2e-owner-password-1' };
+/** Owner of the "e2e-flow" fixture tenant (Phase 3 acceptance, tests/e2e/full-flow.spec.ts). */
+export const E2E_FLOW_OWNER = { email: 'e2e-flow@example.com', password: 'e2e-flow-password-1' };
 export const E2E_PORT = Number(process.env.E2E_PORT ?? 4317);
 /** Reserved .test TLD, mapped to 127.0.0.1 by Chromium (playwright.config.ts). */
 export const E2E_HOST = 'platform.test';

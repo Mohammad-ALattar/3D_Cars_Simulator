@@ -2,12 +2,18 @@
  * E2E fixture tenants (idempotent), run by global-setup after the demo seed:
  * - "e2e-fresh": a new shop as created by the admin (no contact details, no photos, defaults).
  * - "e2e-gallery": contact details, three photos, and the Track Pack PPF kit disabled.
+ * - "e2e-leads": an owner (E2E_OWNER) and exactly one fresh lead per run (dashboard tests).
+ * - "e2e-suspend": active at the start of each run (admin suspend/reactivate).
+ * - "e2e-flow": an owner (E2E_FLOW_OWNER), default branding each run (Phase 3 acceptance).
  */
 import { eq } from 'drizzle-orm';
 
 import { db, pool } from '@/db';
-import { galleryImages, tenants } from '@/db/schema';
+import { catalog, galleryImages, leads, memberships, tenants, user } from '@/db/schema';
+import { createCredentialUserInTx, hashPassword } from '@/lib/invitations/credential-user';
 import { createTenant } from '@/lib/tenants/service';
+
+import { E2E_FLOW_OWNER, E2E_OWNER } from './fixtures';
 
 async function ensureTenant(input: Parameters<typeof createTenant>[0]): Promise<string> {
   const [existing] = await db
@@ -18,6 +24,29 @@ async function ensureTenant(input: Parameters<typeof createTenant>[0]): Promise<
   const result = await createTenant(input);
   if (!result.ok) throw new Error(`Fixture tenant ${input.slug}: ${result.code}`);
   return result.tenantId;
+}
+
+/** A credential user that owns `tenantId` (created once, password from the fixture). */
+async function ensureOwner(
+  account: { email: string; password: string },
+  name: string,
+  tenantId: string,
+) {
+  const [existing] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.email, account.email));
+  const userId =
+    existing?.id ??
+    (await db.transaction(async (tx) =>
+      createCredentialUserInTx(tx, {
+        email: account.email,
+        name,
+        passwordHash: await hashPassword(account.password),
+        emailVerified: true,
+      }),
+    ));
+  await db.insert(memberships).values({ userId, tenantId, role: 'owner' }).onConflictDoNothing();
 }
 
 async function main() {
@@ -53,7 +82,68 @@ async function main() {
       })),
     );
   }
-  console.info('E2E fixture tenants ready (e2e-fresh, e2e-gallery).');
+  const leadsTenant = await ensureTenant({
+    name: 'Lead Desk Films',
+    slug: 'e2e-leads',
+    notificationEmail: 'leads@example.com',
+  });
+  await ensureOwner(E2E_OWNER, 'E2E Owner', leadsTenant);
+  // A clean slate each run: default branding and catalog, no photos, one new lead.
+  await db
+    .update(tenants)
+    .set({
+      brand: { logoUrl: null, primary: '#f4f4f5', accent: '#3b82f6', radius: 0.75 },
+      contact: { email: 'leads@example.com', phone: null, address: null, hours: null },
+    })
+    .where(eq(tenants.id, leadsTenant));
+  await db.update(catalog).set({ overrides: {} }).where(eq(catalog.tenantId, leadsTenant));
+  await db.delete(galleryImages).where(eq(galleryImages.tenantId, leadsTenant));
+  await db.delete(leads).where(eq(leads.tenantId, leadsTenant));
+  await db.insert(leads).values({
+    tenantId: leadsTenant,
+    source: 'configurator',
+    customer: {
+      fullName: 'Riley Buyer',
+      email: 'riley@example.com',
+      phone: '+1 555 0142',
+      zip: '90210',
+    },
+    configuration: { vehicle: 'suv' } as never,
+    summary: [
+      { key: 'vehicle', label: 'Vehicle', value: 'SUV' },
+      { key: 'ppf', label: 'PPF', value: 'Full Front, Gloss' },
+      {
+        key: 'tint.frontSide',
+        label: 'Front side windows',
+        value: 'Ceramic 20%',
+        legalWarning: true,
+      },
+    ],
+  });
+
+  // Admin suspend/reactivate target; active at the start of every run.
+  const suspendId = await ensureTenant({
+    name: 'Pause Test Tint',
+    slug: 'e2e-suspend',
+    notificationEmail: 'pause@example.com',
+  });
+  await db.update(tenants).set({ status: 'active' }).where(eq(tenants.id, suspendId));
+
+  // Phase 3 acceptance: a shop with an owner, default branding at the start of each run.
+  const flowId = await ensureTenant({
+    name: 'Flow Check Tint',
+    slug: 'e2e-flow',
+    notificationEmail: 'flow@example.com',
+  });
+  await db
+    .update(tenants)
+    .set({ brand: { logoUrl: null, primary: '#f4f4f5', accent: '#3b82f6', radius: 0.75 } })
+    .where(eq(tenants.id, flowId));
+  await ensureOwner(E2E_FLOW_OWNER, 'Flow Owner', flowId);
+
+  console.info(
+    'E2E fixture tenants ready (e2e-fresh, e2e-gallery, e2e-leads, e2e-suspend, e2e-flow).',
+  );
 }
 
 main()

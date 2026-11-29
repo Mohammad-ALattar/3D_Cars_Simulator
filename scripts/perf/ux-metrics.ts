@@ -15,7 +15,7 @@
  *   paint, steps, PPF, tint slider keys); worst interaction (fewer than 50 interactions).
  * - Interactive 3D: the `configurator:3d-interactive` mark (first frame with the car; orbiting works).
  */
-import { chromium, type Page } from '@playwright/test';
+import { chromium, type Page, type Response } from '@playwright/test';
 
 import { HERO_INTERACTIVE_MARK } from '@/features/marketing/hero/marks';
 
@@ -25,7 +25,8 @@ if (!url) {
   process.exit(1);
 }
 
-const RUNS = 3;
+/** Median of PERF_RUNS runs (default 3; release measurements use 5). */
+const RUNS = Math.max(1, Number(process.env.PERF_RUNS ?? 3) || 3);
 /**
  * Network profiles. `4g` ("simulated 4G" in PLAN): 9 Mbps both ways, 170 ms RTT (WebPageTest's 4G).
  * `slow4g`: Lighthouse's DevTools ("applied") mobile throttling (~1.5 Mbps, 562.5 ms).
@@ -74,6 +75,17 @@ async function interact(page: Page) {
   await page.getByRole('slider', { name: 'Front side windows' }).focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
   await page.getByTestId('step-next').click();
+}
+
+/**
+ * Fail fast: a measured page must answer 200. An error page (e.g. the database is down) would
+ * otherwise be measured as a fast, "passing" page.
+ */
+function assertOk(response: Response | null, target: string) {
+  const status = response?.status() ?? 0;
+  if (status !== 200) {
+    throw new Error(`${target} returned HTTP ${status}, not 200: nothing was measured.`);
+  }
 }
 
 async function interactHome(page: Page) {
@@ -135,7 +147,8 @@ async function run(vehicle: string): Promise<Result> {
       } as PerformanceObserverInit);
     });
 
-    await page.goto(HOME ? url : `${url}${url.includes('?') ? '&' : '?'}v=${vehicle}`);
+    const target = HOME ? url : `${url}${url.includes('?') ? '&' : '?'}v=${vehicle}`;
+    assertOk(await page.goto(target), target);
     const has3d = !HOME || (await page.locator('[data-testid="hero-live"]').count()) > 0;
     let interactive3d = Number.NaN;
     if (has3d) {

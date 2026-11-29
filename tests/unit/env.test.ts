@@ -21,6 +21,14 @@ const base = {
   PLATFORM_NAME: 'Test',
 };
 
+const R2 = {
+  R2_ACCOUNT_ID: 'acc',
+  R2_ACCESS_KEY_ID: 'key',
+  R2_SECRET_ACCESS_KEY: 'secret',
+  R2_BUCKET: 'bucket',
+  R2_PUBLIC_URL: 'https://uploads.example.com',
+};
+
 describe('parseEnv', () => {
   it('accepts development without email settings (dev transport)', () => {
     const env = parseEnv({ ...base, NODE_ENV: 'development', RESEND_API_KEY: '', EMAIL_FROM: '' });
@@ -44,7 +52,7 @@ describe('parseEnv', () => {
     ).toThrow(/TURNSTILE_SITE_KEY/);
   });
 
-  it('accepts production with email settings', () => {
+  it('accepts production with email, Turnstile and R2 settings', () => {
     const env = parseEnv({
       ...base,
       NODE_ENV: 'production',
@@ -52,6 +60,7 @@ describe('parseEnv', () => {
       EMAIL_FROM: 'Platform <noreply@example.com>',
       TURNSTILE_SITE_KEY: 'site',
       TURNSTILE_SECRET_KEY: 'secret',
+      ...R2,
     });
     expect(env.NODE_ENV).toBe('production');
   });
@@ -73,6 +82,7 @@ describe('Vercel previews', () => {
     EMAIL_FROM: 'a@b.c',
     TURNSTILE_SITE_KEY: 'site',
     TURNSTILE_SECRET_KEY: 'secret',
+    ...R2,
     VERCEL_ENV: 'preview',
     VERCEL_URL: 'app-abc.vercel.app',
     VERCEL_BRANCH_URL: 'app-git-x.vercel.app',

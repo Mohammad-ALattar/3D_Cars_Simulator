@@ -40,12 +40,17 @@ jobs:
       - name: Build
         run: pnpm build
         env:
-          # Production builds require email + Turnstile settings (env.ts); placeholders, nothing is
-          # sent. The Turnstile values are Cloudflare's public always-pass test keys.
+          # Production builds require email, Turnstile and R2 settings (env.ts); placeholders,
+          # nothing is sent or stored. The Turnstile values are Cloudflare's public always-pass keys.
           RESEND_API_KEY: re_ci_placeholder
           EMAIL_FROM: CI <ci@example.com>
           TURNSTILE_SITE_KEY: 1x00000000000000000000AA
           TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+          R2_ACCOUNT_ID: ci-placeholder
+          R2_ACCESS_KEY_ID: ci-placeholder
+          R2_SECRET_ACCESS_KEY: ci-placeholder
+          R2_BUCKET: ci-placeholder
+          R2_PUBLIC_URL: https://uploads.example.com
 
   db:
     name: Integration + E2E (Postgres, Chromium)

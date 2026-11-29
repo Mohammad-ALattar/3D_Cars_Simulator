@@ -5,15 +5,17 @@ import { notFound } from 'next/navigation';
 import { z } from 'zod';
 
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { adminCopy } from '@/content/copy';
+import { adminCopy, dashboardCopy } from '@/content/copy';
 import { db } from '@/db';
 import { invitations, memberships, tenants, user } from '@/db/schema';
 import { requireSuperAdmin } from '@/lib/guards';
 import { invitationState } from '@/lib/invitations/token';
+import { leadCounts } from '@/lib/leads/dashboard';
 import { tenantSiteUrl } from '@/lib/urls';
 
 import { InvitationRowActions } from './invitation-row-actions';
 import { InviteOwnerForm } from './invite-owner-form';
+import { TenantStatusControl } from './status-control';
 
 export const metadata: Metadata = { title: adminCopy.tenants };
 
@@ -27,7 +29,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
   const [tenant] = await db.select().from(tenants).where(eq(tenants.id, id));
   if (!tenant) notFound();
 
-  const [members, invites] = await Promise.all([
+  const [members, invites, counts] = await Promise.all([
     db
       .select({ userId: user.id, name: user.name, email: user.email, role: memberships.role })
       .from(memberships)
@@ -38,6 +40,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
       .from(invitations)
       .where(eq(invitations.tenantId, id))
       .orderBy(desc(invitations.createdAt)),
+    leadCounts(id),
   ]);
   const now = new Date();
   const siteUrl = tenantSiteUrl(tenant.slug);
@@ -61,6 +64,76 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
           </a>{' '}
           · {tenant.status}
         </p>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>{adminCopy.status}</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <TenantStatusControl tenantId={tenant.id} name={tenant.name} status={tenant.status} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>{adminCopy.branding}</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <dl
+              className="grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm"
+              data-testid="tenant-branding"
+            >
+              <dt className="text-muted-foreground">{adminCopy.accent}</dt>
+              <dd className="flex items-center gap-2">
+                <span
+                  aria-hidden
+                  className="size-4 rounded border"
+                  style={{ backgroundColor: tenant.brand.accent }}
+                />
+                <code>{tenant.brand.accent}</code>
+              </dd>
+              <dt className="text-muted-foreground">{adminCopy.radius}</dt>
+              <dd>{tenant.brand.radius} rem</dd>
+              <dt className="text-muted-foreground">{adminCopy.logo}</dt>
+              <dd>
+                {tenant.brand.logoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element -- tenant logo (R2)
+                  <img
+                    src={tenant.brand.logoUrl}
+                    alt={tenant.name}
+                    className="h-8 w-auto rounded bg-neutral-900 p-1"
+                  />
+                ) : (
+                  <span className="text-muted-foreground">{adminCopy.noLogo}</span>
+                )}
+              </dd>
+            </dl>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>
+              <h2>{adminCopy.leads}</h2>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-2 text-sm" data-testid="tenant-lead-counts">
+            <p>
+              {dashboardCopy.counts.new}: <strong>{counts.new}</strong>
+            </p>
+            <p>
+              {dashboardCopy.counts.thisWeek}: <strong>{counts.thisWeek}</strong>
+            </p>
+            <p>
+              {dashboardCopy.counts.total}: <strong>{counts.total}</strong>
+            </p>
+            <p className="text-xs text-muted-foreground">{adminCopy.leadCountsNote}</p>
+          </CardContent>
+        </Card>
       </div>
 
       <Card>
