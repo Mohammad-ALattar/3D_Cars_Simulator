@@ -1,4 +1,4 @@
-import { STORY } from '@/features/mockups/story';
+import { STORY } from '@/features/marketing/hero/story';
 import { StoryFrame } from '@/features/mockups/StoryFrame';
 
 import { devOnly } from '../dev-only';

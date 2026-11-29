@@ -17,7 +17,7 @@ export const PLATFORM_NEUTRALS = [
 ] as const;
 
 /** Platform accent: Volt Cyan (chosen in the Phase 3 design review). Tenant accents override it. */
-export const PLATFORM_ACCENT = '#22d3ee';
+export { PLATFORM_ACCENT } from '@/features/marketing/brand';
 
 /** The candidates that were compared; kept for the tokens page. */
 export const ACCENT_OPTIONS = [

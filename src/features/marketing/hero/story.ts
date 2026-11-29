@@ -1,9 +1,9 @@
 import { type Configuration, type Vlt } from '@/config/domain';
 import { DEFAULT_CATALOG } from '@/features/catalog/defaults';
 import { defaultConfiguration } from '@/features/configurator/state/defaults';
-import { type HeroFx } from '@/features/configurator/state/store';
 
-import { PLATFORM_ACCENT } from './tokens';
+import { PLATFORM_ACCENT } from '../brand';
+import { type HeroFx } from './hero-store';
 
 export const BASE_CONFIG: Configuration = {
   ...defaultConfiguration(DEFAULT_CATALOG)!,

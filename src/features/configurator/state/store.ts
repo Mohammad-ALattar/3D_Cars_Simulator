@@ -19,27 +19,9 @@ export type Step = (typeof STEPS)[number];
 
 export type ShadedZone = 'windshield' | 'frontSide' | 'rearSide' | 'rearWindshield';
 
-/** Hero-only effects (see ConfiguratorState.heroFx). Normalised values; the engine maps them. */
-export interface HeroFx {
-  /** Camera offsets from the preset: azimuth and polar in radians, zoom as a distance factor. */
-  orbit: { azimuth: number; polar: number; zoom: number };
-  /** Paint wipe, front to back, from the configured paint to `hex`; `t` 0–1. */
-  wipe: { t: number; hex: string } | null;
-  /** Accent sheen over the PPF region: band `t` 0–1 front to film edge; `glow` 0–1 region + edge. */
-  sheen: { t: number; glow: number; hex: string } | null;
-  /** Interior light 0–1 (only with the Viewer `hero` prop). */
-  cabin: number;
-}
-
 export interface ConfiguratorState {
   config: Configuration;
   step: Step;
-  /**
-   * Marketing-hero scene effects (scroll-driven camera, paint wipe, PPF sheen, cabin light). Always
-   * null in the configurator. Applied by the engine without React renders.
-   */
-  heroFx: HeroFx | null;
-  setHeroFx(fx: HeroFx | null): void;
   /** True once the first vehicle has been drawn (poster crossfade, prefetch timing). */
   viewerReady: boolean;
   setViewerReady(): void;
@@ -89,8 +71,6 @@ export function createConfiguratorStore(initial: Configuration, step: Step = 've
       return {
         config: initial,
         step,
-        heroFx: null,
-        setHeroFx: (heroFx) => set({ heroFx }),
         viewerReady: false,
         setViewerReady: () => set({ viewerReady: true }),
         contactDraft: null,

@@ -1,15 +1,15 @@
 import { ContactShadows, PerformanceMonitor, useGLTF } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
-import { Suspense, useCallback, useDeferredValue, useState } from 'react';
-import { NeutralToneMapping } from 'three';
+import { Suspense, useCallback, useDeferredValue, useState, type ReactNode } from 'react';
+import { NeutralToneMapping, type Object3D } from 'three';
 
 import { type TenantCatalog } from '@/features/catalog/types';
 import { VEHICLES } from '@/features/vehicles';
 
 import { configuratorCopy } from '../copy';
 import { useConfigurator } from '../state/context';
-import { CabinLight } from './CabinLight';
 import { CameraRig } from './CameraRig';
+import { type PaintShaderExtension } from './materials';
 import { DebugStats } from './DebugStats';
 import { LoadingOverlay } from './LoadingOverlay';
 import { ModelErrorBoundary } from './ModelErrorBoundary';
@@ -26,11 +26,11 @@ export const INTERACTIVE_3D_MARK = 'configurator:3d-interactive';
 function Scene({
   catalog,
   preset,
-  hero,
+  extension,
 }: {
   catalog: TenantCatalog;
   preset?: CameraPreset;
-  hero: boolean;
+  extension: ViewerExtension;
 }) {
   // Deferred: the vehicle switch (dispose, suspend, load) renders after the click has painted.
   const vehicleId = useDeferredValue(useConfigurator((s) => s.config.vehicle));
@@ -56,6 +56,8 @@ function Scene({
           catalog={catalog}
           onReady={onReady}
           onFirstFrame={onFirstFrame}
+          paintExtension={extension.paintExtension}
+          onModel={extension.onModel}
         />
       )}
       {/* frames={1}: baked once per vehicle, no per-frame shadow cost. */}
@@ -69,23 +71,35 @@ function Scene({
         opacity={0.7}
         resolution={512}
       />
-      <CameraRig bounds={bounds} forward={vehicle.forward} preset={preset} />
-      {hero && <CabinLight bounds={bounds} />}
+      {!extension.externalCamera && (
+        <CameraRig bounds={bounds} forward={vehicle.forward} preset={preset} />
+      )}
     </>
   );
 }
 
-export interface ViewerProps {
+/**
+ * Marketing-hero hooks (Phase 3). The configurator passes none of these; with none set the Viewer
+ * renders exactly the Phase 2 scene (tests/e2e/engine-isolation.spec.ts).
+ */
+export interface ViewerExtension {
+  paintExtension?: PaintShaderExtension;
+  onModel?: (root: Object3D) => void;
+  /** The caller drives the camera (no CameraRig, no user orbit). */
+  externalCamera?: boolean;
+  /** Extra scene objects, mounted with the vehicle (same Suspense boundary). */
+  children?: ReactNode;
+}
+
+export interface ViewerProps extends ViewerExtension {
   catalog: TenantCatalog;
   /** Dev screenshots only: fixed camera preset instead of the step preset. */
   preset?: CameraPreset;
   /** Performance overlay (`?perf=1`, dev and previews only); renders continuously while on. */
   perf?: boolean;
-  /** Marketing hero: adds the cabin light driven by store.heroFx. */
-  hero?: boolean;
 }
 
-export default function Viewer({ catalog, preset, perf = false, hero = false }: ViewerProps) {
+export default function Viewer({ catalog, preset, perf = false, ...extension }: ViewerProps) {
   const [recorder] = useState(createPerfRecorder);
   // Deferred: the vehicle switch (dispose, suspend, load) renders after the click has painted.
   const vehicleId = useDeferredValue(useConfigurator((s) => s.config.vehicle));
@@ -120,7 +134,8 @@ export default function Viewer({ catalog, preset, perf = false, hero = false }: 
             onIncline={() => setDpr(Math.min(2, window.devicePixelRatio))}
           />
           <Suspense fallback={null}>
-            <Scene catalog={catalog} preset={preset} hero={hero} />
+            <Scene catalog={catalog} preset={preset} extension={extension} />
+            {extension.children}
           </Suspense>
           {process.env.NODE_ENV !== 'production' && <DebugStats />}
           {perf && <PerfProbe recorder={recorder} />}

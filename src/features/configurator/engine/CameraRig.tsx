@@ -1,9 +1,9 @@
 import { CameraControls } from '@react-three/drei';
 import { useThree } from '@react-three/fiber';
-import { useCallback, useEffect, useRef, type ComponentRef } from 'react';
+import { useEffect, useRef, type ComponentRef } from 'react';
 
-import { useConfigurator, useConfiguratorStore } from '../state/context';
-import { type HeroFx, type Step } from '../state/store';
+import { useConfigurator } from '../state/context';
+import { type Step } from '../state/store';
 import { afterNextPaint } from './asset-urls';
 import { cameraPreset, type Bounds, type CameraPreset } from './params';
 
@@ -32,32 +32,6 @@ export function CameraRig({
   const step = useConfigurator((s) => s.step);
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
   const placed = useRef(false);
-  const store = useConfiguratorStore();
-  const invalidate = useThree((s) => s.invalidate);
-  /** Camera of the current preset; the hero orbit (store.heroFx) is applied on top of it. */
-  const base = useRef<{ azimuth: number; polar: number; distance: number } | null>(null);
-
-  // Hero orbit: instant, outside React render. A no-op while heroFx is null (the configurator).
-  const applyOrbit = useCallback(
-    (fx: HeroFx | null) => {
-      const cameraControls = controls.current;
-      if (!fx || !cameraControls || !placed.current) return;
-      base.current ??= {
-        azimuth: cameraControls.azimuthAngle,
-        polar: cameraControls.polarAngle,
-        distance: cameraControls.distance,
-      };
-      const { azimuth, polar, zoom } = fx.orbit;
-      void cameraControls.rotateTo(
-        base.current.azimuth + azimuth,
-        base.current.polar + polar,
-        false,
-      );
-      void cameraControls.dollyTo(base.current.distance * zoom, false);
-      invalidate();
-    },
-    [invalidate],
-  );
 
   useEffect(() => {
     if (!bounds || !controls.current) return;
@@ -73,22 +47,16 @@ export function CameraRig({
     if (!placed.current) {
       void cameraControls.setLookAt(...position, ...target, false);
       placed.current = true;
-      base.current = null;
-      applyOrbit(store.getState().heroFx);
       return;
     }
     let cancelled = false;
     afterNextPaint(() => {
-      if (cancelled) return;
-      void cameraControls.setLookAt(...position, ...target, true);
-      base.current = null; // re-read once the transition has settled (see the orbit effect)
+      if (!cancelled) void cameraControls.setLookAt(...position, ...target, true);
     });
     return () => {
       cancelled = true;
     };
-  }, [bounds, forward, step, forcedPreset, aspect, store, applyOrbit]);
-
-  useEffect(() => store.subscribe((s) => s.heroFx, applyOrbit), [store, applyOrbit]);
+  }, [bounds, forward, step, forcedPreset, aspect]);
 
   return (
     <CameraControls

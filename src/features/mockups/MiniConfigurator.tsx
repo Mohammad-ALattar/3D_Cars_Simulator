@@ -7,7 +7,7 @@ import { ConfiguratorProvider, useConfigurator } from '@/features/configurator/s
 import { configurationToParams } from '@/features/configurator/state/url';
 import { cn } from '@/lib/utils';
 
-import { BASE_CONFIG } from './story';
+import { BASE_CONFIG } from '@/features/marketing/hero/story';
 import { MockViewer } from './StoryFrame';
 
 const SHADES: { label: string; vlt: Vlt | null }[] = [

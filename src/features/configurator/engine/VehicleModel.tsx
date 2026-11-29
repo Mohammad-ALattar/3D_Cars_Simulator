@@ -9,17 +9,16 @@ import { type TenantCatalog } from '@/features/catalog/types';
 import { GLASS_ZONES, type GlassZone, type VehicleConfig } from '@/features/vehicles';
 
 import { useConfiguratorStore } from '../state/context';
-import { type HeroFx } from '../state/store';
 import {
   createPaintMaterial,
   createTintMaterial,
-  type PaintFx,
   type PaintMaterial,
+  type PaintShaderExtension,
   type TintMaterial,
 } from './materials';
 import { afterNextPaint } from './asset-urls';
 import { getKTX2Loader } from './ktx2';
-import { PAINT_FINISHES, PPF_NONE, ppfPlane, tintParams, VISOR, type Bounds } from './params';
+import { PAINT_FINISHES, ppfPlane, tintParams, VISOR, type Bounds } from './params';
 
 interface BoundModel {
   root: Object3D;
@@ -27,15 +26,18 @@ interface BoundModel {
   tints: Record<GlassZone, TintMaterial>;
   /** World Y where the windshield visor band starts (null: no windshield meshes). */
   visorFromY: number | null;
-  /** Model extent along `forward` (rear, front), for the hero effects. */
-  along: [number, number];
 }
 
 /**
  * Clones the cached glTF scene (never mutates the cache, PLAN §10.7), binds registry zones by exact
  * name once, and creates this vehicle's materials once. Store changes only update uniforms.
  */
-function bindModel(scene: Object3D, vehicle: VehicleConfig, glassEnv: Texture): BoundModel {
+function bindModel(
+  scene: Object3D,
+  vehicle: VehicleConfig,
+  glassEnv: Texture,
+  paintExtension?: PaintShaderExtension,
+): BoundModel {
   const root = scene.clone(true);
   const meshes = new Map<string, Mesh>();
   root.traverse((o) => {
@@ -48,7 +50,7 @@ function bindModel(scene: Object3D, vehicle: VehicleConfig, glassEnv: Texture): 
     return mesh;
   };
 
-  const paint = createPaintMaterial(vehicle.forward);
+  const paint = createPaintMaterial(vehicle.forward, paintExtension);
   for (const name of vehicle.zones.paint) {
     const mesh = get(name);
     if (mesh) mesh.material = paint.material;
@@ -67,53 +69,7 @@ function bindModel(scene: Object3D, vehicle: VehicleConfig, glassEnv: Texture): 
   // The root is mounted untransformed, so its world space here equals the scene's.
   root.updateWorldMatrix(true, true);
   const windshield = vehicle.zones.glass.windshield.map((n) => meshes.get(n));
-  const box = new Box3().setFromObject(root);
-  const [fx, , fz] = vehicle.forward;
-  const ends = [box.min.x * fx + box.min.z * fz, box.max.x * fx + box.max.z * fz];
-  return {
-    root,
-    paint,
-    tints,
-    visorFromY: visorStart(windshield, vehicle.forward),
-    along: [Math.min(...ends), Math.max(...ends)],
-  };
-}
-
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-/** Hero effects (store.heroFx, normalised) → paint shader values in model space. */
-function paintFx(
-  model: BoundModel,
-  vehicle: VehicleConfig,
-  config: Configuration,
-  fx: HeroFx | null,
-): PaintFx | null {
-  if (!fx || (!fx.wipe && !fx.sheen)) return null;
-  const [rear, front] = model.along;
-  const wipeAt = fx.wipe ? lerp(front + 0.05, rear - 0.05, fx.wipe.t) : PPF_NONE;
-  const base = { wipeAt, wipeHex: fx.wipe?.hex ?? '#ffffff' };
-  if (fx.sheen) {
-    const edge = Math.max(rear, ppfPlane(vehicle, config.ppf.package));
-    return {
-      ...base,
-      bandAt: lerp(front + 0.15, edge - 0.15, fx.sheen.t),
-      bandWidth: 0.16,
-      bandHex: fx.sheen.hex,
-      bandStrength: fx.sheen.t > 0 && fx.sheen.t < 1 ? 1.6 : 0,
-      bandInPpf: true,
-      regionGlow: fx.sheen.glow,
-    };
-  }
-  const t = fx.wipe?.t ?? 0;
-  return {
-    ...base,
-    bandAt: wipeAt,
-    bandWidth: 0.1,
-    bandHex: '#ffffff',
-    bandStrength: t > 0 && t < 1 ? 1.4 : 0,
-    bandInPpf: false,
-    regionGlow: 0,
-  };
+  return { root, paint, tints, visorFromY: visorStart(windshield, vehicle.forward) };
 }
 
 /** Visor band = top VISOR.depthMeters measured along the slanted windshield. */
@@ -162,6 +118,8 @@ export function VehicleModel({
   catalog,
   onReady,
   onFirstFrame,
+  paintExtension,
+  onModel,
 }: {
   vehicle: VehicleConfig;
   glassEnv: Texture;
@@ -170,6 +128,10 @@ export function VehicleModel({
   onReady: (bounds: Bounds) => void;
   /** The first frame that shows this vehicle has been drawn (poster crossfade). */
   onFirstFrame: () => void;
+  /** Marketing hero only (see PaintShaderExtension). Must keep a stable identity. */
+  paintExtension?: PaintShaderExtension;
+  /** Marketing hero only: the bound model root (model space = world space), once per vehicle. */
+  onModel?: (root: Object3D) => void;
 }) {
   const store = useConfiguratorStore();
   const invalidate = useThree((s) => s.invalidate);
@@ -184,7 +146,10 @@ export function VehicleModel({
       getKTX2Loader(gl) as unknown as Parameters<typeof loader.setKTX2Loader>[0],
     ),
   );
-  const model = useMemo(() => bindModel(scene, vehicle, glassEnv), [scene, vehicle, glassEnv]);
+  const model = useMemo(
+    () => bindModel(scene, vehicle, glassEnv, paintExtension),
+    [scene, vehicle, glassEnv, paintExtension],
+  );
 
   // Store → uniforms, outside React render (no re-render on slider drag). The WebGL frame is
   // requested after the next paint, so the click's own UI feedback paints first (INP).
@@ -193,27 +158,12 @@ export function VehicleModel({
       (s) => s.config,
       (config) => {
         apply(model, vehicle, catalog, config);
-        model.paint.setFx(paintFx(model, vehicle, config, store.getState().heroFx));
         afterNextPaint(invalidate);
       },
       { fireImmediately: true },
     );
     return unsubscribe;
   }, [store, model, vehicle, catalog, invalidate]);
-
-  // Hero effects (marketing pages only): uniform writes, rendered on the next frame.
-  useLayoutEffect(
-    () =>
-      store.subscribe(
-        (s) => s.heroFx,
-        (fx) => {
-          model.paint.setFx(paintFx(model, vehicle, store.getState().config, fx));
-          invalidate();
-        },
-        { fireImmediately: true },
-      ),
-    [store, model, vehicle, invalidate],
-  );
 
   // Model-space matrix for the PPF clip plane + bounds for camera presets.
   useLayoutEffect(() => {
@@ -224,8 +174,9 @@ export function VehicleModel({
       center: box.getCenter(box.min.clone()).toArray(),
       size: box.getSize(box.min.clone()).toArray(),
     });
+    onModel?.(model.root);
     invalidate();
-  }, [model, onReady, invalidate]);
+  }, [model, onReady, onModel, invalidate]);
 
   // Dispose this vehicle's materials and GPU buffers when it is switched out (PLAN §6.4).
   // Geometry stays in the glTF cache; three re-uploads it if this vehicle is shown again.

@@ -7,7 +7,9 @@ import { DEFAULT_CATALOG } from '@/features/catalog/defaults';
 import { ConfiguratorProvider, useConfiguratorStore } from '@/features/configurator/state/context';
 import { cn } from '@/lib/utils';
 
-import { BASE_CONFIG, heroStateAt, STORY } from './story';
+import { useHeroStore } from '@/features/marketing/hero/hero-store';
+import { HeroProvider, useHeroViewer } from '@/features/marketing/hero/HeroScene';
+import { BASE_CONFIG, heroStateAt, STORY } from '@/features/marketing/hero/story';
 import { PLATFORM_ACCENT } from './tokens';
 import { MockViewer, StoryFrame } from './StoryFrame';
 
@@ -46,7 +48,9 @@ export function HeroLive({
   if (forceReduced || prefersReduced) return <HeroStatic headline={headline} cta={cta} />;
   return (
     <ConfiguratorProvider initial={BASE_CONFIG}>
-      <HeroScroll headline={headline} cta={cta} heightVh={heightVh} accent={accent} />
+      <HeroProvider>
+        <HeroScroll headline={headline} cta={cta} heightVh={heightVh} accent={accent} />
+      </HeroProvider>
     </ConfiguratorProvider>
   );
 }
@@ -63,6 +67,8 @@ function HeroScroll({
   accent: string;
 }) {
   const store = useConfiguratorStore();
+  const hero = useHeroStore();
+  const viewer = useHeroViewer();
   const section = useRef<HTMLElement>(null);
   const title = useRef<HTMLDivElement>(null);
   const ctaBox = useRef<HTMLDivElement>(null);
@@ -86,7 +92,7 @@ function HeroScroll({
         lastKey = key;
         s.replace(state.config);
       }
-      s.setHeroFx(state.fx);
+      hero.getState().setFx(state.fx);
       // Style writes, not React state: no re-render per scroll frame.
       if (title.current) {
         const h = state.headline;
@@ -113,7 +119,7 @@ function HeroScroll({
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onScroll);
     };
-  }, [store, accent]);
+  }, [store, hero, accent]);
 
   const skip = () => {
     const el = section.current;
@@ -130,7 +136,7 @@ function HeroScroll({
       <div className="sticky top-0 h-dvh overflow-hidden bg-[#0b0c0e]">
         {/* Mobile: the car gets the middle band (headline above, captions below); desktop: full bleed. */}
         <div className="absolute inset-x-0 top-[17%] bottom-[27%] sm:inset-0">
-          <MockViewer catalog={DEFAULT_CATALOG} preset="overview" hero />
+          <MockViewer catalog={DEFAULT_CATALOG} {...viewer} />
         </div>
         {/* Frame 1 only: fades and shrinks as the car takes over (see heroStateAt().headline). */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-black/60 to-transparent" />
