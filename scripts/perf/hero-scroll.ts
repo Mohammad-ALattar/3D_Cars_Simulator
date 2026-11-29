@@ -5,7 +5,7 @@
  * Scrolls the hero for ~6 s (60 wheel steps), tapping "Skip intro" halfway, median of PERF_RUNS runs per setup (default 3).
  * Budgets: fps ≥ 50 (median), no long task > 100 ms, INP < 200 ms. GPU on; CPU throttled by CDP.
  */
-import { chromium, devices, type BrowserContextOptions } from '@playwright/test';
+import { chromium, devices, type BrowserContextOptions, type Response } from '@playwright/test';
 
 import { HERO_INTERACTIVE_MARK } from '@/features/marketing/hero/marks';
 
@@ -30,6 +30,17 @@ const SETUPS: [string, BrowserContextOptions, number][] = [
   ['desktop 1440x900, 4x CPU', { viewport: { width: 1440, height: 900 } }, 4],
   ['iPhone 15 Plus, 4x CPU', iphone, 4],
 ];
+
+/**
+ * Fail fast: a measured page must answer 200. An error page (e.g. the database is down) would
+ * otherwise be measured as a fast, "passing" page.
+ */
+function assertOk(response: Response | null, target: string) {
+  const status = response?.status() ?? 0;
+  if (status !== 200) {
+    throw new Error(`${target} returned HTTP ${status}, not 200: nothing was measured.`);
+  }
+}
 
 interface Result {
   fps: number;
@@ -63,7 +74,7 @@ async function run(options: BrowserContextOptions, cpu: number): Promise<Result>
         }).observe({ type: 'event', buffered: true, durationThreshold: 16 });
       `,
     });
-    await page.goto(url, { waitUntil: 'load' });
+    assertOk(await page.goto(url, { waitUntil: 'load' }), url);
     await page.waitForFunction(
       (mark) => performance.getEntriesByName(mark).length > 0,
       HERO_INTERACTIVE_MARK,

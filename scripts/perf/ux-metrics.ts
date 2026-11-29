@@ -15,7 +15,7 @@
  *   paint, steps, PPF, tint slider keys); worst interaction (fewer than 50 interactions).
  * - Interactive 3D: the `configurator:3d-interactive` mark (first frame with the car; orbiting works).
  */
-import { chromium, type Page } from '@playwright/test';
+import { chromium, type Page, type Response } from '@playwright/test';
 
 import { HERO_INTERACTIVE_MARK } from '@/features/marketing/hero/marks';
 
@@ -77,6 +77,17 @@ async function interact(page: Page) {
   await page.getByTestId('step-next').click();
 }
 
+/**
+ * Fail fast: a measured page must answer 200. An error page (e.g. the database is down) would
+ * otherwise be measured as a fast, "passing" page.
+ */
+function assertOk(response: Response | null, target: string) {
+  const status = response?.status() ?? 0;
+  if (status !== 200) {
+    throw new Error(`${target} returned HTTP ${status}, not 200: nothing was measured.`);
+  }
+}
+
 async function interactHome(page: Page) {
   const menu = page.locator('summary').first();
   if (await menu.isVisible().catch(() => false)) {
@@ -136,7 +147,8 @@ async function run(vehicle: string): Promise<Result> {
       } as PerformanceObserverInit);
     });
 
-    await page.goto(HOME ? url : `${url}${url.includes('?') ? '&' : '?'}v=${vehicle}`);
+    const target = HOME ? url : `${url}${url.includes('?') ? '&' : '?'}v=${vehicle}`;
+    assertOk(await page.goto(target), target);
     const has3d = !HOME || (await page.locator('[data-testid="hero-live"]').count()) > 0;
     let interactive3d = Number.NaN;
     if (has3d) {
