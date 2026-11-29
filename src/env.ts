@@ -9,6 +9,14 @@ import { z } from 'zod';
  */
 const emptyToUndefined = (value: unknown) => (value === '' ? undefined : value);
 
+export const R2_KEYS = [
+  'R2_ACCOUNT_ID',
+  'R2_ACCESS_KEY_ID',
+  'R2_SECRET_ACCESS_KEY',
+  'R2_BUCKET',
+  'R2_PUBLIC_URL',
+] as const;
+
 const envSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
@@ -38,6 +46,15 @@ const envSchema = z
     ),
     PLATFORM_LEADS_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
 
+    // Cloudflare R2 (S3 API) for tenant uploads (gallery, logos). All five or none. Required in
+    // production; without them development uses the local driver (.uploads/, never in production).
+    R2_ACCOUNT_ID: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+    R2_ACCESS_KEY_ID: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+    R2_SECRET_ACCESS_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+    R2_BUCKET: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
+    /** Public base URL of the bucket (custom domain or r2.dev), no trailing slash. */
+    R2_PUBLIC_URL: z.preprocess(emptyToUndefined, z.url().optional()),
+
     RESEND_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().min(3).optional()),
 
@@ -54,8 +71,22 @@ const envSchema = z
     VERCEL_BRANCH_URL: z.preprocess(emptyToUndefined, z.string().optional()),
   })
   .superRefine((env, ctx) => {
-    // The dev mail transport and Turnstile test keys must be impossible in production.
+    const r2 = R2_KEYS.filter((key) => env[key] !== undefined);
+    if (r2.length > 0 && r2.length < R2_KEYS.length) {
+      for (const key of R2_KEYS.filter((k) => env[k] === undefined))
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: `${key} is required with the other R2_* settings`,
+        });
+    }
+    // The dev mail transport, Turnstile test keys and the local upload driver must be impossible
+    // in production.
     if (env.NODE_ENV !== 'production') return;
+    if (r2.length === 0) {
+      for (const key of R2_KEYS)
+        ctx.addIssue({ code: 'custom', path: [key], message: `${key} is required in production` });
+    }
     for (const key of [
       'RESEND_API_KEY',
       'EMAIL_FROM',

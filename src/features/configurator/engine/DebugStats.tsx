@@ -4,6 +4,7 @@ import { type Material, type Mesh } from 'three';
 
 import { useConfiguratorStore } from '../state/context';
 import { type ConfiguratorStore } from '../state/store';
+import { devToolsEnabled } from './dev-tools';
 
 export interface ConfiguratorDebug {
   store: ConfiguratorStore;
@@ -35,6 +36,8 @@ export function DebugStats() {
   const { gl, scene, camera } = useThree();
 
   useEffect(() => {
+    // Defence in depth: never installed in production, even if mounted by mistake.
+    if (!devToolsEnabled(process.env.NODE_ENV)) return;
     window.__configuratorDebug = {
       store,
       frame: () => {
