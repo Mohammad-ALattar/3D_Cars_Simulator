@@ -1,6 +1,6 @@
 import { useGLTF } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Box3, type Mesh, type Object3D, type Texture } from 'three';
 
 import { type Configuration } from '@/config/domain';
@@ -120,6 +120,7 @@ export function VehicleModel({
   onFirstFrame,
   paintExtension,
   onModel,
+  children,
 }: {
   vehicle: VehicleConfig;
   glassEnv: Texture;
@@ -132,6 +133,11 @@ export function VehicleModel({
   paintExtension?: PaintShaderExtension;
   /** Marketing hero only: the bound model root (model space = world space), once per vehicle. */
   onModel?: (root: Object3D) => void;
+  /**
+   * Scene parts that must see the car from its first frame (the baked contact shadow). Mounted in
+   * the same commit as the car, so their first useFrame runs in the frame that shows it.
+   */
+  children?: ReactNode;
 }) {
   const store = useConfiguratorStore();
   const invalidate = useThree((s) => s.invalidate);
@@ -214,5 +220,10 @@ export function VehicleModel({
     onFirstFrame();
   });
 
-  return compiledFor === model ? <primitive object={model.root} /> : null;
+  return compiledFor === model ? (
+    <>
+      <primitive object={model.root} />
+      {children}
+    </>
+  ) : null;
 }
