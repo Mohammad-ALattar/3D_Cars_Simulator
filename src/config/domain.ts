@@ -98,6 +98,9 @@ export const LEAD_STATUSES = ['new', 'contacted', 'booked', 'done', 'lost'] as c
 export const LEAD_SOURCES = ['configurator', 'contact'] as const;
 export const LEAD_EVENT_TYPES = ['status_change', 'note'] as const;
 export type LeadStatus = (typeof LEAD_STATUSES)[number];
+/** Access requests (platform site): new → handled (answered) or converted (a tenant was created). */
+export const PLATFORM_LEAD_STATUSES = ['new', 'handled', 'converted'] as const;
+export type PlatformLeadStatus = (typeof PLATFORM_LEAD_STATUSES)[number];
 
 export const PLATFORM_ROLES = ['super_admin'] as const;
 export type PlatformRole = (typeof PLATFORM_ROLES)[number];

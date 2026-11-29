@@ -271,6 +271,12 @@ export const adminCopy = {
   colMessage: 'Message',
   colReceived: 'Received',
   createFromLead: 'Create tenant from this',
+  markHandled: 'Mark as handled',
+  requestStatus: { new: 'New', handled: 'Handled', converted: 'Converted', all: 'All' } as Record<
+    'new' | 'handled' | 'converted' | 'all',
+    string
+  >,
+  noRequestsInTab: 'Nothing here.',
   fromLeadNote: (company: string) => `Prefilled from the access request of ${company}.`,
   status: 'Status',
   statusActive: 'Active',

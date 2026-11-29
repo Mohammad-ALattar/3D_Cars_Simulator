@@ -4,7 +4,7 @@ import { type TenantStatus } from '@/config/domain';
 import { type Brand, type Contact, DEFAULT_BRAND, EMPTY_CONTACT } from '@/config/tenant';
 import { isUniqueViolation } from '@/db/errors';
 import { db } from '@/db';
-import { catalog, tenants } from '@/db/schema';
+import { catalog, platformLeads, tenants } from '@/db/schema';
 import { type CatalogOverrides } from '@/features/catalog/overrides';
 
 import { type CreateTenantInput } from './schemas';
@@ -17,6 +17,8 @@ export async function createTenant(
     brand?: Brand;
     contact?: Contact;
     catalogOverrides?: CatalogOverrides;
+    /** Access request this tenant comes from: marked "converted" in the same transaction. */
+    fromPlatformLeadId?: string;
   },
 ): Promise<CreateTenantResult> {
   try {
@@ -37,6 +39,12 @@ export async function createTenant(
       await tx
         .insert(catalog)
         .values({ tenantId: tenant.id, overrides: input.catalogOverrides ?? {} });
+      if (input.fromPlatformLeadId) {
+        await tx
+          .update(platformLeads)
+          .set({ status: 'converted' })
+          .where(eq(platformLeads.id, input.fromPlatformLeadId));
+      }
       return { ok: true, tenantId: tenant.id } as const;
     });
   } catch (error) {

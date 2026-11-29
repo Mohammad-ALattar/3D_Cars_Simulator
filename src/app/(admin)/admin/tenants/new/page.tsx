@@ -39,6 +39,7 @@ export default async function NewTenantPage({
       <CardContent>
         <CreateTenantForm
           rootDomain={env.PLATFORM_ROOT_DOMAIN}
+          fromPlatformLeadId={lead?.id}
           defaults={
             lead && shop
               ? { name: shop, slug: slugify(shop), notificationEmail: lead.email }

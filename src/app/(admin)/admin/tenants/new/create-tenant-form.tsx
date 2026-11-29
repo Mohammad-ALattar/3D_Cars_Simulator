@@ -15,10 +15,13 @@ import { createTenantAction } from '../actions';
 export function CreateTenantForm({
   rootDomain,
   defaults,
+  fromPlatformLeadId,
 }: {
   rootDomain: string;
   /** Prefill (e.g. from an access request). */
   defaults?: Partial<CreateTenantInput>;
+  /** The access request this comes from: marked "converted" together with the creation. */
+  fromPlatformLeadId?: string;
 }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [slugEdited, setSlugEdited] = useState(false);
@@ -36,7 +39,7 @@ export function CreateTenantForm({
   const onSubmit = handleSubmit(async (values) => {
     setFormError(null);
     // On success the action redirects to the tenant page.
-    const state = await createTenantAction(values);
+    const state = await createTenantAction(values, fromPlatformLeadId);
     if (state.status !== 'error') return;
     const fieldErrors = state.fieldErrors ?? {};
     for (const [field, message] of Object.entries(fieldErrors)) {

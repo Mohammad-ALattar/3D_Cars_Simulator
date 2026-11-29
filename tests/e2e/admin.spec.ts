@@ -63,4 +63,39 @@ test('an access request becomes a tenant in two clicks', async ({ page, browser 
   await expect(page.getByLabel('Notification email')).toHaveValue(`sam-${suffix}@example.com`);
   await page.getByRole('button', { name: 'Create tenant' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(shop);
+
+  // The request left the "New" inbox and is listed as converted.
+  await page.goto('/admin/platform-leads');
+  await expect(page.getByText(shop)).toHaveCount(0);
+  await page.goto('/admin/platform-leads?status=converted');
+  const converted = page.getByRole('listitem').filter({ hasText: shop });
+  await expect(converted.getByTestId('request-status')).toHaveText('Converted');
+  await expect(converted.getByRole('link', { name: 'Create tenant from this' })).toHaveCount(0);
+});
+
+test('an access request can be marked handled', async ({ page, browser }) => {
+  test.setTimeout(120_000);
+  const suffix = uniqueSuffix();
+  const shop = `Handled Film ${suffix}`;
+  const visitor = await browser.newPage();
+  await visitor.goto('/request-access');
+  await visitor.getByLabel('Shop name').fill(shop);
+  await visitor.getByLabel('Your name').fill('Alex');
+  await visitor.getByLabel('Email').fill(`alex-${suffix}@example.com`);
+  await expect(visitor.getByTestId('request-access-submit')).toHaveText('Request access', {
+    timeout: 30_000,
+  });
+  await visitor.getByTestId('request-access-submit').click();
+  await expect(visitor.getByTestId('request-access-success')).toBeVisible();
+
+  await login(page, E2E_ADMIN.email, E2E_ADMIN.password);
+  await expect(page).toHaveURL(/\/admin$/);
+  await page.goto('/admin/platform-leads');
+  const request = page.getByRole('listitem').filter({ hasText: shop });
+  await request.getByRole('button', { name: 'Mark as handled' }).click();
+  await expect(page.getByRole('listitem').filter({ hasText: shop })).toHaveCount(0);
+  await page.goto('/admin/platform-leads?status=handled');
+  await expect(
+    page.getByRole('listitem').filter({ hasText: shop }).getByTestId('request-status'),
+  ).toHaveText('Handled');
 });

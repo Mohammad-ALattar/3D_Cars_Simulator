@@ -43,6 +43,13 @@
       "when": 1795951532821,
       "tag": "0005_domains_backfill_primary",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795961623286,
+      "tag": "0006_platform_lead_status",
+      "breakpoints": true
     }
   ]
 }

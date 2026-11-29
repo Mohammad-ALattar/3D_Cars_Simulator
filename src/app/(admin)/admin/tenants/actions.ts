@@ -13,6 +13,7 @@ import {
 } from '@/lib/invitations/send';
 import { revokeInvitation } from '@/lib/invitations/service';
 import { createTenantSchema, inviteOwnerSchema } from '@/lib/tenants/schemas';
+import { markPlatformLeadHandled } from '@/lib/platform-leads/admin';
 import { createTenant, setTenantStatus } from '@/lib/tenants/service';
 import { TENANT_STATUSES } from '@/config/domain';
 
@@ -30,8 +31,13 @@ function firstFieldErrors(error: z.ZodError): Record<string, string> {
   return fieldErrors;
 }
 
-export async function createTenantAction(values: unknown): Promise<ActionState> {
+export async function createTenantAction(
+  values: unknown,
+  /** Access request the tenant is created from (inbox → "Create tenant from this"). */
+  fromPlatformLeadId?: unknown,
+): Promise<ActionState> {
   await requireSuperAdmin();
+  const fromLead = z.uuid().safeParse(fromPlatformLeadId);
   const parsed = createTenantSchema.safeParse(values);
   if (!parsed.success) {
     return {
@@ -41,7 +47,10 @@ export async function createTenantAction(values: unknown): Promise<ActionState> 
     };
   }
 
-  const result = await createTenant(parsed.data);
+  const result = await createTenant({
+    ...parsed.data,
+    ...(fromLead.success ? { fromPlatformLeadId: fromLead.data } : {}),
+  });
   if (!result.ok) {
     return {
       status: 'error',
@@ -124,4 +133,14 @@ export async function setTenantStatusAction(raw: unknown): Promise<{ ok: boolean
   revalidatePath('/admin', 'layout');
   revalidatePath('/sites/[tenant]', 'layout');
   return { ok: true };
+}
+
+/** Access request answered without creating a tenant. */
+export async function markPlatformLeadHandledAction(id: unknown): Promise<{ ok: boolean }> {
+  await requireSuperAdmin();
+  const parsed = z.uuid().safeParse(id);
+  if (!parsed.success) return { ok: false };
+  const result = await markPlatformLeadHandled(parsed.data);
+  revalidatePath('/admin/platform-leads');
+  return result;
 }
