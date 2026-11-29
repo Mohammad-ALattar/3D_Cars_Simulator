@@ -1,0 +1,14 @@
+# Text files are stored and checked out with LF on every OS (Prettier writes LF too), so
+# core.autocrlf on Windows no longer makes git list unchanged files as modified.
+* text=auto eol=lf
+
+# Binary assets: never converted or diffed as text.
+*.glb binary
+*.ktx2 binary
+*.wasm binary
+*.webp binary
+*.png binary
+*.jpg binary
+*.avif binary
+*.ico binary
+*.woff2 binary
