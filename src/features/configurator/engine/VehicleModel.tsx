@@ -13,6 +13,7 @@ import {
   createPaintMaterial,
   createTintMaterial,
   type PaintMaterial,
+  type PaintShaderExtension,
   type TintMaterial,
 } from './materials';
 import { afterNextPaint } from './asset-urls';
@@ -31,7 +32,12 @@ interface BoundModel {
  * Clones the cached glTF scene (never mutates the cache, PLAN §10.7), binds registry zones by exact
  * name once, and creates this vehicle's materials once. Store changes only update uniforms.
  */
-function bindModel(scene: Object3D, vehicle: VehicleConfig, glassEnv: Texture): BoundModel {
+function bindModel(
+  scene: Object3D,
+  vehicle: VehicleConfig,
+  glassEnv: Texture,
+  paintExtension?: PaintShaderExtension,
+): BoundModel {
   const root = scene.clone(true);
   const meshes = new Map<string, Mesh>();
   root.traverse((o) => {
@@ -44,7 +50,7 @@ function bindModel(scene: Object3D, vehicle: VehicleConfig, glassEnv: Texture): 
     return mesh;
   };
 
-  const paint = createPaintMaterial(vehicle.forward);
+  const paint = createPaintMaterial(vehicle.forward, paintExtension);
   for (const name of vehicle.zones.paint) {
     const mesh = get(name);
     if (mesh) mesh.material = paint.material;
@@ -112,6 +118,8 @@ export function VehicleModel({
   catalog,
   onReady,
   onFirstFrame,
+  paintExtension,
+  onModel,
 }: {
   vehicle: VehicleConfig;
   glassEnv: Texture;
@@ -120,6 +128,10 @@ export function VehicleModel({
   onReady: (bounds: Bounds) => void;
   /** The first frame that shows this vehicle has been drawn (poster crossfade). */
   onFirstFrame: () => void;
+  /** Marketing hero only (see PaintShaderExtension). Must keep a stable identity. */
+  paintExtension?: PaintShaderExtension;
+  /** Marketing hero only: the bound model root (model space = world space), once per vehicle. */
+  onModel?: (root: Object3D) => void;
 }) {
   const store = useConfiguratorStore();
   const invalidate = useThree((s) => s.invalidate);
@@ -134,7 +146,10 @@ export function VehicleModel({
       getKTX2Loader(gl) as unknown as Parameters<typeof loader.setKTX2Loader>[0],
     ),
   );
-  const model = useMemo(() => bindModel(scene, vehicle, glassEnv), [scene, vehicle, glassEnv]);
+  const model = useMemo(
+    () => bindModel(scene, vehicle, glassEnv, paintExtension),
+    [scene, vehicle, glassEnv, paintExtension],
+  );
 
   // Store → uniforms, outside React render (no re-render on slider drag). The WebGL frame is
   // requested after the next paint, so the click's own UI feedback paints first (INP).
@@ -159,8 +174,9 @@ export function VehicleModel({
       center: box.getCenter(box.min.clone()).toArray(),
       size: box.getSize(box.min.clone()).toArray(),
     });
+    onModel?.(model.root);
     invalidate();
-  }, [model, onReady, invalidate]);
+  }, [model, onReady, onModel, invalidate]);
 
   // Dispose this vehicle's materials and GPU buffers when it is switched out (PLAN §6.4).
   // Geometry stays in the glTF cache; three re-uploads it if this vehicle is shown again.

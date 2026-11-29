@@ -6,12 +6,18 @@
  *
  * Usage (against a production build): pnpm perf:ux http://demo.localhost:3002/configure [4g|slow4g]
  *
+ * Home pages (Phase 3): pnpm perf:ux <url> [4g|slow4g] home. Interactive 3D is the platform hero's
+ * first 3D frame (`hero:3d-interactive`); a page without the scroll hero (tenant home) has none.
+ * INP there: the mobile menu opened and closed twice, and "Skip intro" when present.
+ *
  * - LCP / CLS: the browser's own PerformanceObserver entries (largest-contentful-paint, layout-shift).
  * - INP: Event Timing API over a scripted set of real interactions once the 3D view is up (vehicle,
  *   paint, steps, PPF, tint slider keys); worst interaction (fewer than 50 interactions).
  * - Interactive 3D: the `configurator:3d-interactive` mark (first frame with the car; orbiting works).
  */
 import { chromium, type Page } from '@playwright/test';
+
+import { HERO_INTERACTIVE_MARK } from '@/features/marketing/hero/marks';
 
 const url = process.argv[2] ?? '';
 if (!url) {
@@ -42,6 +48,8 @@ const NETWORK = {
   uploadThroughput: (profile.upKbps * 1024) / 8,
 };
 const CPU_SLOWDOWN = 4;
+const HOME = process.argv[4] === 'home';
+const MARK = HOME ? HERO_INTERACTIVE_MARK : 'configurator:3d-interactive';
 const BUDGET = { lcp: 2500, inp: 200, cls: 0.1, interactive3d: profile.interactive3d };
 
 interface Result {
@@ -66,6 +74,18 @@ async function interact(page: Page) {
   await page.getByRole('slider', { name: 'Front side windows' }).focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
   await page.getByTestId('step-next').click();
+}
+
+async function interactHome(page: Page) {
+  const menu = page.locator('summary').first();
+  if (await menu.isVisible().catch(() => false)) {
+    for (let i = 0; i < 4; i++) {
+      await menu.click();
+      await page.waitForTimeout(250);
+    }
+  }
+  const skip = page.getByTestId('hero-skip');
+  if (await skip.isVisible().catch(() => false)) await skip.click();
 }
 
 async function run(vehicle: string): Promise<Result> {
@@ -115,16 +135,22 @@ async function run(vehicle: string): Promise<Result> {
       } as PerformanceObserverInit);
     });
 
-    await page.goto(`${url}${url.includes('?') ? '&' : '?'}v=${vehicle}`);
-    await page.waitForFunction(
-      () => performance.getEntriesByName('configurator:3d-interactive').length > 0,
-      null,
-      { timeout: 120_000, polling: 100 },
-    );
-    const interactive3d = await page.evaluate(
-      () => performance.getEntriesByName('configurator:3d-interactive')[0]!.startTime,
-    );
-    await interact(page);
+    await page.goto(HOME ? url : `${url}${url.includes('?') ? '&' : '?'}v=${vehicle}`);
+    const has3d = !HOME || (await page.locator('[data-testid="hero-live"]').count()) > 0;
+    let interactive3d = Number.NaN;
+    if (has3d) {
+      await page.waitForFunction((mark) => performance.getEntriesByName(mark).length > 0, MARK, {
+        timeout: 120_000,
+        polling: 100,
+      });
+      interactive3d = await page.evaluate(
+        (mark) => performance.getEntriesByName(mark)[0]!.startTime,
+        MARK,
+      );
+    } else {
+      await page.waitForLoadState('networkidle');
+    }
+    await (HOME ? interactHome(page) : interact(page));
     await page.waitForTimeout(1000);
     return await page.evaluate((i3d) => {
       const w = window as unknown as {
@@ -145,7 +171,7 @@ async function run(vehicle: string): Promise<Result> {
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
 const rows: Record<string, string | number>[] = [];
 let pass = true;
-for (const vehicle of ['coupe', 'suv', 'pickup']) {
+for (const vehicle of HOME ? ['home'] : ['coupe', 'suv', 'pickup']) {
   const results: Result[] = [];
   for (let i = 0; i < RUNS; i++) results.push(await run(vehicle));
   const m = {
@@ -158,7 +184,9 @@ for (const vehicle of ['coupe', 'suv', 'pickup']) {
     m.lcp < BUDGET.lcp &&
     m.inp < BUDGET.inp &&
     m.cls < BUDGET.cls &&
-    (BUDGET.interactive3d === null || m.interactive3d <= BUDGET.interactive3d);
+    (BUDGET.interactive3d === null ||
+      Number.isNaN(m.interactive3d) ||
+      m.interactive3d <= BUDGET.interactive3d);
   pass &&= ok;
   rows.push({
     vehicle,

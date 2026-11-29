@@ -33,7 +33,27 @@ export interface PaintMaterial {
 
 const WHITE = new Color(1, 1, 1);
 
-export function createPaintMaterial(forward: readonly [number, number, number]): PaintMaterial {
+/**
+ * Extra shader code layered on top of the paint program, for the marketing hero only (Phase 3).
+ * The configurator never passes one, so its program stays exactly the Phase 2 one
+ * (tests/unit/paint-shader.test.ts). An extension compiles to its own program: its `defines` and
+ * cache key keep it apart from the configurator's.
+ */
+export interface PaintShaderExtension {
+  /** Suffix of the program cache key. */
+  key: string;
+  /** Compile-time defines (e.g. HERO_FX) the extension's code is wrapped in. */
+  defines: Record<string, string>;
+  /** Uniforms owned (and updated) by the extension. */
+  uniforms: Record<string, { value: unknown }>;
+  /** Runs after the base injection; may use `vModelPos`, `uPpfForward` and `uPpfFrom`. */
+  patch(shader: { vertexShader: string; fragmentShader: string }): void;
+}
+
+export function createPaintMaterial(
+  forward: readonly [number, number, number],
+  extension?: PaintShaderExtension,
+): PaintMaterial {
   const material = new MeshPhysicalMaterial({ color: new Color('#ffffff') });
   const uniforms = {
     uPpfForward: { value: new Vector3(...forward) },
@@ -96,9 +116,17 @@ export function createPaintMaterial(forward: readonly [number, number, number]):
           '#endif',
         ),
       );
+    if (extension) {
+      Object.assign(shader.uniforms, extension.uniforms);
+      extension.patch(shader);
+    }
   };
   // One program for every paint material instance (the injected code is constant).
   material.customProgramCacheKey = () => 'paint-ppf-v5';
+  if (extension) {
+    material.customProgramCacheKey = () => `paint-ppf-v5+${extension.key}`;
+    Object.assign((material.defines ??= {}), extension.defines);
+  }
 
   return {
     material,

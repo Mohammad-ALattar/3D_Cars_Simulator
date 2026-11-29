@@ -1,7 +1,7 @@
 import { ContactShadows, PerformanceMonitor, useGLTF } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
-import { Suspense, useCallback, useDeferredValue, useState } from 'react';
-import { NeutralToneMapping } from 'three';
+import { Suspense, useCallback, useDeferredValue, useState, type ReactNode } from 'react';
+import { NeutralToneMapping, type Object3D } from 'three';
 
 import { type TenantCatalog } from '@/features/catalog/types';
 import { VEHICLES } from '@/features/vehicles';
@@ -9,6 +9,7 @@ import { VEHICLES } from '@/features/vehicles';
 import { configuratorCopy } from '../copy';
 import { useConfigurator } from '../state/context';
 import { CameraRig } from './CameraRig';
+import { type PaintShaderExtension } from './materials';
 import { DebugStats } from './DebugStats';
 import { LoadingOverlay } from './LoadingOverlay';
 import { ModelErrorBoundary } from './ModelErrorBoundary';
@@ -22,7 +23,15 @@ const BACKGROUND = '#0b0c0e';
 /** Performance mark for real-user monitoring and the scripted UX metrics. */
 export const INTERACTIVE_3D_MARK = 'configurator:3d-interactive';
 
-function Scene({ catalog, preset }: { catalog: TenantCatalog; preset?: CameraPreset }) {
+function Scene({
+  catalog,
+  preset,
+  extension,
+}: {
+  catalog: TenantCatalog;
+  preset?: CameraPreset;
+  extension: ViewerExtension;
+}) {
   // Deferred: the vehicle switch (dispose, suspend, load) renders after the click has painted.
   const vehicleId = useDeferredValue(useConfigurator((s) => s.config.vehicle));
   const vehicle = VEHICLES[vehicleId];
@@ -47,6 +56,8 @@ function Scene({ catalog, preset }: { catalog: TenantCatalog; preset?: CameraPre
           catalog={catalog}
           onReady={onReady}
           onFirstFrame={onFirstFrame}
+          paintExtension={extension.paintExtension}
+          onModel={extension.onModel}
         />
       )}
       {/* frames={1}: baked once per vehicle, no per-frame shadow cost. */}
@@ -60,12 +71,29 @@ function Scene({ catalog, preset }: { catalog: TenantCatalog; preset?: CameraPre
         opacity={0.7}
         resolution={512}
       />
-      <CameraRig bounds={bounds} forward={vehicle.forward} preset={preset} />
+      {!extension.externalCamera && (
+        <CameraRig bounds={bounds} forward={vehicle.forward} preset={preset} />
+      )}
     </>
   );
 }
 
-export interface ViewerProps {
+/**
+ * Marketing-hero hooks (Phase 3). The configurator passes none of these; with none set the Viewer
+ * renders exactly the Phase 2 scene (tests/e2e/engine-isolation.spec.ts).
+ */
+export interface ViewerExtension {
+  paintExtension?: PaintShaderExtension;
+  onModel?: (root: Object3D) => void;
+  /** The caller drives the camera (no CameraRig, no user orbit). */
+  externalCamera?: boolean;
+  /** Extra scene objects, mounted with the vehicle (same Suspense boundary). */
+  children?: ReactNode;
+  /** Upper bound of the device pixel ratio (default 2). */
+  maxDpr?: number;
+}
+
+export interface ViewerProps extends ViewerExtension {
   catalog: TenantCatalog;
   /** Dev screenshots only: fixed camera preset instead of the step preset. */
   preset?: CameraPreset;
@@ -73,11 +101,12 @@ export interface ViewerProps {
   perf?: boolean;
 }
 
-export default function Viewer({ catalog, preset, perf = false }: ViewerProps) {
+export default function Viewer({ catalog, preset, perf = false, ...extension }: ViewerProps) {
   const [recorder] = useState(createPerfRecorder);
   // Deferred: the vehicle switch (dispose, suspend, load) renders after the click has painted.
   const vehicleId = useDeferredValue(useConfigurator((s) => s.config.vehicle));
-  const [dpr, setDpr] = useState(1.5);
+  const maxDpr = extension.maxDpr ?? 2;
+  const [dpr, setDpr] = useState(Math.min(1.5, maxDpr));
   const [attempt, setAttempt] = useState(0);
 
   const retry = useCallback(() => {
@@ -105,10 +134,11 @@ export default function Viewer({ catalog, preset, perf = false }: ViewerProps) {
           {/* Drop resolution on weak devices, raise it back when there is headroom. */}
           <PerformanceMonitor
             onDecline={() => setDpr(1)}
-            onIncline={() => setDpr(Math.min(2, window.devicePixelRatio))}
+            onIncline={() => setDpr(Math.min(maxDpr, window.devicePixelRatio))}
           />
           <Suspense fallback={null}>
-            <Scene catalog={catalog} preset={preset} />
+            <Scene catalog={catalog} preset={preset} extension={extension} />
+            {extension.children}
           </Suspense>
           {process.env.NODE_ENV !== 'production' && <DebugStats />}
           {perf && <PerfProbe recorder={recorder} />}

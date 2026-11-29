@@ -47,6 +47,8 @@ export default defineConfig({
     env: {
       BETTER_AUTH_URL: `http://${E2E_HOST}:${PORT}`,
       PLATFORM_ROOT_DOMAIN: `${E2E_HOST}:${PORT}`,
+      DEMO_TENANT_SLUG: 'demo',
+      PLATFORM_LEADS_EMAIL: 'platform-owner@example.com',
     },
     // Opt-in only: reusing an unknown server on this port would test the wrong app.
     reuseExistingServer: process.env.E2E_REUSE_SERVER === '1',

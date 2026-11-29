@@ -12,6 +12,8 @@ export interface ConfiguratorDebug {
     calls: number;
     triangles: number;
     programs: number;
+    /** three.js program cache keys (shader isolation checks: no hero code in the configurator). */
+    programKeys: string[];
     geometries: number;
     textures: number;
     sceneMaterials: number;
@@ -47,6 +49,7 @@ export function DebugStats() {
           calls: gl.info.render.calls,
           triangles: gl.info.render.triangles,
           programs: gl.info.programs?.length ?? 0,
+          programKeys: (gl.info.programs ?? []).map((p) => p.cacheKey),
           geometries: gl.info.memory.geometries,
           textures: gl.info.memory.textures,
           sceneMaterials: materials.size,

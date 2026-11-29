@@ -2,19 +2,30 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
 import { siteCopy } from '@/content/copy';
+import { getTenantCanonicalOrigin, TENANT_OG_IMAGE_PATH } from '@/lib/seo/tenant';
 import { brandToCssVars } from '@/lib/tenancy/brand';
 import { getTenantBySlug } from '@/lib/tenancy/queries';
 
 /**
  * Reached only through the proxy rewrite from {slug}.PLATFORM_ROOT_DOMAIN
- * (direct /sites/* on the platform host 404s in src/proxy.ts).
+ * (direct /sites/* on the platform host 404s in src/proxy.ts). Applies the tenant's brand;
+ * the site pages (group `(site)`) and /configure bring their own chrome.
  */
 type Params = { params: Promise<{ tenant: string }> };
 
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const tenant = await getTenantBySlug((await params).tenant);
   if (!tenant) return {};
-  return { title: { default: tenant.name, template: `%s · ${tenant.name}` } };
+  return {
+    title: { default: tenant.name, template: `%s · ${tenant.name}` },
+    metadataBase: new URL(await getTenantCanonicalOrigin(tenant)),
+    // Default share image for pages without their own metadata (e.g. /configure).
+    openGraph: {
+      siteName: tenant.name,
+      images: [{ url: TENANT_OG_IMAGE_PATH, width: 1200, height: 630 }],
+    },
+    ...(tenant.status === 'suspended' ? { robots: { index: false, follow: false } } : {}),
+  };
 }
 
 export default async function TenantLayout({
@@ -30,29 +41,19 @@ export default async function TenantLayout({
   if (tenant.status === 'suspended') {
     return (
       <div
-        className="tenant-theme flex min-h-dvh items-center justify-center p-6 text-center"
+        className="studio tenant-theme flex min-h-dvh items-center justify-center p-6 text-center"
         style={style}
       >
-        <div className="grid gap-2">
-          <h1 className="text-2xl font-semibold">{siteCopy.unavailableTitle}</h1>
+        <main className="grid gap-2">
+          <h1 className="font-display text-2xl">{siteCopy.unavailableTitle}</h1>
           <p className="text-muted-foreground">{siteCopy.unavailableBody}</p>
-        </div>
+        </main>
       </div>
     );
   }
 
   return (
     <div className="tenant-theme min-h-dvh" style={style} data-tenant={tenant.slug}>
-      <header className="border-b">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
-          {tenant.brand.logoUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- tenant-hosted logo (R2), no remotePatterns yet
-            <img src={tenant.brand.logoUrl} alt={tenant.name} className="h-8 w-auto" />
-          ) : (
-            <span className="font-semibold">{tenant.name}</span>
-          )}
-        </div>
-      </header>
       {children}
     </div>
   );

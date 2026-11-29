@@ -31,8 +31,10 @@
     "assets:bake-env": "tsx scripts/assets/bake-studio.ts",
     "assets:inspect": "tsx scripts/assets/inspect-model.ts",
     "assets:posters": "tsx scripts/assets/render-posters.ts",
+    "assets:hero-stills": "tsx scripts/assets/render-hero-stills.ts",
     "perf:inp": "tsx scripts/perf/inp-breakdown.ts",
-    "perf:ux": "tsx scripts/perf/ux-metrics.ts"
+    "perf:ux": "tsx scripts/perf/ux-metrics.ts",
+    "perf:hero-scroll": "tsx scripts/perf/hero-scroll.ts"
   },
   "dependencies": {
     "@better-auth/core": "1.7.28",

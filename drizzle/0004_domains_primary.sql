@@ -1,0 +1,2 @@
+ALTER TABLE "domains" ADD COLUMN "is_primary" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+CREATE UNIQUE INDEX "domains_one_primary_per_tenant" ON "domains" USING btree ("tenant_id") WHERE "domains"."is_primary";

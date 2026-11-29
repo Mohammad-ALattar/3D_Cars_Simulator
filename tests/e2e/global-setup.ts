@@ -13,6 +13,7 @@ export default function globalSetup() {
     );
 
   run('scripts/seed.ts');
+  run('tests/e2e/seed-fixtures.ts');
   run('scripts/admin-create.ts', [
     '--email',
     E2E_ADMIN.email,
