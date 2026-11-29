@@ -28,7 +28,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
                 {dashboardCopy.nav.leads}
               </Link>
               <Link
-                href="/dashboard/settings/branding"
+                href="/dashboard/settings"
                 className="text-muted-foreground hover:text-foreground"
               >
                 {dashboardCopy.nav.settings}

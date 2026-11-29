@@ -5,12 +5,15 @@ import { settingsCopy } from '@/content/copy';
 import { db } from '@/db';
 import { tenants } from '@/db/schema';
 import { BrandingForm } from '@/features/dashboard/settings/BrandingForm';
+import { OwnerOnly } from '@/features/dashboard/settings/OwnerOnly';
 import { requireTenant } from '@/lib/guards';
+import { can } from '@/lib/permissions';
 
 export const metadata: Metadata = { title: settingsCopy.branding.title };
 
 export default async function BrandingPage() {
   const { tenant } = await requireTenant();
+  if (!can(tenant.role, 'branding')) return <OwnerOnly title={settingsCopy.branding.title} />;
   const [row] = await db
     .select({ name: tenants.name, brand: tenants.brand, contact: tenants.contact })
     .from(tenants)

@@ -7,6 +7,7 @@ import { vehicleIdSchema } from '@/config/domain';
 import { CATALOG_SECTIONS } from '@/features/catalog/edit';
 import { updateCatalogItem } from '@/lib/catalog/edit';
 import { requireTenant } from '@/lib/guards';
+import { can, type DashboardArea } from '@/lib/permissions';
 import { ACCEPTED_MIME_TYPES } from '@/lib/storage/limits';
 import { brandingInputSchema, updateBranding } from '@/lib/tenants/branding';
 import {
@@ -21,13 +22,22 @@ import {
 } from '@/lib/uploads/service';
 
 /**
- * Settings actions (branding, catalog, gallery). The tenant always comes from requireTenant();
+ * Settings actions (branding, catalog, gallery). The tenant always comes from requireTenant(),
+ * and the member's role is checked per area (src/lib/permissions: branding/catalog = owners);
  * files never pass through these actions (presigned upload, then finalize: src/lib/uploads).
  * Tenant site pages render per request, so changes show there immediately (no redeploy).
  */
 
 type Fail<C extends string> = { ok: false; code: C };
 const SETTINGS = '/dashboard/settings';
+
+const FORBIDDEN = { ok: false, code: 'forbidden' } as const;
+
+/** The signed-in member's tenant, or null when their role may not use `area` (src/lib/permissions). */
+async function tenantFor(area: DashboardArea) {
+  const { session, tenant } = await requireTenant();
+  return can(tenant.role, area) ? { session, tenant } : null;
+}
 
 const revalidate = (page: 'branding' | 'catalog' | 'gallery') => {
   revalidatePath(`${SETTINGS}/${page}`);
@@ -38,8 +48,10 @@ const revalidate = (page: 'branding' | 'catalog' | 'gallery') => {
 
 export async function updateBrandingAction(
   raw: unknown,
-): Promise<{ ok: true } | Fail<'invalid' | 'server'>> {
-  const { tenant } = await requireTenant();
+): Promise<{ ok: true } | Fail<'invalid' | 'server' | 'forbidden'>> {
+  const ctx = await tenantFor('branding');
+  if (!ctx) return FORBIDDEN;
+  const { tenant } = ctx;
   const input = brandingInputSchema.safeParse(raw);
   if (!input.success) return { ok: false, code: 'invalid' };
   const result = await updateBranding(tenant.tenantId, input.data);
@@ -60,11 +72,14 @@ export async function requestUploadAction(
   raw: unknown,
 ): Promise<
   | { ok: true; key: string; url: string; headers: Record<string, string> }
-  | Fail<UploadError | 'invalid'>
+  | Fail<UploadError | 'invalid' | 'forbidden'>
 > {
-  const { tenant } = await requireTenant();
   const input = ticketInput.safeParse(raw);
   if (!input.success) return { ok: false, code: 'invalid_type' };
+  // A logo is branding (owners); gallery photos are for every member.
+  const ctx = await tenantFor(input.data.kind === 'logo' ? 'branding' : 'gallery');
+  if (!ctx) return FORBIDDEN;
+  const { tenant } = ctx;
   const ticket = await createUploadTicket(tenant.tenantId, input.data.kind, input.data);
   if (!ticket.ok) return ticket;
   return { ok: true, key: ticket.key, url: ticket.url, headers: ticket.headers };
@@ -72,16 +87,20 @@ export async function requestUploadAction(
 
 export async function finalizeLogoAction(
   key: unknown,
-): Promise<{ ok: true; url: string } | Fail<UploadError>> {
-  const { tenant } = await requireTenant();
+): Promise<{ ok: true; url: string } | Fail<UploadError | 'forbidden'>> {
+  const ctx = await tenantFor('branding');
+  if (!ctx) return FORBIDDEN;
+  const { tenant } = ctx;
   if (typeof key !== 'string') return { ok: false, code: 'invalid_key' };
   const result = await finalizeLogoUpload(tenant.tenantId, key);
   if (result.ok) revalidate('branding');
   return result;
 }
 
-export async function removeLogoAction(): Promise<{ ok: true }> {
-  const { tenant } = await requireTenant();
+export async function removeLogoAction(): Promise<{ ok: true } | Fail<'forbidden'>> {
+  const ctx = await tenantFor('branding');
+  if (!ctx) return FORBIDDEN;
+  const { tenant } = ctx;
   await removeLogo(tenant.tenantId);
   revalidate('branding');
   return { ok: true };
@@ -96,8 +115,10 @@ const galleryFinalizeInput = z.object({
 
 export async function finalizeGalleryAction(
   raw: unknown,
-): Promise<{ ok: true } | Fail<UploadError>> {
-  const { tenant } = await requireTenant();
+): Promise<{ ok: true } | Fail<UploadError | 'forbidden'>> {
+  const ctx = await tenantFor('gallery');
+  if (!ctx) return FORBIDDEN;
+  const { tenant } = ctx;
   const input = galleryFinalizeInput.safeParse(raw);
   if (!input.success) return { ok: false, code: 'invalid_key' };
   const result = await finalizeGalleryUpload(tenant.tenantId, input.data.key, input.data);
@@ -107,7 +128,9 @@ export async function finalizeGalleryAction(
 }
 
 export async function deleteGalleryImageAction(id: unknown): Promise<{ ok: boolean }> {
-  const { tenant } = await requireTenant();
+  const ctx = await tenantFor('gallery');
+  if (!ctx) return { ok: false };
+  const { tenant } = ctx;
   const parsed = z.uuid().safeParse(id);
   if (!parsed.success) return { ok: false };
   const result = await deleteGalleryImage(tenant.tenantId, parsed.data);
@@ -116,7 +139,9 @@ export async function deleteGalleryImageAction(id: unknown): Promise<{ ok: boole
 }
 
 export async function reorderGalleryAction(ids: unknown): Promise<{ ok: boolean }> {
-  const { tenant } = await requireTenant();
+  const ctx = await tenantFor('gallery');
+  if (!ctx) return { ok: false };
+  const { tenant } = ctx;
   const parsed = z.array(z.uuid()).max(100).safeParse(ids);
   if (!parsed.success) return { ok: false };
   const result = await reorderGallery(tenant.tenantId, parsed.data);
@@ -125,7 +150,9 @@ export async function reorderGalleryAction(ids: unknown): Promise<{ ok: boolean 
 }
 
 export async function updateGalleryImageAction(raw: unknown): Promise<{ ok: boolean }> {
-  const { tenant } = await requireTenant();
+  const ctx = await tenantFor('gallery');
+  if (!ctx) return { ok: false };
+  const { tenant } = ctx;
   const parsed = z
     .object({ id: z.uuid(), caption, vehicle: vehicleIdSchema.nullable() })
     .safeParse(raw);
@@ -150,8 +177,10 @@ const catalogInput = z.object({
 
 export async function updateCatalogItemAction(
   raw: unknown,
-): Promise<{ ok: true } | Fail<'invalid' | 'unknown_item' | 'last_item' | 'server'>> {
-  const { tenant } = await requireTenant();
+): Promise<{ ok: true } | Fail<'invalid' | 'unknown_item' | 'last_item' | 'server' | 'forbidden'>> {
+  const ctx = await tenantFor('catalog');
+  if (!ctx) return FORBIDDEN;
+  const { tenant } = ctx;
   const input = catalogInput.safeParse(raw);
   if (!input.success) return { ok: false, code: 'invalid' };
   try {

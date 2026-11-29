@@ -165,6 +165,7 @@ export const settingsCopy = {
       `This colour has only ${ratio}:1 contrast on the dark background. Buttons keep readable labels, and text in your colour uses the lighter shade shown here.`,
     textShade: 'Text shade',
   },
+  ownerOnly: 'Only the shop owner can change branding and the catalog. Ask your owner for changes.',
   catalog: {
     title: 'Catalog',
     intro: 'Choose what your customers can pick, and edit the film specs they read.',
@@ -189,6 +190,7 @@ export const settingsCopy = {
       invalid: 'Check the spec rows: every row needs a label and a value.',
       unknown_item: 'This item no longer exists.',
       server: 'Something went wrong. Please try again.',
+      forbidden: 'Only the shop owner can change this.',
     },
   },
   gallery: {
@@ -217,6 +219,7 @@ export const settingsCopy = {
       invalid_key: 'The upload expired. Please try again.',
       missing: 'The upload did not arrive. Please try again.',
       upload_failed: 'The upload failed. Check your connection and try again.',
+      forbidden: 'Only the shop owner can change this.',
     } as Record<string, string>,
   },
 };

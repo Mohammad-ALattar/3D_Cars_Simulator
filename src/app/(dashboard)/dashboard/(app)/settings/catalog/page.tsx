@@ -18,7 +18,9 @@ import {
 } from '@/features/dashboard/settings/CatalogItemForm';
 import { VEHICLES } from '@/features/vehicles';
 import { getTenantCatalog } from '@/lib/catalog/queries';
+import { OwnerOnly } from '@/features/dashboard/settings/OwnerOnly';
 import { requireTenant } from '@/lib/guards';
+import { can } from '@/lib/permissions';
 
 export const metadata: Metadata = { title: settingsCopy.catalog.title };
 
@@ -41,6 +43,7 @@ function items(c: TenantCatalog, section: CatalogSection) {
 
 export default async function CatalogPage() {
   const { tenant } = await requireTenant();
+  if (!can(tenant.role, 'catalog')) return <OwnerOnly title={settingsCopy.catalog.title} />;
   const [catalog, [row]] = await Promise.all([
     getTenantCatalog(tenant.tenantId),
     db
