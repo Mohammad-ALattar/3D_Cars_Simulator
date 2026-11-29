@@ -8,6 +8,7 @@ import { VEHICLES } from '@/features/vehicles';
 
 import { configuratorCopy } from '../copy';
 import { useConfigurator } from '../state/context';
+import { CabinLight } from './CabinLight';
 import { CameraRig } from './CameraRig';
 import { DebugStats } from './DebugStats';
 import { LoadingOverlay } from './LoadingOverlay';
@@ -22,7 +23,15 @@ const BACKGROUND = '#0b0c0e';
 /** Performance mark for real-user monitoring and the scripted UX metrics. */
 export const INTERACTIVE_3D_MARK = 'configurator:3d-interactive';
 
-function Scene({ catalog, preset }: { catalog: TenantCatalog; preset?: CameraPreset }) {
+function Scene({
+  catalog,
+  preset,
+  hero,
+}: {
+  catalog: TenantCatalog;
+  preset?: CameraPreset;
+  hero: boolean;
+}) {
   // Deferred: the vehicle switch (dispose, suspend, load) renders after the click has painted.
   const vehicleId = useDeferredValue(useConfigurator((s) => s.config.vehicle));
   const vehicle = VEHICLES[vehicleId];
@@ -61,6 +70,7 @@ function Scene({ catalog, preset }: { catalog: TenantCatalog; preset?: CameraPre
         resolution={512}
       />
       <CameraRig bounds={bounds} forward={vehicle.forward} preset={preset} />
+      {hero && <CabinLight bounds={bounds} />}
     </>
   );
 }
@@ -71,9 +81,11 @@ export interface ViewerProps {
   preset?: CameraPreset;
   /** Performance overlay (`?perf=1`, dev and previews only); renders continuously while on. */
   perf?: boolean;
+  /** Marketing hero: adds the cabin light driven by store.heroFx. */
+  hero?: boolean;
 }
 
-export default function Viewer({ catalog, preset, perf = false }: ViewerProps) {
+export default function Viewer({ catalog, preset, perf = false, hero = false }: ViewerProps) {
   const [recorder] = useState(createPerfRecorder);
   // Deferred: the vehicle switch (dispose, suspend, load) renders after the click has painted.
   const vehicleId = useDeferredValue(useConfigurator((s) => s.config.vehicle));
@@ -108,7 +120,7 @@ export default function Viewer({ catalog, preset, perf = false }: ViewerProps) {
             onIncline={() => setDpr(Math.min(2, window.devicePixelRatio))}
           />
           <Suspense fallback={null}>
-            <Scene catalog={catalog} preset={preset} />
+            <Scene catalog={catalog} preset={preset} hero={hero} />
           </Suspense>
           {process.env.NODE_ENV !== 'production' && <DebugStats />}
           {perf && <PerfProbe recorder={recorder} />}

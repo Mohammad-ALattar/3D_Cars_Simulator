@@ -28,7 +28,25 @@ export interface PaintMaterial {
   setPpf(plane: number, finish: PpfFinish): void;
   /** Root (model) world matrix, so the clip plane is evaluated in model space. */
   setModelMatrix(rootMatrixWorld: Matrix4): void;
+  /** Marketing-hero effects (model-space positions along `forward`); `null` switches them off. */
+  setFx(fx: PaintFx | null): void;
   dispose(): void;
+}
+
+/** Hero-only paint effects. Positions are model-space distances along the vehicle's `forward`. */
+export interface PaintFx {
+  /** Fragments at or in front of this get `wipeHex` (a hard front-to-back colour wipe). */
+  wipeAt: number;
+  wipeHex: string;
+  /** A soft light band (Gaussian, `bandWidth` m) at `bandAt`, emissive `bandHex` × `bandStrength`. */
+  bandAt: number;
+  bandWidth: number;
+  bandHex: string;
+  bandStrength: number;
+  /** 1: the band shows inside the PPF region only. */
+  bandInPpf: boolean;
+  /** 0–1: faint tint over the PPF region plus a bright line on its edge. */
+  regionGlow: number;
 }
 
 const WHITE = new Color(1, 1, 1);
@@ -40,6 +58,15 @@ export function createPaintMaterial(forward: readonly [number, number, number]):
     uPpfFrom: { value: PPF_NONE },
     uPpfMatte: { value: 0 },
     uWorldToModel: { value: new Matrix4() },
+    // Hero effects; inert by default (wipe never reached, band and glow at 0).
+    uWipeAt: { value: PPF_NONE },
+    uWipeColor: { value: new Color() },
+    uBandAt: { value: PPF_NONE },
+    uBandWidth: { value: 0.2 },
+    uBandColor: { value: new Color() },
+    uBandStrength: { value: 0 },
+    uBandMask: { value: 0 },
+    uRegionGlow: { value: 0 },
   };
   const glsl = (...lines: string[]) => lines.join('\n');
   material.onBeforeCompile = (shader) => {
@@ -66,6 +93,37 @@ export function createPaintMaterial(forward: readonly [number, number, number]):
           'uniform float uPpfMatte;',
           'varying vec3 vModelPos;',
           'float ppfMatte;',
+          'uniform float uWipeAt;',
+          'uniform vec3 uWipeColor;',
+          'uniform float uBandAt;',
+          'uniform float uBandWidth;',
+          'uniform vec3 uBandColor;',
+          'uniform float uBandStrength;',
+          'uniform float uBandMask;',
+          'uniform float uRegionGlow;',
+        ),
+      )
+      // Hero colour wipe (no colour midpoint: each fragment is either the old or the new paint).
+      .replace(
+        '#include <color_fragment>',
+        glsl(
+          '#include <color_fragment>',
+          'float fxAlong = dot(vModelPos, uPpfForward);',
+          'diffuseColor.rgb = mix(diffuseColor.rgb, uWipeColor, step(uWipeAt, fxAlong));',
+        ),
+      )
+      // Hero light band + PPF coverage glow, added as emission (no extra pass, no new material).
+      .replace(
+        '#include <emissivemap_fragment>',
+        glsl(
+          '#include <emissivemap_fragment>',
+          'float fxInPpf = step(uPpfFrom, fxAlong);',
+          // Squared distances (GLSL pow() is undefined for a negative base).
+          'float fxB = (fxAlong - uBandAt) / uBandWidth;',
+          'float fxBand = exp(-fxB * fxB) * uBandStrength * mix(1.0, fxInPpf, uBandMask);',
+          'float fxE = (fxAlong - uPpfFrom) / 0.025;',
+          'float fxEdge = exp(-fxE * fxE);',
+          'totalEmissiveRadiance += uBandColor * (fxBand + uRegionGlow * (0.1 * fxInPpf + 1.6 * fxEdge));',
         ),
       )
       // Coverage decided once, before roughness is read. Gloss film looks like the paint's own coat.
@@ -98,7 +156,7 @@ export function createPaintMaterial(forward: readonly [number, number, number]):
       );
   };
   // One program for every paint material instance (the injected code is constant).
-  material.customProgramCacheKey = () => 'paint-ppf-v5';
+  material.customProgramCacheKey = () => 'paint-ppf-v6';
 
   return {
     material,
@@ -119,6 +177,17 @@ export function createPaintMaterial(forward: readonly [number, number, number]):
       uniforms.uPpfMatte.value = finish === 'matte' ? 1 : 0;
     },
     setModelMatrix: (m) => uniforms.uWorldToModel.value.copy(m).invert(),
+    setFx: (fx) => {
+      uniforms.uWipeAt.value = fx?.wipeAt ?? PPF_NONE;
+      uniforms.uBandStrength.value = fx?.bandStrength ?? 0;
+      uniforms.uRegionGlow.value = fx?.regionGlow ?? 0;
+      if (!fx) return;
+      uniforms.uWipeColor.value.set(fx.wipeHex);
+      uniforms.uBandAt.value = fx.bandAt;
+      uniforms.uBandWidth.value = fx.bandWidth;
+      uniforms.uBandColor.value.set(fx.bandHex);
+      uniforms.uBandMask.value = fx.bandInPpf ? 1 : 0;
+    },
     dispose: () => material.dispose(),
   };
 }

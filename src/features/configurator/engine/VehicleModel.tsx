@@ -9,15 +9,17 @@ import { type TenantCatalog } from '@/features/catalog/types';
 import { GLASS_ZONES, type GlassZone, type VehicleConfig } from '@/features/vehicles';
 
 import { useConfiguratorStore } from '../state/context';
+import { type HeroFx } from '../state/store';
 import {
   createPaintMaterial,
   createTintMaterial,
+  type PaintFx,
   type PaintMaterial,
   type TintMaterial,
 } from './materials';
 import { afterNextPaint } from './asset-urls';
 import { getKTX2Loader } from './ktx2';
-import { PAINT_FINISHES, ppfPlane, tintParams, VISOR, type Bounds } from './params';
+import { PAINT_FINISHES, PPF_NONE, ppfPlane, tintParams, VISOR, type Bounds } from './params';
 
 interface BoundModel {
   root: Object3D;
@@ -25,6 +27,8 @@ interface BoundModel {
   tints: Record<GlassZone, TintMaterial>;
   /** World Y where the windshield visor band starts (null: no windshield meshes). */
   visorFromY: number | null;
+  /** Model extent along `forward` (rear, front), for the hero effects. */
+  along: [number, number];
 }
 
 /**
@@ -63,7 +67,53 @@ function bindModel(scene: Object3D, vehicle: VehicleConfig, glassEnv: Texture): 
   // The root is mounted untransformed, so its world space here equals the scene's.
   root.updateWorldMatrix(true, true);
   const windshield = vehicle.zones.glass.windshield.map((n) => meshes.get(n));
-  return { root, paint, tints, visorFromY: visorStart(windshield, vehicle.forward) };
+  const box = new Box3().setFromObject(root);
+  const [fx, , fz] = vehicle.forward;
+  const ends = [box.min.x * fx + box.min.z * fz, box.max.x * fx + box.max.z * fz];
+  return {
+    root,
+    paint,
+    tints,
+    visorFromY: visorStart(windshield, vehicle.forward),
+    along: [Math.min(...ends), Math.max(...ends)],
+  };
+}
+
+const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+
+/** Hero effects (store.heroFx, normalised) → paint shader values in model space. */
+function paintFx(
+  model: BoundModel,
+  vehicle: VehicleConfig,
+  config: Configuration,
+  fx: HeroFx | null,
+): PaintFx | null {
+  if (!fx || (!fx.wipe && !fx.sheen)) return null;
+  const [rear, front] = model.along;
+  const wipeAt = fx.wipe ? lerp(front + 0.05, rear - 0.05, fx.wipe.t) : PPF_NONE;
+  const base = { wipeAt, wipeHex: fx.wipe?.hex ?? '#ffffff' };
+  if (fx.sheen) {
+    const edge = Math.max(rear, ppfPlane(vehicle, config.ppf.package));
+    return {
+      ...base,
+      bandAt: lerp(front + 0.15, edge - 0.15, fx.sheen.t),
+      bandWidth: 0.16,
+      bandHex: fx.sheen.hex,
+      bandStrength: fx.sheen.t > 0 && fx.sheen.t < 1 ? 1.6 : 0,
+      bandInPpf: true,
+      regionGlow: fx.sheen.glow,
+    };
+  }
+  const t = fx.wipe?.t ?? 0;
+  return {
+    ...base,
+    bandAt: wipeAt,
+    bandWidth: 0.1,
+    bandHex: '#ffffff',
+    bandStrength: t > 0 && t < 1 ? 1.4 : 0,
+    bandInPpf: false,
+    regionGlow: 0,
+  };
 }
 
 /** Visor band = top VISOR.depthMeters measured along the slanted windshield. */
@@ -143,12 +193,27 @@ export function VehicleModel({
       (s) => s.config,
       (config) => {
         apply(model, vehicle, catalog, config);
+        model.paint.setFx(paintFx(model, vehicle, config, store.getState().heroFx));
         afterNextPaint(invalidate);
       },
       { fireImmediately: true },
     );
     return unsubscribe;
   }, [store, model, vehicle, catalog, invalidate]);
+
+  // Hero effects (marketing pages only): uniform writes, rendered on the next frame.
+  useLayoutEffect(
+    () =>
+      store.subscribe(
+        (s) => s.heroFx,
+        (fx) => {
+          model.paint.setFx(paintFx(model, vehicle, store.getState().config, fx));
+          invalidate();
+        },
+        { fireImmediately: true },
+      ),
+    [store, model, vehicle, invalidate],
+  );
 
   // Model-space matrix for the PPF clip plane + bounds for camera presets.
   useLayoutEffect(() => {
