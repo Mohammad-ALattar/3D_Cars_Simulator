@@ -13,7 +13,8 @@ import {
 } from '@/lib/invitations/send';
 import { revokeInvitation } from '@/lib/invitations/service';
 import { createTenantSchema, inviteOwnerSchema } from '@/lib/tenants/schemas';
-import { createTenant } from '@/lib/tenants/service';
+import { createTenant, setTenantStatus } from '@/lib/tenants/service';
+import { TENANT_STATUSES } from '@/config/domain';
 
 export type ActionState =
   | { status: 'idle' }
@@ -108,4 +109,19 @@ export async function revokeInvitationAction(invitationId: string): Promise<Acti
   await revokeInvitation(id.data);
   revalidatePath('/admin', 'layout');
   return { status: 'idle' };
+}
+
+const statusInput = z.object({ tenantId: z.uuid(), status: z.enum(TENANT_STATUSES) });
+
+/** Suspend / reactivate. The site and the lead action read the status on every request. */
+export async function setTenantStatusAction(raw: unknown): Promise<{ ok: boolean }> {
+  await requireSuperAdmin();
+  const input = statusInput.safeParse(raw);
+  if (!input.success) return { ok: false };
+  const tenant = await setTenantStatus(input.data.tenantId, input.data.status);
+  if (!tenant) return { ok: false };
+  revalidatePath(`/admin/tenants/${input.data.tenantId}`);
+  revalidatePath('/admin', 'layout');
+  revalidatePath('/sites/[tenant]', 'layout');
+  return { ok: true };
 }

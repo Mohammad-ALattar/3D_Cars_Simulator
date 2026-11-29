@@ -3,6 +3,7 @@
  * - "e2e-fresh": a new shop as created by the admin (no contact details, no photos, defaults).
  * - "e2e-gallery": contact details, three photos, and the Track Pack PPF kit disabled.
  * - "e2e-leads": an owner (E2E_OWNER) and exactly one fresh lead per run (dashboard tests).
+ * - "e2e-suspend": active at the start of each run (admin suspend/reactivate).
  */
 import { eq } from 'drizzle-orm';
 
@@ -113,7 +114,15 @@ async function main() {
     ],
   });
 
-  console.info('E2E fixture tenants ready (e2e-fresh, e2e-gallery, e2e-leads).');
+  // Admin suspend/reactivate target; active at the start of every run.
+  const suspendId = await ensureTenant({
+    name: 'Pause Test Tint',
+    slug: 'e2e-suspend',
+    notificationEmail: 'pause@example.com',
+  });
+  await db.update(tenants).set({ status: 'active' }).where(eq(tenants.id, suspendId));
+
+  console.info('E2E fixture tenants ready (e2e-fresh, e2e-gallery, e2e-leads, e2e-suspend).');
 }
 
 main()

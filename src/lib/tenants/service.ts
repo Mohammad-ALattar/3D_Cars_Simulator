@@ -1,3 +1,6 @@
+import { eq } from 'drizzle-orm';
+
+import { type TenantStatus } from '@/config/domain';
 import { type Brand, type Contact, DEFAULT_BRAND, EMPTY_CONTACT } from '@/config/tenant';
 import { isUniqueViolation } from '@/db/errors';
 import { db } from '@/db';
@@ -40,4 +43,14 @@ export async function createTenant(
     if (isUniqueViolation(error, 'tenants_slug_unique')) return { ok: false, code: 'slug_taken' };
     throw error;
   }
+}
+
+/** Suspend or reactivate (D11: billing can suspend later through the same field). */
+export async function setTenantStatus(tenantId: string, status: TenantStatus) {
+  const updated = await db
+    .update(tenants)
+    .set({ status })
+    .where(eq(tenants.id, tenantId))
+    .returning({ id: tenants.id, slug: tenants.slug });
+  return updated[0] ?? null;
 }

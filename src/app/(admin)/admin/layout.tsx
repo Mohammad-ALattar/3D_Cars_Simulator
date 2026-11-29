@@ -21,6 +21,12 @@ export default async function AdminLayout({ children }: { children: React.ReactN
             <Link href="/admin/tenants" className="text-muted-foreground hover:text-foreground">
               {adminCopy.tenants}
             </Link>
+            <Link
+              href="/admin/platform-leads"
+              className="text-muted-foreground hover:text-foreground"
+            >
+              {adminCopy.platformLeads}
+            </Link>
           </nav>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-muted-foreground sm:inline">
