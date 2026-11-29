@@ -2,7 +2,7 @@
  * Platform hero scroll performance (Phase 3 budgets). Production build only, e.g.
  *   pnpm build && pnpm start -p 3201
  *   pnpm perf:hero-scroll http://localhost:3201/
- * Scrolls the hero for ~6 s (60 wheel steps), tapping "Skip intro" halfway, median of 3 per setup.
+ * Scrolls the hero for ~6 s (60 wheel steps), tapping "Skip intro" halfway, median of PERF_RUNS runs per setup (default 3).
  * Budgets: fps ≥ 50 (median), no long task > 100 ms, INP < 200 ms. GPU on; CPU throttled by CDP.
  */
 import { chromium, devices, type BrowserContextOptions } from '@playwright/test';
@@ -14,7 +14,8 @@ if (!url) {
   console.error('Usage: pnpm perf:hero-scroll <platform home url>');
   process.exit(1);
 }
-const RUNS = 3;
+/** Median of PERF_RUNS runs (default 3; release measurements use 5). */
+const RUNS = Math.max(1, Number(process.env.PERF_RUNS ?? 3) || 3);
 const BUDGET = { fps: 50, longTaskMs: 100, inp: 200 };
 
 const iphone = (({ viewport, userAgent, isMobile, hasTouch, deviceScaleFactor }) => ({

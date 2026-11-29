@@ -25,7 +25,8 @@ if (!url) {
   process.exit(1);
 }
 
-const RUNS = 3;
+/** Median of PERF_RUNS runs (default 3; release measurements use 5). */
+const RUNS = Math.max(1, Number(process.env.PERF_RUNS ?? 3) || 3);
 /**
  * Network profiles. `4g` ("simulated 4G" in PLAN): 9 Mbps both ways, 170 ms RTT (WebPageTest's 4G).
  * `slow4g`: Lighthouse's DevTools ("applied") mobile throttling (~1.5 Mbps, 562.5 ms).
