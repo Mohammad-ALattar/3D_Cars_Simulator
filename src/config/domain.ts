@@ -97,6 +97,7 @@ export type TenantStatus = (typeof TENANT_STATUSES)[number];
 export const LEAD_STATUSES = ['new', 'contacted', 'booked', 'done', 'lost'] as const;
 export const LEAD_SOURCES = ['configurator', 'contact'] as const;
 export const LEAD_EVENT_TYPES = ['status_change', 'note'] as const;
+export type LeadStatus = (typeof LEAD_STATUSES)[number];
 
 export const PLATFORM_ROLES = ['super_admin'] as const;
 export type PlatformRole = (typeof PLATFORM_ROLES)[number];

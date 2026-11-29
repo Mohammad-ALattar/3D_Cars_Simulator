@@ -1,0 +1,127 @@
+'use client';
+
+import { useId, useOptimistic, useState, useTransition } from 'react';
+
+import {
+  addLeadNoteAction,
+  changeLeadStatusAction,
+  type LeadActionResult,
+} from '@/app/(dashboard)/dashboard/(app)/leads/actions';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { type LeadStatus } from '@/config/domain';
+import { dashboardCopy } from '@/content/copy';
+import { LEAD_TRANSITIONS } from '@/lib/leads/status';
+
+import { StatusBadge } from './StatusBadge';
+
+const errorText = (r: LeadActionResult) => (r.ok ? null : dashboardCopy.errors[r.code]);
+
+/** Current status (optimistic) and the moves allowed from it (LEAD_TRANSITIONS). */
+export function StatusControl({ leadId, status }: { leadId: string; status: LeadStatus }) {
+  const copy = dashboardCopy;
+  const selectId = useId();
+  const [optimistic, setOptimistic] = useOptimistic(status);
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+  const next = LEAD_TRANSITIONS[optimistic];
+  const [choice, setChoice] = useState<LeadStatus | ''>('');
+  const target = choice && next.includes(choice) ? choice : (next[0] ?? '');
+
+  const submit = () => {
+    if (!target) return;
+    setError(null);
+    startTransition(async () => {
+      setOptimistic(target);
+      const result = await changeLeadStatusAction({ leadId, to: target });
+      if (!result.ok) setError(errorText(result));
+      setChoice('');
+    });
+  };
+
+  return (
+    <div className="grid gap-3" data-testid="status-control">
+      <div className="flex items-center gap-2">
+        <span className="text-sm text-muted-foreground">{copy.columns.status}</span>
+        <StatusBadge status={optimistic} />
+      </div>
+      {next.length === 0 ? (
+        <p className="text-sm text-muted-foreground">{copy.noNextStatus}</p>
+      ) : (
+        <form
+          className="flex flex-wrap items-end gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            submit();
+          }}
+        >
+          <div className="grid gap-1.5">
+            <Label htmlFor={selectId}>{copy.moveTo}</Label>
+            <select
+              id={selectId}
+              value={target}
+              onChange={(e) => setChoice(e.target.value as LeadStatus)}
+              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+            >
+              {next.map((s) => (
+                <option key={s} value={s}>
+                  {copy.status[s]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <Button type="submit" disabled={pending} aria-busy={pending}>
+            {pending ? copy.saving : copy.save}
+          </Button>
+        </form>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+export function NoteForm({ leadId }: { leadId: string }) {
+  const copy = dashboardCopy;
+  const id = useId();
+  const [text, setText] = useState('');
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string | null>(null);
+
+  return (
+    <form
+      className="grid gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setError(null);
+        startTransition(async () => {
+          const result = await addLeadNoteAction({ leadId, text });
+          if (result.ok) setText('');
+          else setError(errorText(result));
+        });
+      }}
+    >
+      <Label htmlFor={id}>{copy.addNote}</Label>
+      <textarea
+        id={id}
+        rows={3}
+        value={text}
+        maxLength={2000}
+        onChange={(e) => setText(e.target.value)}
+        placeholder={copy.notePlaceholder}
+        className="rounded-md border border-input bg-transparent px-3 py-2 text-sm"
+      />
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+      <Button type="submit" disabled={pending || !text.trim()} className="w-fit">
+        {pending ? copy.saving : copy.noteSave}
+      </Button>
+    </form>
+  );
+}

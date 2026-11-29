@@ -2,12 +2,16 @@
  * E2E fixture tenants (idempotent), run by global-setup after the demo seed:
  * - "e2e-fresh": a new shop as created by the admin (no contact details, no photos, defaults).
  * - "e2e-gallery": contact details, three photos, and the Track Pack PPF kit disabled.
+ * - "e2e-leads": an owner (E2E_OWNER) and exactly one fresh lead per run (dashboard tests).
  */
 import { eq } from 'drizzle-orm';
 
 import { db, pool } from '@/db';
-import { galleryImages, tenants } from '@/db/schema';
+import { galleryImages, leads, memberships, tenants, user } from '@/db/schema';
+import { createCredentialUserInTx, hashPassword } from '@/lib/invitations/credential-user';
 import { createTenant } from '@/lib/tenants/service';
+
+import { E2E_OWNER } from './fixtures';
 
 async function ensureTenant(input: Parameters<typeof createTenant>[0]): Promise<string> {
   const [existing] = await db
@@ -53,7 +57,54 @@ async function main() {
       })),
     );
   }
-  console.info('E2E fixture tenants ready (e2e-fresh, e2e-gallery).');
+  const leadsTenant = await ensureTenant({
+    name: 'Lead Desk Films',
+    slug: 'e2e-leads',
+    notificationEmail: 'leads@example.com',
+  });
+  const [owner] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.email, E2E_OWNER.email));
+  const ownerId =
+    owner?.id ??
+    (await db.transaction(async (tx) =>
+      createCredentialUserInTx(tx, {
+        email: E2E_OWNER.email,
+        name: 'E2E Owner',
+        passwordHash: await hashPassword(E2E_OWNER.password),
+        emailVerified: true,
+      }),
+    ));
+  await db
+    .insert(memberships)
+    .values({ userId: ownerId, tenantId: leadsTenant, role: 'owner' })
+    .onConflictDoNothing();
+  // A clean slate each run: one new lead with a known build.
+  await db.delete(leads).where(eq(leads.tenantId, leadsTenant));
+  await db.insert(leads).values({
+    tenantId: leadsTenant,
+    source: 'configurator',
+    customer: {
+      fullName: 'Riley Buyer',
+      email: 'riley@example.com',
+      phone: '+1 555 0142',
+      zip: '90210',
+    },
+    configuration: { vehicle: 'suv' } as never,
+    summary: [
+      { key: 'vehicle', label: 'Vehicle', value: 'SUV' },
+      { key: 'ppf', label: 'PPF', value: 'Full Front, Gloss' },
+      {
+        key: 'tint.frontSide',
+        label: 'Front side windows',
+        value: 'Ceramic 20%',
+        legalWarning: true,
+      },
+    ],
+  });
+
+  console.info('E2E fixture tenants ready (e2e-fresh, e2e-gallery, e2e-leads).');
 }
 
 main()
