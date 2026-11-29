@@ -22,6 +22,7 @@ import {
 import { ALL_EXTENSIONS, type Transmission } from '@gltf-transform/extensions';
 import { dedup, flatten, join, meshopt, prune, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import sharp from 'sharp';
 
 import { type VehicleId } from '@/config/domain';
 import { VEHICLES, type VehicleConfig } from '@/features/vehicles';
@@ -98,6 +99,52 @@ async function applyTextureEdits(doc: Document, vehicle: VehicleConfig): Promise
   return count;
 }
 
+const TEXTURE_SLOTS = {
+  baseColor: (m: Material) => m.getBaseColorTexture(),
+  emissive: (m: Material) => m.getEmissiveTexture(),
+} as const;
+
+/** Downscales oversized textures (`textureCaps`); fails if a capped texture is shared elsewhere. */
+async function applyTextureCaps(doc: Document, vehicle: VehicleConfig): Promise<number> {
+  let count = 0;
+  const materials = doc.getRoot().listMaterials();
+  for (const cap of vehicle.textureCaps ?? []) {
+    const textures = new Set<Texture>();
+    for (const name of cap.materials) {
+      const material = materials.find((m) => m.getName() === name);
+      if (!material)
+        throw new BuildError(`[${vehicle.id}] textureCaps: material "${name}" not found`);
+      const texture = TEXTURE_SLOTS[cap.slot](material);
+      if (!texture)
+        throw new BuildError(`[${vehicle.id}] textureCaps: "${name}" has no ${cap.slot} texture`);
+      textures.add(texture);
+    }
+    for (const texture of textures) {
+      // Every material (or material extension) referencing the texture, in any slot.
+      const others = texture
+        .listParents()
+        .filter((p) => p.propertyType !== 'Root' && !cap.materials.includes(p.getName()));
+      if (others.length)
+        throw new BuildError(
+          `[${vehicle.id}] textureCaps "${cap.reason}": texture is also used by ${others.map((p) => p.getName() || p.propertyType).join(', ')}`,
+        );
+      const image = texture.getImage()!;
+      const { width = 0, height = 0 } = await sharp(image).metadata();
+      if (Math.max(width, height) <= cap.maxSize) continue;
+      const resized = await sharp(image)
+        .resize(cap.maxSize, cap.maxSize, { fit: 'inside', kernel: 'lanczos3' })
+        .png()
+        .toBuffer();
+      texture.setImage(new Uint8Array(resized)).setMimeType('image/png');
+      console.log(
+        `  ${vehicle.id}: texture cap "${cap.reason}" ${width}x${height} → max ${cap.maxSize}`,
+      );
+      count++;
+    }
+  }
+  return count;
+}
+
 function meshNodesByName(doc: Document): Map<string, Node[]> {
   const map = new Map<string, Node[]>();
   for (const node of doc.getRoot().listNodes()) {
@@ -146,6 +193,7 @@ async function buildVehicle(io: NodeIO, vehicle: VehicleConfig) {
   }
 
   const edited = await applyTextureEdits(doc, vehicle);
+  const capped = await applyTextureCaps(doc, vehicle);
   const stripped = stripTransmission(doc);
 
   for (const name of vehicle.hidden) {
@@ -202,7 +250,7 @@ async function buildVehicle(io: NodeIO, vehicle: VehicleConfig) {
   }
   console.log(
     `${vehicle.id.padEnd(7)} ${(bytes / 1e6).toFixed(2)} MB, ${primitives} primitives ` +
-      `(split ${split}, transmission stripped ${stripped}, hidden ${vehicle.hidden.length}, texture edits ${edited}, ` +
+      `(split ${split}, transmission stripped ${stripped}, hidden ${vehicle.hidden.length}, texture edits ${edited}, caps ${capped}, ` +
       `WebP ${webp.count} ${(webp.bytesBefore / 1024).toFixed(0)} → ${(webp.bytesAfter / 1024).toFixed(0)} KiB) → public${vehicle.modelUrl}`,
   );
 }

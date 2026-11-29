@@ -61,4 +61,26 @@ export const coupe = {
       fill: { kind: 'color', hex: '#000000' },
     },
   ],
+  // v4: caps for textures larger than their on-screen use (PLAN §9). Gauges and tyre sidewalls stay
+  // full size: the driver's-seat view (Phase 4) puts the gauges in front of the camera.
+  textureCaps: [
+    {
+      reason: 'engine bay, hidden under the closed bonnet',
+      materials: ['Misc'],
+      slot: 'baseColor',
+      maxSize: 256,
+    },
+    {
+      reason: 'seat leather grain, tiled ~19x across the interior',
+      materials: ['Leather'],
+      slot: 'baseColor',
+      maxSize: 256,
+    },
+    {
+      reason: 'chassis atlas, only the brake calipers sample it',
+      materials: ['Chassis'],
+      slot: 'baseColor',
+      maxSize: 512,
+    },
+  ],
 } as const satisfies VehicleConfig;

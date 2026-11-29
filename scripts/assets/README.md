@@ -36,6 +36,8 @@ If a source file is missing, the build stops with a message naming the file and 
 6. **Join** every mesh that is _not_ in the registry by material (`flatten` + `join` with a filter).
 7. **Pack**: lossless `weld`, `prune`, WebP textures (`webp-textures.ts`: quality 80, original
    resolutions; decoded by the browser, no transcoder, PLAN §9 decision of 2026-11-30), meshopt compression.
+   **Texture caps** (`textureCaps`): oversized textures are downscaled first (fails if the texture is
+   shared with a material the cap does not list). Check close-ups before adding one.
 8. **Check** that no registry mesh was lost and no brand mark survived, and enforce the size and
    draw-call (primitive) budgets.
 
