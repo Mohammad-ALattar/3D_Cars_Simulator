@@ -8,7 +8,7 @@ export const coupe = {
   id: 'coupe',
   label: 'Coupe',
   source: 'legacy/public/Car.glb',
-  modelUrl: '/models/coupe.v3.glb',
+  modelUrl: '/models/coupe.v4.glb',
   forward: [0, 0, -1],
   zones: {
     paint: ['Body', 'PPF-1', 'PPF-2'],
