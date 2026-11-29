@@ -4,6 +4,7 @@
  * - "e2e-gallery": contact details, three photos, and the Track Pack PPF kit disabled.
  * - "e2e-leads": an owner (E2E_OWNER) and exactly one fresh lead per run (dashboard tests).
  * - "e2e-suspend": active at the start of each run (admin suspend/reactivate).
+ * - "e2e-flow": an owner (E2E_FLOW_OWNER), default branding each run (Phase 3 acceptance).
  */
 import { eq } from 'drizzle-orm';
 
@@ -12,7 +13,7 @@ import { catalog, galleryImages, leads, memberships, tenants, user } from '@/db/
 import { createCredentialUserInTx, hashPassword } from '@/lib/invitations/credential-user';
 import { createTenant } from '@/lib/tenants/service';
 
-import { E2E_OWNER } from './fixtures';
+import { E2E_FLOW_OWNER, E2E_OWNER } from './fixtures';
 
 async function ensureTenant(input: Parameters<typeof createTenant>[0]): Promise<string> {
   const [existing] = await db
@@ -23,6 +24,29 @@ async function ensureTenant(input: Parameters<typeof createTenant>[0]): Promise<
   const result = await createTenant(input);
   if (!result.ok) throw new Error(`Fixture tenant ${input.slug}: ${result.code}`);
   return result.tenantId;
+}
+
+/** A credential user that owns `tenantId` (created once, password from the fixture). */
+async function ensureOwner(
+  account: { email: string; password: string },
+  name: string,
+  tenantId: string,
+) {
+  const [existing] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.email, account.email));
+  const userId =
+    existing?.id ??
+    (await db.transaction(async (tx) =>
+      createCredentialUserInTx(tx, {
+        email: account.email,
+        name,
+        passwordHash: await hashPassword(account.password),
+        emailVerified: true,
+      }),
+    ));
+  await db.insert(memberships).values({ userId, tenantId, role: 'owner' }).onConflictDoNothing();
 }
 
 async function main() {
@@ -63,24 +87,7 @@ async function main() {
     slug: 'e2e-leads',
     notificationEmail: 'leads@example.com',
   });
-  const [owner] = await db
-    .select({ id: user.id })
-    .from(user)
-    .where(eq(user.email, E2E_OWNER.email));
-  const ownerId =
-    owner?.id ??
-    (await db.transaction(async (tx) =>
-      createCredentialUserInTx(tx, {
-        email: E2E_OWNER.email,
-        name: 'E2E Owner',
-        passwordHash: await hashPassword(E2E_OWNER.password),
-        emailVerified: true,
-      }),
-    ));
-  await db
-    .insert(memberships)
-    .values({ userId: ownerId, tenantId: leadsTenant, role: 'owner' })
-    .onConflictDoNothing();
+  await ensureOwner(E2E_OWNER, 'E2E Owner', leadsTenant);
   // A clean slate each run: default branding and catalog, no photos, one new lead.
   await db
     .update(tenants)
@@ -122,7 +129,21 @@ async function main() {
   });
   await db.update(tenants).set({ status: 'active' }).where(eq(tenants.id, suspendId));
 
-  console.info('E2E fixture tenants ready (e2e-fresh, e2e-gallery, e2e-leads, e2e-suspend).');
+  // Phase 3 acceptance: a shop with an owner, default branding at the start of each run.
+  const flowId = await ensureTenant({
+    name: 'Flow Check Tint',
+    slug: 'e2e-flow',
+    notificationEmail: 'flow@example.com',
+  });
+  await db
+    .update(tenants)
+    .set({ brand: { logoUrl: null, primary: '#f4f4f5', accent: '#3b82f6', radius: 0.75 } })
+    .where(eq(tenants.id, flowId));
+  await ensureOwner(E2E_FLOW_OWNER, 'Flow Owner', flowId);
+
+  console.info(
+    'E2E fixture tenants ready (e2e-fresh, e2e-gallery, e2e-leads, e2e-suspend, e2e-flow).',
+  );
 }
 
 main()
