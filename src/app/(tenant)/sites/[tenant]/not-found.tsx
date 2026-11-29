@@ -7,7 +7,7 @@ export default function TenantNotFound() {
   return (
     <main
       id="main"
-      className="flex min-h-[60dvh] flex-col items-center justify-center gap-3 p-6 text-center"
+      className="studio flex min-h-[60dvh] flex-col items-center justify-center gap-3 p-6 text-center"
       data-testid="tenant-not-found"
     >
       <p className="font-display text-sm text-primary-text">404</p>

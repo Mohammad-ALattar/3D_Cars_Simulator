@@ -1,0 +1,48 @@
+import { type MetadataRoute } from 'next';
+
+import { resolveHost } from '@/lib/tenancy/host';
+import { type RoutingConfig } from '@/lib/tenancy/routing';
+
+/** Pure SEO rules (unit-tested): which surface a host is, robots and sitemap per surface. */
+
+export type Surface = { kind: 'platform' } | { kind: 'tenant'; slug: string } | { kind: 'none' };
+
+/** Host → surface, with the same rules as the proxy (preview hosts are the platform). */
+export function surfaceForHost(host: string | null, config: RoutingConfig): Surface {
+  const hostname = host?.toLowerCase().replace(/:\d+$/, '') ?? '';
+  if (config.extraPlatformHosts.some((h) => h.toLowerCase() === hostname)) {
+    return { kind: 'platform' };
+  }
+  const r = resolveHost(host, config.rootDomain);
+  if (r.kind === 'platform') return r;
+  if (r.kind === 'tenant') return r;
+  return { kind: 'none' };
+}
+
+/** Public platform pages, in sitemap order. */
+export const PLATFORM_SITEMAP_PATHS = ['/', '/features', '/how-it-works', '/request-access'];
+/** Never indexed on the platform host. */
+export const PLATFORM_DISALLOW = ['/dashboard', '/admin', '/login', '/invite', '/dev', '/api'];
+
+export function robotsFor(
+  surface: Surface,
+  opts: { preview: boolean; sitemapUrl: string | null },
+): MetadataRoute.Robots {
+  if (opts.preview || surface.kind === 'none') {
+    return { rules: { userAgent: '*', disallow: '/' } };
+  }
+  return {
+    rules: {
+      userAgent: '*',
+      allow: '/',
+      ...(surface.kind === 'platform' ? { disallow: PLATFORM_DISALLOW } : { disallow: ['/dev'] }),
+    },
+    ...(opts.sitemapUrl ? { sitemap: opts.sitemapUrl } : {}),
+  };
+}
+
+/** Absolute sitemap entries for `paths` under `base` (no trailing slash on the base). */
+export function sitemapEntries(base: string, paths: string[]): MetadataRoute.Sitemap {
+  const root = base.replace(/\/$/, '');
+  return paths.map((p) => ({ url: p === '/' ? `${root}/` : `${root}${p}` }));
+}

@@ -15,7 +15,7 @@ test.describe('404 and error pages', () => {
     const res = await page.goto(tenantUrl('demo', '/no-such-page'));
     expect(res?.status()).toBe(404);
     await expect(page.getByTestId('tenant-not-found')).toBeVisible();
-    await expect(page.locator('[data-tenant="demo"]')).toHaveClass(/studio/);
+    await expect(page.locator('[data-tenant="demo"] main.studio')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Design yours' })).toHaveAttribute(
       'href',
       '/configure',

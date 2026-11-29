@@ -26,6 +26,18 @@ const envSchema = z
       .transform((value) => value.toLowerCase()),
     PLATFORM_NAME: z.string().min(1),
 
+    // Platform site (Phase 3). The demo tenant behind /demo and the "Try it" section; unset, missing
+    // or suspended → no demo link and /demo 404s. Request-access emails go to PLATFORM_LEADS_EMAIL;
+    // unset → the request is stored and the email skipped (logged).
+    DEMO_TENANT_SLUG: z.preprocess(
+      emptyToUndefined,
+      z
+        .string()
+        .regex(/^[a-z0-9]+(-[a-z0-9]+)*$/)
+        .optional(),
+    ),
+    PLATFORM_LEADS_EMAIL: z.preprocess(emptyToUndefined, z.email().optional()),
+
     RESEND_API_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     EMAIL_FROM: z.preprocess(emptyToUndefined, z.string().min(3).optional()),
 

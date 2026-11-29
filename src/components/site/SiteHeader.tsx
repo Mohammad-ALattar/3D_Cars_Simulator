@@ -37,7 +37,10 @@ export function SiteHeader({
       )}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4 sm:px-12 lg:max-w-none">
-        <Link href={brandHref} className="font-display text-lg tracking-wide">
+        <Link
+          href={brandHref}
+          className="min-w-0 truncate font-display text-base tracking-wide whitespace-nowrap sm:text-lg"
+        >
           {brand}
         </Link>
         {links.length > 0 && (
@@ -53,11 +56,11 @@ export function SiteHeader({
             </ul>
           </nav>
         )}
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {cta && (
             <Link
               href={cta.href}
-              className="rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground"
+              className="rounded-full bg-primary px-3 py-2 text-xs font-medium whitespace-nowrap text-primary-foreground sm:px-4 sm:text-sm"
             >
               {cta.label}
             </Link>

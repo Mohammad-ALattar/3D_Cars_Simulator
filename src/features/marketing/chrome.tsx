@@ -1,35 +1,40 @@
+import 'server-only';
+
 import { SiteFooter } from '@/components/site/SiteFooter';
 import { SiteHeader, type NavLink } from '@/components/site/SiteHeader';
 import { marketingCopy } from '@/content/copy';
 import { env } from '@/env';
+import { getDemoTenant } from '@/lib/marketing/demo';
 
-/** Platform site navigation (the demo link only when a demo tenant is available). */
-export function platformNav(): NavLink[] {
+/** Platform navigation; the demo link only when a demo tenant is available. */
+export async function platformNav(): Promise<NavLink[]> {
   const { nav } = marketingCopy;
+  const demo = await getDemoTenant();
   return [
     { href: '/features', label: nav.features },
     { href: '/how-it-works', label: nav.howItWorks },
+    ...(demo ? [{ href: '/demo', label: nav.demo }] : []),
     { href: '/login', label: nav.signIn },
   ];
 }
 
-export function PlatformHeader({ overlay = false }: { overlay?: boolean }) {
+export async function PlatformHeader({ overlay = false }: { overlay?: boolean }) {
   return (
     <SiteHeader
       brand={env.PLATFORM_NAME}
-      links={platformNav()}
+      links={await platformNav()}
       cta={{ href: '/request-access', label: marketingCopy.nav.requestAccess }}
       overlay={overlay}
     />
   );
 }
 
-export function PlatformFooter() {
+export async function PlatformFooter() {
   return (
     <SiteFooter
       brand={env.PLATFORM_NAME}
       links={[
-        ...platformNav(),
+        ...(await platformNav()),
         { href: '/request-access', label: marketingCopy.nav.requestAccess },
       ]}
     />

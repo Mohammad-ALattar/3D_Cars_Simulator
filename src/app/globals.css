@@ -159,6 +159,25 @@
   color-scheme: dark;
 }
 
+/* A light panel inside a dark page (e.g. glass panels, brand preview): the light token values. */
+.light-surface {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.556 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  color-scheme: light;
+}
+
 /* Platform site on dark: Volt Cyan passes AA as text (10.8:1 on the studio background). */
 .platform-theme {
   --primary: #22d3ee;
