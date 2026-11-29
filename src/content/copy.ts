@@ -123,6 +123,22 @@ export const adminCopy = {
   backToTenants: 'All tenants',
 };
 
+/** Platform marketing site (B2B). */
+export const marketingCopy = {
+  nav: {
+    features: 'Features',
+    howItWorks: 'How it works',
+    demo: 'Demo',
+    signIn: 'Sign in',
+    requestAccess: 'Request access',
+  },
+  hero: {
+    headline: 'Sell film on a car they can turn',
+    skip: 'Skip intro',
+    demoCta: 'See the live demo',
+  },
+};
+
 export const siteCopy = {
   unavailableTitle: 'Temporarily unavailable',
   unavailableBody: 'This site is currently unavailable. Please check back later.',

@@ -89,6 +89,8 @@ export interface ViewerExtension {
   externalCamera?: boolean;
   /** Extra scene objects, mounted with the vehicle (same Suspense boundary). */
   children?: ReactNode;
+  /** Upper bound of the device pixel ratio (default 2). */
+  maxDpr?: number;
 }
 
 export interface ViewerProps extends ViewerExtension {
@@ -103,7 +105,8 @@ export default function Viewer({ catalog, preset, perf = false, ...extension }: 
   const [recorder] = useState(createPerfRecorder);
   // Deferred: the vehicle switch (dispose, suspend, load) renders after the click has painted.
   const vehicleId = useDeferredValue(useConfigurator((s) => s.config.vehicle));
-  const [dpr, setDpr] = useState(1.5);
+  const maxDpr = extension.maxDpr ?? 2;
+  const [dpr, setDpr] = useState(Math.min(1.5, maxDpr));
   const [attempt, setAttempt] = useState(0);
 
   const retry = useCallback(() => {
@@ -131,7 +134,7 @@ export default function Viewer({ catalog, preset, perf = false, ...extension }: 
           {/* Drop resolution on weak devices, raise it back when there is headroom. */}
           <PerformanceMonitor
             onDecline={() => setDpr(1)}
-            onIncline={() => setDpr(Math.min(2, window.devicePixelRatio))}
+            onIncline={() => setDpr(Math.min(maxDpr, window.devicePixelRatio))}
           />
           <Suspense fallback={null}>
             <Scene catalog={catalog} preset={preset} extension={extension} />
