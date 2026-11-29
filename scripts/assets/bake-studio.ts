@@ -16,7 +16,7 @@
  *
  * Usage: pnpm assets:bake-env
  */
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { constants, zstdCompressSync } from 'node:zlib';
 
@@ -39,13 +39,17 @@ import {
 } from 'ktx-parse';
 import ts from 'typescript';
 
+import { quantizeHalfMantissa } from './half-float';
+
 const ROOT = path.resolve(import.meta.dirname, '../..');
 const HDR = path.join(ROOT, 'scripts/assets/sources/studio_small_03_1k.hdr');
 const STUDIO_TS = path.join(ROOT, 'src/features/configurator/engine/studio.ts');
-const OUT = path.join(ROOT, 'public/env/studio.v1.ktx2');
+const OUT = process.env.BAKE_OUT ?? path.join(ROOT, 'public/env/studio.v3.ktx2');
 const PAGE_JS = path.join(ROOT, 'scripts/assets/bake-studio.page.js');
 const THREE = path.join(ROOT, 'node_modules/three');
 const ORIGIN = 'http://bake.local';
+/** Half-float mantissa bits kept in the shipped cube (see quantizeHalfMantissa). */
+const ENV_MANTISSA_BITS = 6;
 
 const TYPES: Record<string, string> = {
   '.js': 'text/javascript',
@@ -145,9 +149,20 @@ function container(size: number, levels: Uint8Array[]): KTX2Container {
   return c;
 }
 
+const MANTISSA_BITS = Number(process.env.BAKE_MANTISSA_BITS ?? ENV_MANTISSA_BITS);
+const SKIP_LEVELS = Number(process.env.BAKE_SKIP_LEVELS ?? 0);
+
 const result = await bake();
-const levels = result.levels.map((b64) => new Uint8Array(Buffer.from(b64, 'base64')));
-const bytes = write(container(result.size, levels));
+const levels = result.levels
+  .slice(SKIP_LEVELS)
+  .map((b64) => new Uint8Array(Buffer.from(b64, 'base64')));
+for (const level of levels)
+  quantizeHalfMantissa(
+    new Uint16Array(level.buffer, level.byteOffset, level.byteLength / 2),
+    MANTISSA_BITS,
+  );
+const bytes = write(container(result.size >> SKIP_LEVELS, levels));
+await mkdir(path.dirname(OUT), { recursive: true });
 await writeFile(OUT, bytes);
 const raw = levels.reduce((n, l) => n + l.byteLength, 0);
 console.log(

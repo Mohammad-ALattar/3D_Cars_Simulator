@@ -1,6 +1,6 @@
 import { ContactShadows, PerformanceMonitor, useGLTF } from '@react-three/drei';
 import { Canvas } from '@react-three/fiber';
-import { Suspense, useCallback, useState } from 'react';
+import { Suspense, useCallback, useDeferredValue, useState } from 'react';
 import { NeutralToneMapping } from 'three';
 
 import { type TenantCatalog } from '@/features/catalog/types';
@@ -23,7 +23,8 @@ const BACKGROUND = '#0b0c0e';
 export const INTERACTIVE_3D_MARK = 'configurator:3d-interactive';
 
 function Scene({ catalog, preset }: { catalog: TenantCatalog; preset?: CameraPreset }) {
-  const vehicleId = useConfigurator((s) => s.config.vehicle);
+  // Deferred: the vehicle switch (dispose, suspend, load) renders after the click has painted.
+  const vehicleId = useDeferredValue(useConfigurator((s) => s.config.vehicle));
   const vehicle = VEHICLES[vehicleId];
   const glassEnv = useStudioEnvironment();
   const [bounds, setBounds] = useState<Bounds | null>(null);
@@ -74,7 +75,8 @@ export interface ViewerProps {
 
 export default function Viewer({ catalog, preset, perf = false }: ViewerProps) {
   const [recorder] = useState(createPerfRecorder);
-  const vehicleId = useConfigurator((s) => s.config.vehicle);
+  // Deferred: the vehicle switch (dispose, suspend, load) renders after the click has painted.
+  const vehicleId = useDeferredValue(useConfigurator((s) => s.config.vehicle));
   const [dpr, setDpr] = useState(1.5);
   const [attempt, setAttempt] = useState(0);
 

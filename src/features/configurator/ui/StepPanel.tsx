@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { memo, useDeferredValue, useEffect, useRef, type ComponentType } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -17,14 +17,15 @@ import { VehicleStep } from './steps/VehicleStep';
 /** Steps shown in the progress bar (success is the end state, not a step). */
 const PROGRESS_STEPS = STEPS.filter((s) => s !== 'success');
 
-const CONTENT: Record<Step, () => ReactNode> = {
-  vehicle: () => <VehicleStep />,
-  paint: () => <PaintStep />,
-  ppf: () => <PpfStep />,
-  tint: () => <TintStep />,
-  summary: () => <SummaryStep />,
-  contact: () => <ContactStep />,
-  success: () => <SuccessStep />,
+/** Memoized: a step re-renders only when its own store selection changes (INP). */
+const CONTENT: Record<Step, ComponentType> = {
+  vehicle: memo(VehicleStep),
+  paint: memo(PaintStep),
+  ppf: memo(PpfStep),
+  tint: memo(TintStep),
+  summary: memo(SummaryStep),
+  contact: memo(ContactStep),
+  success: memo(SuccessStep),
 };
 
 export function Progress() {
@@ -100,7 +101,12 @@ function Footer() {
 
 /** Step header + scrollable content + footer. Used inside the desktop panel and the mobile sheet. */
 export function StepPanel({ scrollable = true }: { scrollable?: boolean }) {
-  const step = useConfigurator((s) => s.step);
+  // The step comes from an external store, whose updates React always renders synchronously (a
+  // startTransition around setStep would not help). Deferring it gives transition semantics: the
+  // click paints at once (progress bar, footer), and the new step's heading and content render in
+  // an interruptible background pass that INP does not count.
+  const step = useDeferredValue(useConfigurator((s) => s.step));
+  const Content = CONTENT[step];
   const heading = useRef<HTMLHeadingElement>(null);
   const n = PROGRESS_STEPS.indexOf(step as (typeof PROGRESS_STEPS)[number]) + 1;
 
@@ -137,7 +143,7 @@ export function StepPanel({ scrollable = true }: { scrollable?: boolean }) {
         className={cn('min-h-0 flex-1 p-4', scrollable && 'overflow-y-auto overscroll-contain')}
         data-testid={`step-${step}`}
       >
-        {CONTENT[step]()}
+        <Content />
       </div>
       <Footer />
     </div>

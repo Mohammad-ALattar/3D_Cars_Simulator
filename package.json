@@ -31,6 +31,7 @@
     "assets:bake-env": "tsx scripts/assets/bake-studio.ts",
     "assets:inspect": "tsx scripts/assets/inspect-model.ts",
     "assets:posters": "tsx scripts/assets/render-posters.ts",
+    "perf:inp": "tsx scripts/perf/inp-breakdown.ts",
     "perf:ux": "tsx scripts/perf/ux-metrics.ts"
   },
   "dependencies": {

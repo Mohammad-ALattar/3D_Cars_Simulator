@@ -4,7 +4,7 @@
  */
 
 /** Pre-baked night-studio PMREM (`pnpm assets:bake-env`, scripts/assets/bake-studio.ts). */
-export const STUDIO_ENV_URL = '/env/studio.v1.ktx2';
+export const STUDIO_ENV_URL = '/env/studio.v3.ktx2';
 
 /**
  * Runs `fn` right after the next paint: a frame is requested, and the callback runs in a task queued
