@@ -1,0 +1,295 @@
+'use client';
+
+import { useId, useRef, useState, useTransition, type CSSProperties } from 'react';
+
+import {
+  finalizeLogoAction,
+  removeLogoAction,
+  updateBrandingAction,
+} from '@/app/(dashboard)/dashboard/(app)/settings/actions';
+import { FormField } from '@/components/form-field';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { type Contact } from '@/config/tenant';
+import { settingsCopy } from '@/content/copy';
+import { ACCEPTED_MIME_TYPES } from '@/lib/storage/limits';
+import {
+  accentTextOnDark,
+  brandToCssVars,
+  contrastRatio,
+  DARK_TEXT_SURFACE,
+} from '@/lib/tenancy/brand';
+
+import { uploadToStorage } from './upload';
+
+const HEX = /^#[0-9a-f]{6}$/i;
+/** Non-text UI (buttons, rings) needs 3:1 against the background (WCAG 1.4.11). */
+const UI_CONTRAST = 3;
+
+export interface BrandingValues {
+  name: string;
+  logoUrl: string | null;
+  primary: string;
+  accent: string;
+  radius: number;
+  contact: Contact;
+}
+
+/** Settings → Branding with a live preview themed exactly like the tenant site. */
+export function BrandingForm({ initial }: { initial: BrandingValues }) {
+  const copy = settingsCopy.branding;
+  const ids = {
+    accent: useId(),
+    accentHex: useId(),
+    radius: useId(),
+    address: useId(),
+    hours: useId(),
+  };
+  const [accent, setAccent] = useState(initial.accent);
+  const [radius, setRadius] = useState(initial.radius);
+  const [contact, setContact] = useState(initial.contact);
+  const [logoUrl, setLogoUrl] = useState(initial.logoUrl);
+  const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  const [saving, startSave] = useTransition();
+  const [uploading, startUpload] = useTransition();
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  const validAccent = HEX.test(accent) ? accent.toLowerCase() : initial.accent;
+  const vars = brandToCssVars({
+    logoUrl,
+    primary: initial.primary,
+    accent: validAccent,
+    radius,
+  }) as unknown as CSSProperties;
+  const uiRatio = contrastRatio(validAccent, DARK_TEXT_SURFACE);
+  const textShade = accentTextOnDark(validAccent);
+
+  const setField = (key: keyof Contact, value: string) =>
+    setContact((c) => ({ ...c, [key]: value.trim() === '' ? null : value }));
+
+  const save = () => {
+    setStatus(null);
+    startSave(async () => {
+      const result = await updateBrandingAction({ accent: validAccent, radius, contact });
+      setStatus(
+        result.ok
+          ? { kind: 'ok', text: settingsCopy.saved }
+          : { kind: 'error', text: settingsCopy.catalog.errors.server },
+      );
+    });
+  };
+
+  const onLogo = (file: File | undefined) => {
+    if (!file) return;
+    setStatus(null);
+    startUpload(async () => {
+      const uploaded = await uploadToStorage(file, 'logo');
+      const result = uploaded.ok ? await finalizeLogoAction(uploaded.key) : uploaded;
+      if (result.ok) setLogoUrl(result.url);
+      else
+        setStatus({
+          kind: 'error',
+          text:
+            settingsCopy.gallery.errors[result.code] ?? settingsCopy.gallery.errors.upload_failed!,
+        });
+      if (fileInput.current) fileInput.current.value = '';
+    });
+  };
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[1fr_1fr]">
+      <form
+        className="grid content-start gap-6"
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <fieldset className="grid gap-2">
+          <legend className="text-sm font-medium">{copy.logo}</legend>
+          <div className="flex flex-wrap items-center gap-3">
+            {logoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element -- R2-hosted logo
+              <img
+                src={logoUrl}
+                alt=""
+                className="h-10 w-auto rounded border bg-neutral-900 p-1"
+                data-testid="logo-preview"
+              />
+            )}
+            <input
+              ref={fileInput}
+              type="file"
+              accept={ACCEPTED_MIME_TYPES.join(',')}
+              className="sr-only"
+              id="logo-file"
+              data-testid="logo-file"
+              onChange={(e) => onLogo(e.target.files?.[0])}
+            />
+            <Button
+              type="button"
+              variant="outline"
+              disabled={uploading}
+              onClick={() => fileInput.current?.click()}
+            >
+              {uploading ? copy.uploading : logoUrl ? copy.replaceLogo : copy.uploadLogo}
+            </Button>
+            {logoUrl && (
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={uploading}
+                onClick={() =>
+                  startUpload(async () => {
+                    await removeLogoAction();
+                    setLogoUrl(null);
+                  })
+                }
+              >
+                {copy.removeLogo}
+              </Button>
+            )}
+          </div>
+          <p className="text-xs text-muted-foreground">{copy.logoHint}</p>
+        </fieldset>
+
+        <div className="grid gap-2">
+          <Label htmlFor={ids.accent}>{copy.accent}</Label>
+          <div className="flex items-center gap-3">
+            <input
+              id={ids.accent}
+              type="color"
+              value={validAccent}
+              onChange={(e) => setAccent(e.target.value)}
+              className="h-10 w-14 cursor-pointer rounded border p-1"
+            />
+            <input
+              id={ids.accentHex}
+              aria-label={`${copy.accent} (hex)`}
+              value={accent}
+              maxLength={7}
+              onChange={(e) => setAccent(e.target.value)}
+              className="h-10 w-28 rounded-md border border-input px-3 font-mono text-sm"
+              data-testid="accent-hex"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">{copy.accentHint}</p>
+          {uiRatio < UI_CONTRAST && (
+            <p
+              role="status"
+              className="rounded-md bg-amber-50 p-3 text-sm text-amber-900"
+              data-testid="contrast-warning"
+            >
+              {copy.lowContrast(uiRatio.toFixed(1))}{' '}
+              <span className="inline-flex items-center gap-1 align-middle">
+                {copy.textShade}
+                <span
+                  className="inline-block size-4 rounded border"
+                  style={{ backgroundColor: textShade }}
+                />
+                <code>{textShade}</code>
+              </span>
+            </p>
+          )}
+        </div>
+
+        <div className="grid gap-2">
+          <Label htmlFor={ids.radius}>{copy.radius}</Label>
+          <input
+            id={ids.radius}
+            type="range"
+            min={0}
+            max={1.5}
+            step={0.25}
+            value={radius}
+            onChange={(e) => setRadius(Number(e.target.value))}
+          />
+        </div>
+
+        <fieldset className="grid gap-3">
+          <legend className="text-sm font-medium">{copy.contact}</legend>
+          <FormField
+            label={copy.email}
+            type="email"
+            value={contact.email ?? ''}
+            onChange={(e) => setField('email', e.target.value)}
+          />
+          <FormField
+            label={copy.phone}
+            value={contact.phone ?? ''}
+            maxLength={40}
+            onChange={(e) => setField('phone', e.target.value)}
+          />
+          <div className="grid gap-1.5">
+            <Label htmlFor={ids.address}>{copy.address}</Label>
+            <textarea
+              id={ids.address}
+              rows={2}
+              maxLength={300}
+              value={contact.address ?? ''}
+              onChange={(e) => setField('address', e.target.value)}
+              className="rounded-md border border-input px-3 py-2 text-sm"
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor={ids.hours}>{copy.hours}</Label>
+            <textarea
+              id={ids.hours}
+              rows={2}
+              maxLength={300}
+              value={contact.hours ?? ''}
+              onChange={(e) => setField('hours', e.target.value)}
+              className="rounded-md border border-input px-3 py-2 text-sm"
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">{copy.contactHint}</p>
+        </fieldset>
+
+        {status && (
+          <p
+            role={status.kind === 'error' ? 'alert' : 'status'}
+            className={
+              status.kind === 'error' ? 'text-sm text-destructive' : 'text-sm text-emerald-700'
+            }
+          >
+            {status.text}
+          </p>
+        )}
+        <Button type="submit" disabled={saving} className="w-fit" data-testid="branding-save">
+          {saving ? settingsCopy.saving : settingsCopy.save}
+        </Button>
+      </form>
+
+      {/* Live preview: the same CSS variables and classes as the tenant site. */}
+      <section aria-label={copy.preview} className="grid content-start gap-2">
+        <p className="text-sm font-medium">{copy.preview}</p>
+        <div
+          className="studio tenant-theme overflow-hidden rounded-xl border"
+          style={vars}
+          data-testid="branding-preview"
+        >
+          <div className="flex items-center justify-between border-b border-studio-line px-4 py-3">
+            {logoUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- R2-hosted logo
+              <img src={logoUrl} alt={initial.name} className="h-7 w-auto" />
+            ) : (
+              <span className="font-display">{initial.name}</span>
+            )}
+            <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground">
+              {copy.previewCta}
+            </span>
+          </div>
+          <div className="grid gap-3 p-5">
+            <p className="text-xs font-semibold tracking-[0.18em] text-primary-text uppercase">
+              {copy.previewLink}
+            </p>
+            <p className="font-display text-2xl">{initial.name}</p>
+            <span className="w-fit rounded-[var(--radius)] bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground">
+              {copy.previewCta}
+            </span>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

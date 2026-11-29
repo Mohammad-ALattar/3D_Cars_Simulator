@@ -7,7 +7,7 @@
 import { eq } from 'drizzle-orm';
 
 import { db, pool } from '@/db';
-import { galleryImages, leads, memberships, tenants, user } from '@/db/schema';
+import { catalog, galleryImages, leads, memberships, tenants, user } from '@/db/schema';
 import { createCredentialUserInTx, hashPassword } from '@/lib/invitations/credential-user';
 import { createTenant } from '@/lib/tenants/service';
 
@@ -80,7 +80,16 @@ async function main() {
     .insert(memberships)
     .values({ userId: ownerId, tenantId: leadsTenant, role: 'owner' })
     .onConflictDoNothing();
-  // A clean slate each run: one new lead with a known build.
+  // A clean slate each run: default branding and catalog, no photos, one new lead.
+  await db
+    .update(tenants)
+    .set({
+      brand: { logoUrl: null, primary: '#f4f4f5', accent: '#3b82f6', radius: 0.75 },
+      contact: { email: 'leads@example.com', phone: null, address: null, hours: null },
+    })
+    .where(eq(tenants.id, leadsTenant));
+  await db.update(catalog).set({ overrides: {} }).where(eq(catalog.tenantId, leadsTenant));
+  await db.delete(galleryImages).where(eq(galleryImages.tenantId, leadsTenant));
   await db.delete(leads).where(eq(leads.tenantId, leadsTenant));
   await db.insert(leads).values({
     tenantId: leadsTenant,

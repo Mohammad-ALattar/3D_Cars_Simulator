@@ -1,0 +1,214 @@
+'use client';
+
+import { useRef, useState, useTransition } from 'react';
+
+import {
+  deleteGalleryImageAction,
+  finalizeGalleryAction,
+  reorderGalleryAction,
+  updateGalleryImageAction,
+} from '@/app/(dashboard)/dashboard/(app)/settings/actions';
+import { Button } from '@/components/ui/button';
+import { VEHICLE_IDS, type VehicleId } from '@/config/domain';
+import { settingsCopy } from '@/content/copy';
+import { VEHICLES } from '@/features/vehicles';
+import { ACCEPTED_MIME_TYPES } from '@/lib/storage/limits';
+
+import { uploadToStorage } from './upload';
+
+export interface GalleryRow {
+  id: string;
+  thumbUrl: string;
+  caption: string | null;
+  vehicle: VehicleId | null;
+}
+
+/**
+ * Settings → Gallery: upload (presigned PUT + finalize, one file at a time), caption and vehicle
+ * tag, reorder with buttons (keyboard-accessible), delete with confirmation.
+ */
+export function GalleryManager({ images, max }: { images: GalleryRow[]; max: number }) {
+  const copy = settingsCopy.gallery;
+  const fileInput = useRef<HTMLInputElement>(null);
+  const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [pending, startTransition] = useTransition();
+  const full = images.length >= max;
+
+  const upload = (files: FileList | null) => {
+    if (!files?.length) return;
+    const list = [...files].slice(0, max - images.length);
+    setErrors([]);
+    startTransition(async () => {
+      const failed: string[] = [];
+      for (const [i, file] of list.entries()) {
+        setProgress({ done: i, total: list.length });
+        const put = await uploadToStorage(file, 'gallery');
+        const result = put.ok ? await finalizeGalleryAction({ key: put.key }) : put;
+        if (!result.ok)
+          failed.push(`${file.name}: ${copy.errors[result.code] ?? copy.errors.upload_failed}`);
+      }
+      setProgress(null);
+      setErrors(failed);
+      if (fileInput.current) fileInput.current.value = '';
+    });
+  };
+
+  const move = (index: number, delta: number) => {
+    const ids = images.map((i) => i.id);
+    const [moved] = ids.splice(index, 1);
+    ids.splice(index + delta, 0, moved!);
+    startTransition(async () => {
+      await reorderGalleryAction(ids);
+    });
+  };
+
+  return (
+    <div className="grid gap-6">
+      <div className="flex flex-wrap items-center gap-4">
+        <input
+          ref={fileInput}
+          type="file"
+          multiple
+          accept={ACCEPTED_MIME_TYPES.join(',')}
+          className="sr-only"
+          data-testid="gallery-file"
+          onChange={(e) => upload(e.target.files)}
+        />
+        <Button type="button" disabled={pending || full} onClick={() => fileInput.current?.click()}>
+          {progress ? copy.uploading(progress.done + 1, progress.total) : copy.add}
+        </Button>
+        <span className="text-sm text-muted-foreground" data-testid="gallery-count">
+          {copy.count(images.length, max)}
+        </span>
+      </div>
+      {errors.length > 0 && (
+        <ul role="alert" className="grid gap-1 text-sm text-destructive">
+          {errors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+
+      {images.length === 0 ? (
+        <p className="rounded-lg border p-8 text-center text-sm text-muted-foreground">
+          {copy.empty}
+        </p>
+      ) : (
+        <ol className="grid gap-3" data-testid="gallery-list">
+          {images.map((img, i) => (
+            <GalleryItem
+              key={img.id}
+              image={img}
+              first={i === 0}
+              last={i === images.length - 1}
+              busy={pending}
+              onMove={(delta) => move(i, delta)}
+            />
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+function GalleryItem({
+  image,
+  first,
+  last,
+  busy,
+  onMove,
+}: {
+  image: GalleryRow;
+  first: boolean;
+  last: boolean;
+  busy: boolean;
+  onMove: (delta: number) => void;
+}) {
+  const copy = settingsCopy.gallery;
+  const [caption, setCaption] = useState(image.caption ?? '');
+  const [vehicle, setVehicle] = useState<VehicleId | ''>(image.vehicle ?? '');
+  const [pending, startTransition] = useTransition();
+  const dirty = caption !== (image.caption ?? '') || vehicle !== (image.vehicle ?? '');
+
+  return (
+    <li className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[8rem_1fr_auto] sm:items-center">
+      {/* eslint-disable-next-line @next/next/no-img-element -- R2-hosted thumbnail */}
+      <img src={image.thumbUrl} alt="" className="aspect-[4/3] w-32 rounded object-cover" />
+      <form
+        className="flex flex-wrap items-end gap-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          startTransition(async () => {
+            await updateGalleryImageAction({
+              id: image.id,
+              caption: caption || null,
+              vehicle: vehicle || null,
+            });
+          });
+        }}
+      >
+        <label className="grid gap-1 text-xs">
+          {copy.caption}
+          <input
+            value={caption}
+            maxLength={140}
+            onChange={(e) => setCaption(e.target.value)}
+            className="h-9 w-56 rounded-md border border-input px-2 text-sm"
+          />
+        </label>
+        <label className="grid gap-1 text-xs">
+          {copy.vehicle}
+          <select
+            value={vehicle}
+            onChange={(e) => setVehicle(e.target.value as VehicleId | '')}
+            className="h-9 rounded-md border border-input px-2 text-sm"
+          >
+            <option value="">{copy.noVehicle}</option>
+            {VEHICLE_IDS.map((v) => (
+              <option key={v} value={v}>
+                {VEHICLES[v].label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button type="submit" variant="outline" disabled={!dirty || pending}>
+          {pending ? settingsCopy.saving : settingsCopy.save}
+        </Button>
+      </form>
+      <div className="flex gap-1">
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={first || busy}
+          onClick={() => onMove(-1)}
+          aria-label={copy.moveUp}
+        >
+          ↑
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={last || busy}
+          onClick={() => onMove(1)}
+          aria-label={copy.moveDown}
+        >
+          ↓
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={busy || pending}
+          onClick={() => {
+            if (!window.confirm(copy.confirmDelete)) return;
+            startTransition(async () => {
+              await deleteGalleryImageAction(image.id);
+            });
+          }}
+        >
+          {copy.delete}
+        </Button>
+      </div>
+    </li>
+  );
+}

@@ -6,18 +6,9 @@ import sharp, { type Metadata, type ResizeOptions } from 'sharp';
  * Output never carries metadata (EXIF, GPS, ICC beyond sRGB): sharp drops it unless asked.
  */
 
-/** Size limits announced at presign time and checked again on the stored bytes. */
-export const UPLOAD_LIMITS = {
-  gallery: { maxBytes: 8 * 1024 * 1024 },
-  logo: { maxBytes: 2 * 1024 * 1024 },
-} as const;
-export type UploadKind = keyof typeof UPLOAD_LIMITS;
+import { MAX_INPUT_PIXELS, UPLOAD_LIMITS, type UploadKind } from './limits';
 
-/** Client-side hint only (the server decodes and checks the real format). */
-export const ACCEPTED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'] as const;
-
-/** Decompression-bomb guard: at most ~40 megapixels before decoding. */
-export const MAX_INPUT_PIXELS = 40_000_000;
+export { ACCEPTED_MIME_TYPES, MAX_INPUT_PIXELS, UPLOAD_LIMITS, type UploadKind } from './limits';
 
 /** Raster formats we accept. SVG (scriptable), GIF, TIFF and everything else are rejected. */
 const ACCEPTED_FORMATS = new Set(['jpeg', 'png', 'webp', 'avif']);

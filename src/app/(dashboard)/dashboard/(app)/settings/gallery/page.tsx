@@ -1,0 +1,33 @@
+import { type Metadata } from 'next';
+
+import { settingsCopy } from '@/content/copy';
+import { GalleryManager } from '@/features/dashboard/settings/GalleryManager';
+import { listGalleryImages } from '@/lib/gallery/queries';
+import { requireTenant } from '@/lib/guards';
+import { MAX_GALLERY_IMAGES } from '@/lib/uploads/service';
+
+export const metadata: Metadata = { title: settingsCopy.gallery.title };
+
+export default async function GallerySettingsPage() {
+  const { tenant } = await requireTenant();
+  const images = await listGalleryImages(tenant.tenantId);
+  const copy = settingsCopy.gallery;
+  return (
+    <div className="grid gap-6">
+      <div>
+        <h1 className="text-2xl font-semibold">{copy.title}</h1>
+        <p className="text-muted-foreground">{copy.intro(MAX_GALLERY_IMAGES)}</p>
+      </div>
+      <GalleryManager
+        key={images.map((i) => `${i.id}:${i.caption}:${i.vehicle}`).join('|')}
+        max={MAX_GALLERY_IMAGES}
+        images={images.map(({ id, thumbUrl, caption, vehicle }) => ({
+          id,
+          thumbUrl,
+          caption,
+          vehicle,
+        }))}
+      />
+    </div>
+  );
+}

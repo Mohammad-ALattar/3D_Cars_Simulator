@@ -1,0 +1,171 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { z } from 'zod';
+
+import { vehicleIdSchema } from '@/config/domain';
+import { CATALOG_SECTIONS } from '@/features/catalog/edit';
+import { updateCatalogItem } from '@/lib/catalog/edit';
+import { requireTenant } from '@/lib/guards';
+import { ACCEPTED_MIME_TYPES } from '@/lib/storage/limits';
+import { brandingInputSchema, updateBranding } from '@/lib/tenants/branding';
+import {
+  createUploadTicket,
+  deleteGalleryImage,
+  finalizeGalleryUpload,
+  finalizeLogoUpload,
+  removeLogo,
+  reorderGallery,
+  updateGalleryImage,
+  type UploadError,
+} from '@/lib/uploads/service';
+
+/**
+ * Settings actions (branding, catalog, gallery). The tenant always comes from requireTenant();
+ * files never pass through these actions (presigned upload, then finalize: src/lib/uploads).
+ * Tenant site pages render per request, so changes show there immediately (no redeploy).
+ */
+
+type Fail<C extends string> = { ok: false; code: C };
+const SETTINGS = '/dashboard/settings';
+
+const revalidate = (page: 'branding' | 'catalog' | 'gallery') => {
+  revalidatePath(`${SETTINGS}/${page}`);
+  revalidatePath('/sites/[tenant]', 'layout');
+};
+
+// ─── Branding ────────────────────────────────────────────────────────────────────
+
+export async function updateBrandingAction(
+  raw: unknown,
+): Promise<{ ok: true } | Fail<'invalid' | 'server'>> {
+  const { tenant } = await requireTenant();
+  const input = brandingInputSchema.safeParse(raw);
+  if (!input.success) return { ok: false, code: 'invalid' };
+  const result = await updateBranding(tenant.tenantId, input.data);
+  if (!result.ok) return { ok: false, code: 'server' };
+  revalidate('branding');
+  return { ok: true };
+}
+
+// ─── Uploads (logo + gallery) ────────────────────────────────────────────────────
+
+const ticketInput = z.object({
+  kind: z.enum(['gallery', 'logo']),
+  contentType: z.enum(ACCEPTED_MIME_TYPES),
+  size: z.number().int().positive(),
+});
+
+export async function requestUploadAction(
+  raw: unknown,
+): Promise<
+  | { ok: true; key: string; url: string; headers: Record<string, string> }
+  | Fail<UploadError | 'invalid'>
+> {
+  const { tenant } = await requireTenant();
+  const input = ticketInput.safeParse(raw);
+  if (!input.success) return { ok: false, code: 'invalid_type' };
+  const ticket = await createUploadTicket(tenant.tenantId, input.data.kind, input.data);
+  if (!ticket.ok) return ticket;
+  return { ok: true, key: ticket.key, url: ticket.url, headers: ticket.headers };
+}
+
+export async function finalizeLogoAction(
+  key: unknown,
+): Promise<{ ok: true; url: string } | Fail<UploadError>> {
+  const { tenant } = await requireTenant();
+  if (typeof key !== 'string') return { ok: false, code: 'invalid_key' };
+  const result = await finalizeLogoUpload(tenant.tenantId, key);
+  if (result.ok) revalidate('branding');
+  return result;
+}
+
+export async function removeLogoAction(): Promise<{ ok: true }> {
+  const { tenant } = await requireTenant();
+  await removeLogo(tenant.tenantId);
+  revalidate('branding');
+  return { ok: true };
+}
+
+const caption = z.string().trim().max(140).nullable();
+const galleryFinalizeInput = z.object({
+  key: z.string().max(200),
+  caption: caption.optional(),
+  vehicle: vehicleIdSchema.nullable().optional(),
+});
+
+export async function finalizeGalleryAction(
+  raw: unknown,
+): Promise<{ ok: true } | Fail<UploadError>> {
+  const { tenant } = await requireTenant();
+  const input = galleryFinalizeInput.safeParse(raw);
+  if (!input.success) return { ok: false, code: 'invalid_key' };
+  const result = await finalizeGalleryUpload(tenant.tenantId, input.data.key, input.data);
+  if (!result.ok) return result;
+  revalidate('gallery');
+  return { ok: true };
+}
+
+export async function deleteGalleryImageAction(id: unknown): Promise<{ ok: boolean }> {
+  const { tenant } = await requireTenant();
+  const parsed = z.uuid().safeParse(id);
+  if (!parsed.success) return { ok: false };
+  const result = await deleteGalleryImage(tenant.tenantId, parsed.data);
+  revalidate('gallery');
+  return result;
+}
+
+export async function reorderGalleryAction(ids: unknown): Promise<{ ok: boolean }> {
+  const { tenant } = await requireTenant();
+  const parsed = z.array(z.uuid()).max(100).safeParse(ids);
+  if (!parsed.success) return { ok: false };
+  const result = await reorderGallery(tenant.tenantId, parsed.data);
+  revalidate('gallery');
+  return result;
+}
+
+export async function updateGalleryImageAction(raw: unknown): Promise<{ ok: boolean }> {
+  const { tenant } = await requireTenant();
+  const parsed = z
+    .object({ id: z.uuid(), caption, vehicle: vehicleIdSchema.nullable() })
+    .safeParse(raw);
+  if (!parsed.success) return { ok: false };
+  const result = await updateGalleryImage(tenant.tenantId, parsed.data.id, parsed.data);
+  revalidate('gallery');
+  return result;
+}
+
+// ─── Catalog ─────────────────────────────────────────────────────────────────────
+
+const specInput = z
+  .array(
+    z.object({ label: z.string().trim().min(1).max(60), value: z.string().trim().min(1).max(200) }),
+  )
+  .max(20);
+const catalogInput = z.object({
+  section: z.enum(CATALOG_SECTIONS),
+  id: z.string().min(1).max(48),
+  patch: z.object({ enabled: z.boolean().optional(), specs: specInput.optional() }).nullable(),
+});
+
+export async function updateCatalogItemAction(
+  raw: unknown,
+): Promise<{ ok: true } | Fail<'invalid' | 'unknown_item' | 'last_item' | 'server'>> {
+  const { tenant } = await requireTenant();
+  const input = catalogInput.safeParse(raw);
+  if (!input.success) return { ok: false, code: 'invalid' };
+  try {
+    const result = await updateCatalogItem(
+      tenant.tenantId,
+      input.data.section,
+      input.data.id,
+      input.data.patch,
+    );
+    if (!result.ok) return result;
+    revalidate('catalog');
+    return { ok: true };
+  } catch (error) {
+    console.error('[catalog] update failed', error);
+    return { ok: false, code: 'server' };
+  }
+}

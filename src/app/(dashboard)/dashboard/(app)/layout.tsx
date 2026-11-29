@@ -27,6 +27,12 @@ export default async function DashboardLayout({ children }: { children: React.Re
               <Link href="/dashboard/leads" className="text-muted-foreground hover:text-foreground">
                 {dashboardCopy.nav.leads}
               </Link>
+              <Link
+                href="/dashboard/settings/branding"
+                className="text-muted-foreground hover:text-foreground"
+              >
+                {dashboardCopy.nav.settings}
+              </Link>
             </nav>
             {memberships.length > 1 && (
               <Link
