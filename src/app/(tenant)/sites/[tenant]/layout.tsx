@@ -30,7 +30,7 @@ export default async function TenantLayout({
   if (tenant.status === 'suspended') {
     return (
       <div
-        className="tenant-theme flex min-h-dvh items-center justify-center p-6 text-center"
+        className="studio tenant-theme flex min-h-dvh items-center justify-center p-6 text-center"
         style={style}
       >
         <div className="grid gap-2">
@@ -42,7 +42,7 @@ export default async function TenantLayout({
   }
 
   return (
-    <div className="tenant-theme min-h-dvh" style={style} data-tenant={tenant.slug}>
+    <div className="studio tenant-theme min-h-dvh" style={style} data-tenant={tenant.slug}>
       <header className="border-b">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3">
           {tenant.brand.logoUrl ? (

@@ -11,6 +11,15 @@
   --font-heading: var(--font-sans);
   --font-display: var(--font-orbitron), var(--font-sans);
   --font-sans: var(--font-sans);
+  /* Night Studio (PLAN §7): the car is the only bright object. */
+  --color-studio: var(--studio-bg);
+  --color-studio-surface: var(--studio-surface);
+  --color-studio-surface-2: var(--studio-surface-2);
+  --color-studio-line: var(--studio-line);
+  --color-studio-text: var(--studio-text);
+  --color-studio-muted: var(--studio-text-muted);
+  /* Accent as a text colour: always AA on the surface it is used on. */
+  --color-primary-text: var(--primary-text);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -52,14 +61,23 @@
 }
 
 :root {
+  --studio-bg: #0b0c0e;
+  --studio-surface: #14161a;
+  --studio-surface-2: #1d2026;
+  --studio-line: #2a2e36;
+  --studio-text: #f4f5f7;
+  --studio-text-muted: #9aa1ab;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
+  /* Platform accent: Volt Cyan (Phase 3). On light surfaces (dashboard, admin) text and focus use
+     the darker cyan, which passes AA on white. */
+  --primary: #22d3ee;
+  --primary-foreground: #000000;
+  --primary-text: #0e7490;
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
@@ -69,7 +87,7 @@
   --destructive: oklch(0.577 0.245 27.325);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --ring: #0e7490;
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -120,6 +138,35 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
+/* Public surfaces (platform site, tenant sites): dark studio values for the shadcn tokens. */
+.studio {
+  --background: var(--studio-bg);
+  --foreground: var(--studio-text);
+  --card: var(--studio-surface);
+  --card-foreground: var(--studio-text);
+  --popover: var(--studio-surface-2);
+  --popover-foreground: var(--studio-text);
+  --secondary: var(--studio-surface-2);
+  --secondary-foreground: var(--studio-text);
+  --muted: var(--studio-surface-2);
+  --muted-foreground: var(--studio-text-muted);
+  --accent: var(--studio-surface-2);
+  --accent-foreground: var(--studio-text);
+  --border: var(--studio-line);
+  --input: var(--studio-line);
+  background-color: var(--background);
+  color: var(--foreground);
+  color-scheme: dark;
+}
+
+/* Platform site on dark: Volt Cyan passes AA as text (10.8:1 on the studio background). */
+.platform-theme {
+  --primary: #22d3ee;
+  --primary-foreground: #000000;
+  --primary-text: #22d3ee;
+  --ring: #22d3ee;
+}
+
 /*
  * Tenant sites: the brand color is the accent only (PLAN §7): CTA, selected state, focus ring.
  * The --brand-* variables are injected (validated) by the tenant layout. Components keep using
@@ -128,8 +175,21 @@
 .tenant-theme {
   --primary: var(--brand-accent);
   --primary-foreground: var(--brand-accent-foreground);
+  --primary-text: var(--brand-accent-text);
   --ring: var(--brand-accent);
   --radius: var(--brand-radius);
+}
+
+/*
+ * Focus on dark surfaces: accent ring with a light band around it, visible whatever the accent
+ * (near-black accents included). Inner light band (box-shadow), accent outline, outer light edge.
+ */
+.studio :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 6px var(--foreground);
 }
 
 @layer base {

@@ -8,6 +8,14 @@ export const commonCopy = {
   notFoundTitle: 'Page not found',
   notFoundBody: "The page you're looking for doesn't exist.",
   unexpectedError: 'Something went wrong. Please try again.',
+  skipToContent: 'Skip to content',
+  mainNav: 'Main',
+  footerNav: 'Footer',
+  menu: 'Menu',
+  backHome: 'Back to home',
+  errorTitle: 'Something went wrong',
+  errorBody: 'An unexpected error occurred. Try again, or come back in a moment.',
+  retry: 'Try again',
 };
 
 export const authCopy = {
@@ -121,4 +129,5 @@ export const siteCopy = {
   heroTitle: (name: string) => `${name}`,
   heroBody: 'Window tint and paint protection film, designed around your car.',
   contact: 'Contact',
+  designYours: 'Design yours',
 };
