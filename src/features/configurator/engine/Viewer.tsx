@@ -23,25 +23,20 @@ const BACKGROUND = '#0b0c0e';
 /** Performance mark for real-user monitoring and the scripted UX metrics. */
 export const INTERACTIVE_3D_MARK = 'configurator:3d-interactive';
 
-const SHADOW_POSITION = [0, 0.002, 0] as const;
-
 /**
  * Contact shadow, baked once (frames={1}): rendered as a child of VehicleModel, so it mounts with
  * the car and bakes in the car's first frame. Memoized without props: drei's ContactShadows
  * restarts its frame count on every re-render, so a Scene re-render (any option change) would
  * otherwise re-bake it.
+ *
+ * Stays at y = 0 (the default): drei renders its blur passes with a plane at the world origin
+ * through the shadow camera (near = 0) at the group's position. Raised even 2 mm, the plane is
+ * behind that camera, both blur passes draw nothing and the last one clears the target, so the
+ * shadow was empty (Phase 2 had it at y = 0.002). The scene has no floor mesh to z-fight with.
  */
 const StudioShadow = memo(function StudioShadow() {
   return (
-    <ContactShadows
-      frames={1}
-      position={SHADOW_POSITION}
-      scale={14}
-      blur={2.4}
-      far={2.5}
-      opacity={0.7}
-      resolution={512}
-    />
+    <ContactShadows frames={1} scale={14} blur={2.4} far={2.5} opacity={0.7} resolution={512} />
   );
 });
 
