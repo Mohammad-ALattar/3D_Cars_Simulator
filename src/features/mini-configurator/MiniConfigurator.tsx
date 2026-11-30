@@ -32,8 +32,8 @@ export interface MiniConfiguratorProps {
 /**
  * Inline teaser (platform and tenant homes): paint swatches and tint chips next to the car.
  * "Continue in the configurator" carries the state in the URL (the real /configure format).
- * The 3D view mounts only while the section is on screen and holds the page's WebGL slot;
- * otherwise the poster stands in.
+ * The 3D view mounts only while the section is on screen (not before: three.js is not part of the
+ * page's initial load) and holds the page's WebGL slot; otherwise the poster stands in.
  */
 export function MiniConfigurator(props: MiniConfiguratorProps) {
   return (
@@ -53,7 +53,10 @@ function Mini({ catalog, configureUrl }: MiniConfiguratorProps) {
   const setTintProduct = useConfigurator((s) => s.setTintProduct);
   const setVlt = useConfigurator((s) => s.setVlt);
 
-  const { ref, near } = useNearViewport<HTMLDivElement>('100px');
+  // Mount (and so download three.js, ~1.1 MB decoded) only once the section is actually on screen,
+  // not just below the fold: the poster stands in while it loads. On a phone the section starts
+  // just under the hero, and a positive margin loaded the 3D with the page.
+  const { ref, near } = useNearViewport<HTMLDivElement>('0px');
   const { mounted, container } = useWebglSlot('mini-configurator', near);
   useEffect(() => {
     if (!mounted) store.setState({ viewerReady: false });
