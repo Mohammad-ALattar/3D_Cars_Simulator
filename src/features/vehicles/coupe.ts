@@ -189,6 +189,13 @@ export const coupe = {
       region: { kind: 'rect', u0: 0.276, v0: 0.784, u1: 0.327, v1: 0.807 },
       fill: { kind: 'border-median' },
     },
+    {
+      reason: 'two rectangular labels with a brand M in the engine-bay atlas',
+      materials: ['Misc'],
+      slot: 'baseColor',
+      region: { kind: 'rect', u0: 0.806, v0: 0.679, u1: 0.875, v1: 0.721 },
+      fill: { kind: 'border-median' },
+    },
   ],
   renameMaterials: { Aston_Martin_DB11_Signature: 'Engine_Plaque' },
   // v4: caps for textures larger than their on-screen use (PLAN §9). Gauges and tyre sidewalls stay
