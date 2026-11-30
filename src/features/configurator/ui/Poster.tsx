@@ -2,7 +2,7 @@ import { type VehicleId } from '@/config/domain';
 import { cn } from '@/lib/utils';
 
 /** Build-time renders (`pnpm assets:posters`): default configuration, overview camera. */
-export const POSTER_VERSION = 1;
+export const POSTER_VERSION = 2;
 export const posterUrl = (vehicle: VehicleId, form: 'desktop' | 'mobile') =>
   `/posters/${vehicle}-${form}.v${POSTER_VERSION}.webp`;
 
