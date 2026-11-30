@@ -6,9 +6,10 @@
  * - "e2e-suspend": active at the start of each run (admin suspend/reactivate).
  * - "e2e-flow": an owner (E2E_FLOW_OWNER), default branding each run (Phase 3 acceptance).
  */
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 
 import { db, pool } from '@/db';
+import { posterUrl } from '@/features/configurator/ui/Poster';
 import { catalog, galleryImages, leads, memberships, tenants, user } from '@/db/schema';
 import { createCredentialUserInTx, hashPassword } from '@/lib/invitations/credential-user';
 import { createTenant } from '@/lib/tenants/service';
@@ -72,8 +73,8 @@ async function main() {
     await db.insert(galleryImages).values(
       (['coupe', 'suv', 'pickup'] as const).map((vehicle, i) => ({
         tenantId: galleryId,
-        url: `/posters/${vehicle}-desktop.v1.webp`,
-        thumbUrl: `/posters/${vehicle}-mobile.v1.webp`,
+        url: posterUrl(vehicle, 'desktop'),
+        thumbUrl: posterUrl(vehicle, 'mobile'),
         width: 1590,
         height: 1264,
         caption: `Sample ${vehicle} build`,
@@ -81,6 +82,14 @@ async function main() {
         sortOrder: i,
       })),
     );
+  } else {
+    // Poster files are versioned (POSTER_VERSION): keep existing sample photos on current files.
+    for (const vehicle of ['coupe', 'suv', 'pickup'] as const) {
+      await db
+        .update(galleryImages)
+        .set({ url: posterUrl(vehicle, 'desktop'), thumbUrl: posterUrl(vehicle, 'mobile') })
+        .where(and(eq(galleryImages.tenantId, galleryId), eq(galleryImages.vehicle, vehicle)));
+    }
   }
   const leadsTenant = await ensureTenant({
     name: 'Lead Desk Films',

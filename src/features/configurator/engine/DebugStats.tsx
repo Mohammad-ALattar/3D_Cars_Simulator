@@ -1,6 +1,6 @@
 import { useThree } from '@react-three/fiber';
 import { useEffect } from 'react';
-import { type Material, type Mesh } from 'three';
+import { type Material, type Mesh, type MeshBasicMaterial, type WebGLRenderTarget } from 'three';
 
 import { useConfiguratorStore } from '../state/context';
 import { type ConfiguratorStore } from '../state/store';
@@ -19,6 +19,18 @@ export interface ConfiguratorDebug {
     textures: number;
     sceneMaterials: number;
   };
+  /**
+   * The baked contact shadow (drei ContactShadows' render target): which bake it is and how much
+   * of it is covered, to check it was baked with the car on screen. Null if not mounted.
+   */
+  shadow(): {
+    /** Render-target texture uuid: a new one per ContactShadows instance (i.e. per bake). */
+    id: string;
+    /** Texels with any shadow (alpha > 8 / 255). */
+    covered: number;
+    /** Sum of alpha over all texels, to detect a re-bake of the same instance. */
+    checksum: number;
+  } | null;
 }
 
 declare global {
@@ -38,8 +50,29 @@ export function DebugStats() {
   useEffect(() => {
     // Defence in depth: never installed in production, even if mounted by mistake.
     if (!devToolsEnabled(process.env.NODE_ENV)) return;
+    const shadow: ConfiguratorDebug['shadow'] = () => {
+      let target: WebGLRenderTarget | null = null;
+      scene.traverse((o) => {
+        const map = ((o as Mesh).material as MeshBasicMaterial | undefined)?.map;
+        if (map?.isRenderTargetTexture && map.renderTarget) {
+          target = map.renderTarget as WebGLRenderTarget;
+        }
+      });
+      if (!target) return null;
+      const rt: WebGLRenderTarget = target;
+      const pixels = new Uint8Array(rt.width * rt.height * 4);
+      gl.readRenderTargetPixels(rt, 0, 0, rt.width, rt.height, pixels);
+      let covered = 0;
+      let checksum = 0;
+      for (let i = 3; i < pixels.length; i += 4) {
+        if (pixels[i]! > 8) covered++;
+        checksum += pixels[i]!;
+      }
+      return { id: rt.texture.uuid, covered, checksum };
+    };
     window.__configuratorDebug = {
       store,
+      shadow,
       frame: () => {
         gl.info.reset();
         gl.render(scene, camera);

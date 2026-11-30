@@ -3,7 +3,7 @@
  * hero's poster (its first 3D frame, same framing: seamless crossfade); all five are the
  * reduced-motion hero. Bump the version after re-rendering.
  */
-export const HERO_STILLS_VERSION = 1;
+export const HERO_STILLS_VERSION = 2;
 export type HeroForm = 'desktop' | 'mobile';
 export const heroStillUrl = (frameId: string, form: HeroForm) =>
   `/posters/hero-${frameId}-${form}.v${HERO_STILLS_VERSION}.webp`;
