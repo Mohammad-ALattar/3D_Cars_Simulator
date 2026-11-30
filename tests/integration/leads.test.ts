@@ -95,6 +95,30 @@ describe('createLead', () => {
     expect(row?.vehicleInfo).toBeNull();
   });
 
+  it("stores the customer's language and the summary in each language the shop offers", async () => {
+    const tenant = await makeTenant();
+    const result = await createLead(tenant.slug, form, config, 'ar');
+    if (!result.ok) throw new Error('expected ok');
+    const [row] = await db.select().from(leads).where(eq(leads.id, result.leadId));
+    expect(row?.locale).toBe('ar');
+    const vehicle = (l: 'en' | 'ar') => row?.summaryByLocale?.[l]?.find((x) => x.key === 'vehicle');
+    expect(vehicle('en')).toMatchObject({ label: 'Vehicle' });
+    expect(vehicle('ar')).toMatchObject({ label: 'السيارة' });
+    // `summary` is the shop's default language (English here).
+    expect(row?.summary?.find((x) => x.key === 'vehicle')?.label).toBe('Vehicle');
+
+    // A language the shop doesn't offer falls back to its default.
+    await db
+      .update(tenants)
+      .set({ enabledLocales: ['en'] })
+      .where(eq(tenants.id, tenant.id));
+    const second = await createLead(tenant.slug, form, config, 'ar');
+    if (!second.ok) throw new Error('expected ok');
+    const [row2] = await db.select().from(leads).where(eq(leads.id, second.leadId));
+    expect(row2?.locale).toBe('en');
+    expect(Object.keys(row2?.summaryByLocale ?? {})).toEqual(['en']);
+  });
+
   it("rejects options the tenant's catalog does not offer", async () => {
     const tenant = await makeTenant({ paints: [{ id: 'red-solid', enabled: false }] });
     expect(await createLead(tenant.slug, form, config)).toEqual({ ok: false, code: 'invalid' });

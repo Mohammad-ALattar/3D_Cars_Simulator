@@ -73,7 +73,17 @@ export function sitemapEntries(
   locales: readonly Locale[] = LOCALES,
 ): MetadataRoute.Sitemap {
   const root = base.replace(/\/$/, '');
+  const at = (locale: Locale, p: string) => `${root}${localeHref(locale, p)}`;
   return locales.flatMap((locale) =>
-    paths.map((p) => ({ url: `${root}${localeHref(locale, p)}` })),
+    paths.map((p) => ({
+      url: at(locale, p),
+      // Each page lists its translations (hreflang in the sitemap) and the negotiating URL.
+      alternates: {
+        languages: {
+          ...Object.fromEntries(locales.map((l) => [l, at(l, p)])),
+          'x-default': `${root}${p === '/' ? '/' : p}`,
+        },
+      },
+    })),
   );
 }

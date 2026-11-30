@@ -3,7 +3,7 @@ import 'server-only';
 import { type Metadata } from 'next';
 
 import { env } from '@/env';
-import { localeHref } from '@/i18n/locales';
+import { localeHref, LOCALES, OG_LOCALE } from '@/i18n/locales';
 import { getLocale } from '@/i18n/server';
 import { platformUrl } from '@/lib/urls';
 
@@ -34,8 +34,24 @@ export async function platformPageMetadata({
   return {
     title: absoluteTitle ? { absolute: `${env.PLATFORM_NAME} · ${title}` } : title,
     description,
-    alternates: { canonical: url },
-    openGraph: { title, description, url, siteName: env.PLATFORM_NAME, type: 'website', images },
+    alternates: {
+      canonical: url,
+      // hreflang: every locale, and x-default = the unprefixed URL (it negotiates the language).
+      languages: {
+        ...Object.fromEntries(LOCALES.map((l) => [l, platformUrl(localeHref(l, path))])),
+        'x-default': platformUrl(path),
+      },
+    },
+    openGraph: {
+      title,
+      description,
+      url,
+      siteName: env.PLATFORM_NAME,
+      type: 'website',
+      images,
+      locale: OG_LOCALE[locale],
+      alternateLocale: LOCALES.filter((l) => l !== locale).map((l) => OG_LOCALE[l]),
+    },
     twitter: { card: 'summary_large_image', title, description, images },
   };
 }

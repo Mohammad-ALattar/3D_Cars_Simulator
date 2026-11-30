@@ -1,28 +1,45 @@
 import { render, toPlainText } from '@react-email/render';
 
+import { formatDateTime } from '@/i18n/format';
+import { dirOf, type Locale } from '@/i18n/locales';
+import { emailMessages } from '@/i18n/messages/email';
+
 interface InviteEmailProps {
   platformName: string;
   tenantName: string;
   role: 'owner' | 'staff';
   acceptUrl: string;
   expiresAt: Date;
+  /** The shop's default language (PLAN D6). */
+  locale: Locale;
 }
 
 /** Plain, email-client-safe markup (tables + inline styles). */
-function InviteEmail({ platformName, tenantName, role, acceptUrl, expiresAt }: InviteEmailProps) {
-  const expires = expiresAt.toUTCString();
+function InviteEmail({
+  platformName,
+  tenantName,
+  role,
+  acceptUrl,
+  expiresAt,
+  locale,
+}: InviteEmailProps) {
+  const copy = emailMessages[locale].invite;
+  const dir = dirOf(locale);
+  const expires = `${formatDateTime(locale, expiresAt)} UTC`;
   return (
-    <html lang="en">
+    <html lang={locale} dir={dir}>
       <head>
         <meta charSet="utf-8" />
-        <title>{`You're invited to ${tenantName}`}</title>
+        <title>{copy.subject(tenantName)}</title>
       </head>
       <body
         style={{
           margin: 0,
           padding: '24px',
           backgroundColor: '#f4f4f5',
-          fontFamily: 'Arial, sans-serif',
+          fontFamily: 'Arial, Tahoma, sans-serif',
+          direction: dir,
+          textAlign: dir === 'rtl' ? 'right' : 'left',
         }}
       >
         <table role="presentation" width="100%" cellPadding={0} cellSpacing={0}>
@@ -40,10 +57,10 @@ function InviteEmail({ platformName, tenantName, role, acceptUrl, expiresAt }: I
                     <tr>
                       <td style={{ color: '#18181b', fontSize: '16px', lineHeight: '24px' }}>
                         <h1 style={{ fontSize: '20px', margin: '0 0 16px' }}>
-                          {`You're invited to manage ${tenantName}`}
+                          {copy.title(tenantName)}
                         </h1>
                         <p style={{ margin: '0 0 16px' }}>
-                          {`${platformName} invited you to join ${tenantName} as ${role}. Set your password to get started.`}
+                          {copy.body(platformName, tenantName, copy.roles[role])}
                         </p>
                         <p style={{ margin: '0 0 24px' }}>
                           <a
@@ -57,16 +74,16 @@ function InviteEmail({ platformName, tenantName, role, acceptUrl, expiresAt }: I
                               textDecoration: 'none',
                             }}
                           >
-                            Accept invitation
+                            {copy.accept}
                           </a>
                         </p>
                         <p style={{ margin: '0 0 8px', fontSize: '13px', color: '#52525b' }}>
-                          Or paste this link into your browser:
+                          {copy.pasteLink}
                           <br />
-                          {acceptUrl}
+                          <span dir="ltr">{acceptUrl}</span>
                         </p>
                         <p style={{ margin: 0, fontSize: '13px', color: '#52525b' }}>
-                          {`This link works once and expires on ${expires}. If you didn't expect it, ignore this email.`}
+                          {copy.expires(expires)}
                         </p>
                       </td>
                     </tr>
@@ -84,7 +101,7 @@ function InviteEmail({ platformName, tenantName, role, acceptUrl, expiresAt }: I
 export async function renderInviteEmail(props: InviteEmailProps) {
   const html = await render(<InviteEmail {...props} />);
   return {
-    subject: `You're invited to ${props.tenantName}`,
+    subject: emailMessages[props.locale].invite.subject(props.tenantName),
     html,
     text: toPlainText(html),
   };

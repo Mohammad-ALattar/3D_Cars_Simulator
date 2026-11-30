@@ -9,6 +9,8 @@ export const DEFAULT_LOCALE: Locale = 'en';
 
 /** The visitor's last explicit choice (set by the proxy when a URL names a locale). */
 export const LOCALE_COOKIE = 'locale';
+/** The app pages' language (dashboard, sign-in): the user's choice, written at sign-in. */
+export const APP_LOCALE_COOKIE = 'app_locale';
 /** Set by the proxy only (client-sent values are dropped). */
 export const LOCALE_HEADER = 'x-locale';
 /** The request's public path without its locale (language switcher links). Proxy only. */
@@ -21,6 +23,9 @@ export const dirOf = (locale: Locale): 'ltr' | 'rtl' => (locale === 'ar' ? 'rtl'
 
 /** BCP 47 tag for Intl: Arabic with Western digits (0-9). */
 export const intlLocale = (locale: Locale) => (locale === 'ar' ? 'ar-u-nu-latn' : 'en');
+
+/** Open Graph locale tags (`og:locale`). */
+export const OG_LOCALE: Record<Locale, string> = { en: 'en_US', ar: 'ar_AR' };
 
 /** Each locale's name in its own language (switcher). */
 export const LOCALE_NAMES: Record<Locale, string> = { en: 'English', ar: 'العربية' };

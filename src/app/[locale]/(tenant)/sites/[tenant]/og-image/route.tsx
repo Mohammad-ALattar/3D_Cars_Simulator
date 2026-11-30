@@ -1,6 +1,8 @@
 import { ImageResponse } from 'next/og';
 
+import { DEFAULT_LOCALE, isLocale } from '@/i18n/locales';
 import { siteMessages } from '@/i18n/messages/site';
+import { renderShareCard } from '@/lib/og/card';
 import { brandToCssVars } from '@/lib/tenancy/brand';
 import { getTenantBySlug } from '@/lib/tenancy/queries';
 
@@ -16,13 +18,30 @@ const CACHE_CONTROL = 'public, max-age=3600, s-maxage=86400, stale-while-revalid
  * A route handler, not opengraph-image.tsx: metadata images under a route group get a hashed URL,
  * and the tenant pages need a stable one (/og-image on the tenant host).
  */
-export async function GET(_request: Request, { params }: { params: Promise<{ tenant: string }> }) {
-  // English for now: next/og has no Arabic glyphs without an embedded font (Phase 4 step 7).
-  const siteCopy = siteMessages.en;
-  const tenant = await getTenantBySlug((await params).tenant);
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ tenant: string; locale: string }> },
+) {
+  const { tenant: slug, locale: raw } = await params;
+  const tenant = await getTenantBySlug(slug);
+  const locale = isLocale(raw) ? raw : (tenant?.defaultLocale ?? DEFAULT_LOCALE);
   const name = tenant?.name ?? '';
   // Validated colour (same path as the site's CSS variables).
   const accent = brandToCssVars(tenant?.brand)['--brand-accent'];
+  try {
+    const png = await renderShareCard({
+      title: name,
+      headline: siteMessages[locale].heroHeadline,
+      accent,
+      locale,
+    });
+    return new Response(new Uint8Array(png), {
+      headers: { 'Content-Type': 'image/png', 'Cache-Control': CACHE_CONTROL },
+    });
+  } catch (error) {
+    console.error('[og] tenant share card failed, using the fallback', error);
+  }
+  const siteCopy = siteMessages.en;
   return new ImageResponse(
     <div
       style={{

@@ -9,6 +9,7 @@ import { getMessages } from '@/i18n/server';
 import { appRedirect } from '@/lib/app-redirect';
 import { auth } from '@/lib/auth';
 import { acceptInvitation, type AcceptInvitationResult } from '@/lib/invitations/service';
+import { syncAppLocaleAction } from '@/lib/app-locale/actions';
 import { setActiveTenantCookie } from '@/lib/tenancy/active-tenant-cookie';
 
 import { existingAccountSchema, newAccountSchema } from './schema';
@@ -63,5 +64,7 @@ export async function acceptInviteAction(
     headers: await headers(),
   });
   await setActiveTenantCookie(result.tenantId);
+  // The dashboard in the user's language, else the shop's default (PLAN D6).
+  await syncAppLocaleAction();
   appRedirect('/dashboard');
 }

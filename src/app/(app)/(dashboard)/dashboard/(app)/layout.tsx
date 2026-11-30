@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 import { SignOutButton } from '@/components/sign-out-button';
+import { LanguagePicker } from '@/features/dashboard/chrome/LanguagePicker';
 import { dashboardMessages } from '@/i18n/messages/dashboard';
 import { getMessages } from '@/i18n/server';
 import { requireTenant } from '@/lib/guards';
@@ -49,6 +50,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             )}
           </div>
           <div className="flex items-center gap-3">
+            <LanguagePicker />
             <span className="hidden text-sm text-muted-foreground sm:inline">
               {session.user.email}
             </span>

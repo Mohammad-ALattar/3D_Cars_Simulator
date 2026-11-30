@@ -1,4 +1,4 @@
-import { DEFAULT_LOCALE, LOCALES, stripLocale, type Locale } from '@/i18n/locales';
+import { DEFAULT_LOCALE, isLocale, LOCALES, stripLocale, type Locale } from '@/i18n/locales';
 import { negotiateLocale } from '@/i18n/negotiate';
 
 import { resolveHost, TENANT_SITES_PREFIX } from './host';
@@ -60,9 +60,10 @@ export const TENANT_HEADER = 'x-tenant-slug';
 export const notFoundPath = (locale: Locale) => `/${locale}/_not-found-internal`;
 
 /**
- * Platform app pages without a locale in the URL: the dashboard (language per user, Phase 4 step 7;
- * English until then), the admin (English only), sign-in and invitations. They have their own root
- * layout (app/(app)), and get their locale in the header.
+ * Platform app pages without a locale in the URL: the dashboard, sign-in and invitations (in the
+ * user's language: the app-locale cookie, else their public-site choice, else the browser's), and
+ * the admin (English only). They have their own root layout (app/(app)), and get their locale in
+ * the header.
  */
 const APP_PATHS = ['/dashboard', '/admin', '/login', '/invite'];
 const isUnder = (path: string, prefix: string) => path === prefix || path.startsWith(`${prefix}/`);
@@ -78,6 +79,8 @@ interface RouteRequest {
   protocol: string;
   acceptLanguage?: string | null;
   cookieLocale?: string | null;
+  /** The app pages' language cookie (APP_LOCALE_COOKIE): the signed-in user's choice. */
+  appLocale?: string | null;
 }
 
 export function decideRoute(
@@ -122,7 +125,16 @@ export function decideRoute(
 
     case 'platform': {
       if (isUnder(request.pathname, '/api')) return { type: 'next' };
-      if (urlLocale === null && isAppPath(path)) return { type: 'next', locale: DEFAULT_LOCALE };
+      if (urlLocale === null && isAppPath(path)) {
+        if (isUnder(path, '/admin')) return { type: 'next', locale: DEFAULT_LOCALE };
+        const appLocale = negotiateLocale({
+          cookie: isLocale(request.appLocale) ? request.appLocale : request.cookieLocale,
+          acceptLanguage: request.acceptLanguage ?? null,
+          enabled: LOCALES,
+          fallback: DEFAULT_LOCALE,
+        });
+        return { type: 'next', locale: appLocale };
+      }
       // App pages live without a prefix only.
       if (urlLocale !== null && isAppPath(path)) {
         return {

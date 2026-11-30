@@ -110,6 +110,19 @@ export const ar: ConfiguratorMessages = {
     collapse: 'طي لوحة الخيارات',
   },
   summary: {
+    lines: {
+      vehicle: 'السيارة',
+      paint: 'اللون',
+      ppf: 'فيلم حماية الطلاء',
+      ppfAddons: 'إضافات فيلم الحماية',
+      tintFilm: 'فيلم التظليل',
+      service: 'خدمة',
+    },
+    customPaint: (hex: string, finish: string) => `لون مخصص ${hex} (${finish})`,
+    noPpf: 'بدون فيلم حماية',
+    shadeVlt: (vlt: number | null) =>
+      vlt === null ? 'بدون تظليل' : `نفاذ الضوء ${formatPercent('ar', vlt)}`,
+    sameAsRear: (shade: string) => `${shade} (مثل النوافذ الخلفية)`,
     services: 'أضف خدمات',
     servicesHint: 'اختياري. تُدرج في عرض السعر.',
     tier: 'المدة',

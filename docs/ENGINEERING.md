@@ -68,9 +68,9 @@
 
 | Rule | Enforcement |
 |---|---|
-| Every page exports `metadata`/`generateMetadata` through the helpers in `src/lib/seo/` (title, description per locale, canonical on the canonical origin, hreflang for the enabled locales + `x-default`, `openGraph.locale`). Never build a canonical from the request host. | `seo.spec.ts` |
+| Every page exports `metadata`/`generateMetadata` through the helpers in `src/lib/seo/` (title, description per locale, canonical on the canonical origin, hreflang for the enabled locales + `x-default`, `openGraph.locale`). Never build a canonical from the request host. Share images render their text with sharp from an embedded font (`src/lib/og/card.ts`; next/og can't lay out Arabic). | `seo.spec.ts`, `i18n.spec.ts` |
 | `robots.ts` and `sitemap.ts` are per host (and list locale alternates). Previews and shared designs are `noindex`. | `seo.spec.ts` |
-| Structured data: `Organization` on the platform, `LocalBusiness` (AutomotiveBusiness) on tenant homes. | `seo.spec.ts` _(from step 7)_ |
+| Structured data: `Organization` on the platform, `LocalBusiness` (AutomotiveBusiness) on tenant homes. | `seo.spec.ts`, `i18n.spec.ts` (JSON-LD carries the request's nonce: `src/components/json-ld.tsx`) |
 
 ## 7. Accessibility
 

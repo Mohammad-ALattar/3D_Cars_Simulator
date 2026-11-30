@@ -1,6 +1,12 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { LOCALE_COOKIE, LOCALE_HEADER, PUBLIC_PATH_HEADER, stripLocale } from '@/i18n/locales';
+import {
+  APP_LOCALE_COOKIE,
+  LOCALE_COOKIE,
+  LOCALE_HEADER,
+  PUBLIC_PATH_HEADER,
+  stripLocale,
+} from '@/i18n/locales';
 import { buildCsp, createNonce } from '@/lib/security/csp';
 import { robotsHeaderFor } from '@/lib/seo/rules';
 import { resolveHost } from '@/lib/tenancy/host';
@@ -46,6 +52,7 @@ export async function proxy(request: NextRequest) {
       protocol,
       acceptLanguage: request.headers.get('accept-language'),
       cookieLocale: request.cookies.get(LOCALE_COOKIE)?.value ?? null,
+      appLocale: request.cookies.get(APP_LOCALE_COOKIE)?.value ?? null,
     },
     config,
     locales,

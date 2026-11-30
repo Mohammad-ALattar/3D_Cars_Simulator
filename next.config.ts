@@ -9,6 +9,8 @@ const nextConfig: NextConfig = {
   // `/ar/services` on a tenant host is `/[locale]/sites/[tenant]/services`), so typed links can't
   // describe them. Links go through localizeHref (src/i18n/locales.ts) and are covered by e2e.
   poweredByHeader: false,
+  // Share images read their font from disk (src/lib/og/card.ts): ship it with the server code.
+  outputFileTracingIncludes: { '/**': ['./assets/fonts/**'] },
   // `next dev` only: lets the e2e root domain (platform.test, see playwright.config.ts) and its
   // tenant subdomains load dev resources. *.localhost is allowed by default. DEV_ALLOWED_ORIGINS
   // (comma-separated hostnames) adds e.g. this machine's LAN IP for testing on a phone.

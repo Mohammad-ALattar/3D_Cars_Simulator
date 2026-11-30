@@ -8,7 +8,7 @@
  * - "e2e-flow": an owner (E2E_FLOW_OWNER), default branding each run (Phase 3 acceptance).
  */
 import { type VehicleId } from '@/config/domain';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 
 import { db, pool } from '@/db';
 import { posterUrl } from '@/features/configurator/ui/Poster';
@@ -171,6 +171,11 @@ async function main() {
     .set({ brand: { logoUrl: null, primary: '#f4f4f5', accent: '#3b82f6', radius: 0.75 } })
     .where(eq(tenants.id, flowId));
   await ensureOwner(E2E_FLOW_OWNER, 'Flow Owner', flowId);
+  // Fixture users start in the default language every run (i18n.spec.ts switches one to Arabic).
+  await db
+    .update(user)
+    .set({ locale: null })
+    .where(inArray(user.email, [E2E_OWNER.email, E2E_FLOW_OWNER.email]));
 
   console.info(
     'E2E fixture tenants ready (e2e-fresh, e2e-gallery, e2e-leads, e2e-suspend, e2e-flow).',

@@ -4,7 +4,9 @@ import { configuratorMessages } from '@/i18n/messages/configurator';
 import { marketingMessages } from '@/i18n/messages/marketing';
 import { siteMessages } from '@/i18n/messages/site';
 
-import { ROOT, tenantUrl } from './fixtures';
+import { dashboardMessages } from '@/i18n/messages/dashboard';
+
+import { E2E_OWNER, login, ROOT, tenantUrl } from './fixtures';
 import { expect, test } from './i18n-fixture';
 
 /**
@@ -112,4 +114,57 @@ test('a shop offered in English only: /ar goes to /en (307, Vary), no switcher',
   // An Arabic browser still lands on English: Arabic isn't offered.
   await page.goto(tenantUrl('e2e-fresh', '/'));
   await expect(page).toHaveURL(tenantUrl('e2e-fresh', '/en'));
+});
+
+test('SEO per locale: hreflang, x-default, og:locale, JSON-LD, Arabic share image', async ({
+  page,
+}) => {
+  await page.goto(`http://${ROOT}/ar/features`);
+  const alt = (lang: string) => page.locator(`link[rel="alternate"][hreflang="${lang}"]`);
+  await expect(alt('en')).toHaveAttribute('href', `http://${ROOT}/en/features`);
+  await expect(alt('ar')).toHaveAttribute('href', `http://${ROOT}/ar/features`);
+  await expect(alt('x-default')).toHaveAttribute('href', `http://${ROOT}/features`);
+  await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
+    'href',
+    `http://${ROOT}/ar/features`,
+  );
+  await expect(page.locator('meta[property="og:locale"]')).toHaveAttribute('content', 'ar_AR');
+
+  // An English-only shop lists English only.
+  await page.goto(tenantUrl('e2e-fresh', '/en/services'));
+  await expect(page.locator('link[rel="alternate"][hreflang="ar"]')).toHaveCount(0);
+  await expect(page.locator('link[rel="alternate"][hreflang="en"]')).toHaveCount(1);
+
+  // Structured data on the tenant home, with the request's nonce.
+  await page.goto(tenantUrl('demo', '/ar'));
+  const ld = page.locator('script[type="application/ld+json"]');
+  const data = JSON.parse((await ld.textContent()) ?? '{}') as Record<string, unknown>;
+  expect(data).toMatchObject({ '@type': 'AutomotiveBusiness', name: 'Demo Tint Studio' });
+  // Browsers hide the nonce attribute after load; the property keeps it.
+  expect(await ld.evaluate((el) => (el as HTMLScriptElement).nonce)).toBeTruthy();
+
+  // The Arabic share image renders (sharp + embedded font).
+  const og = await page.locator('meta[property="og:image"]').getAttribute('content');
+  expect(og).toBe(tenantUrl('demo', '/ar/og-image'));
+  const res = await page.goto(og ?? '');
+  expect(res?.status()).toBe(200);
+  expect(res?.headers()['content-type']).toBe('image/png');
+});
+
+test('the dashboard in Arabic, per user (and back)', async ({ page }) => {
+  await login(page, E2E_OWNER.email, E2E_OWNER.password);
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.getByTestId('dashboard-language').selectOption('ar');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(
+    page.getByRole('navigation', { name: dashboardMessages.ar.title }).getByRole('link', {
+      name: dashboardMessages.ar.nav.leads,
+    }),
+  ).toBeVisible();
+  // Remembered: a new page load stays Arabic.
+  await page.goto('/dashboard/leads');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'ar');
+  // Back to English (the other specs expect it; the seed also resets it every run).
+  await page.getByTestId('dashboard-language').selectOption('en');
+  await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 });

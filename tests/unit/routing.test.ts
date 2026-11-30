@@ -139,6 +139,27 @@ describe('decideRoute: locale in the URL (PLAN D6)', () => {
     });
   });
 
+  it("app pages speak the user's language; the admin is always English", () => {
+    const app = (
+      path: string,
+      lang: { acceptLanguage?: string; cookieLocale?: string; appLocale?: string },
+    ) => decideRoute({ ...req('example.com', path), ...lang }, production);
+    expect(app('/dashboard', { appLocale: 'ar' })).toEqual({ type: 'next', locale: 'ar' });
+    // The app cookie wins over the public-site choice and the browser.
+    expect(
+      app('/dashboard/leads', { appLocale: 'en', cookieLocale: 'ar', acceptLanguage: 'ar' }),
+    ).toEqual({
+      type: 'next',
+      locale: 'en',
+    });
+    expect(app('/login', { cookieLocale: 'ar' })).toEqual({ type: 'next', locale: 'ar' });
+    expect(app('/invite/abc', { acceptLanguage: 'ar-SA' })).toEqual({ type: 'next', locale: 'ar' });
+    expect(app('/admin/tenants', { appLocale: 'ar', acceptLanguage: 'ar' })).toEqual({
+      type: 'next',
+      locale: 'en',
+    });
+  });
+
   it('leaves /api alone on the platform; tenants only reach the CSP report endpoint', () => {
     expect(decideRoute(req('example.com', '/api/auth/session'), production)).toEqual({
       type: 'next',
