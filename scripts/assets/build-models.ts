@@ -6,11 +6,10 @@
  *
  * Steps: split multi-primitive meshes into `{node}__{material}` nodes → strip transmission →
  * remove `hidden` brand marks → blank licence plates → join everything outside the registry by
- * material → weld (lossless), prune, KTX2 textures (ktx2-textures.ts), meshopt. No simplification, no instancing (see README).
+ * material → weld (lossless), prune, WebP textures (webp-textures.ts), meshopt. No simplification, no instancing (see README).
  * Fails on: missing source file, registry/hidden name not found, registry mesh lost, budget exceeded.
  */
 import { existsSync, statSync } from 'node:fs';
-import { copyFile, mkdir } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
@@ -23,14 +22,15 @@ import {
 import { ALL_EXTENSIONS, type Transmission } from '@gltf-transform/extensions';
 import { dedup, flatten, join, meshopt, prune, weld } from '@gltf-transform/functions';
 import { MeshoptDecoder, MeshoptEncoder } from 'meshoptimizer';
+import sharp from 'sharp';
 
 import { type VehicleId } from '@/config/domain';
 import { VEHICLES, type VehicleConfig } from '@/features/vehicles';
 
 import { BUDGET, registryNames } from './budget';
-import { checkKtxTool, encodeTexturesKtx2, KtxToolError } from './ktx2-textures';
 import { splitMultiPrimitiveMeshes } from './lib';
 import { applyTextureEdit, decode, encodePng } from './texture-edits';
+import { encodeTexturesWebp } from './webp-textures';
 
 const ROOT = process.cwd();
 
@@ -99,6 +99,52 @@ async function applyTextureEdits(doc: Document, vehicle: VehicleConfig): Promise
   return count;
 }
 
+const TEXTURE_SLOTS = {
+  baseColor: (m: Material) => m.getBaseColorTexture(),
+  emissive: (m: Material) => m.getEmissiveTexture(),
+} as const;
+
+/** Downscales oversized textures (`textureCaps`); fails if a capped texture is shared elsewhere. */
+async function applyTextureCaps(doc: Document, vehicle: VehicleConfig): Promise<number> {
+  let count = 0;
+  const materials = doc.getRoot().listMaterials();
+  for (const cap of vehicle.textureCaps ?? []) {
+    const textures = new Set<Texture>();
+    for (const name of cap.materials) {
+      const material = materials.find((m) => m.getName() === name);
+      if (!material)
+        throw new BuildError(`[${vehicle.id}] textureCaps: material "${name}" not found`);
+      const texture = TEXTURE_SLOTS[cap.slot](material);
+      if (!texture)
+        throw new BuildError(`[${vehicle.id}] textureCaps: "${name}" has no ${cap.slot} texture`);
+      textures.add(texture);
+    }
+    for (const texture of textures) {
+      // Every material (or material extension) referencing the texture, in any slot.
+      const others = texture
+        .listParents()
+        .filter((p) => p.propertyType !== 'Root' && !cap.materials.includes(p.getName()));
+      if (others.length)
+        throw new BuildError(
+          `[${vehicle.id}] textureCaps "${cap.reason}": texture is also used by ${others.map((p) => p.getName() || p.propertyType).join(', ')}`,
+        );
+      const image = texture.getImage()!;
+      const { width = 0, height = 0 } = await sharp(image).metadata();
+      if (Math.max(width, height) <= cap.maxSize) continue;
+      const resized = await sharp(image)
+        .resize(cap.maxSize, cap.maxSize, { fit: 'inside', kernel: 'lanczos3' })
+        .png()
+        .toBuffer();
+      texture.setImage(new Uint8Array(resized)).setMimeType('image/png');
+      console.log(
+        `  ${vehicle.id}: texture cap "${cap.reason}" ${width}x${height} → max ${cap.maxSize}`,
+      );
+      count++;
+    }
+  }
+  return count;
+}
+
 function meshNodesByName(doc: Document): Map<string, Node[]> {
   const map = new Map<string, Node[]>();
   for (const node of doc.getRoot().listNodes()) {
@@ -147,6 +193,7 @@ async function buildVehicle(io: NodeIO, vehicle: VehicleConfig) {
   }
 
   const edited = await applyTextureEdits(doc, vehicle);
+  const capped = await applyTextureCaps(doc, vehicle);
   const stripped = stripTransmission(doc);
 
   for (const name of vehicle.hidden) {
@@ -171,7 +218,7 @@ async function buildVehicle(io: NodeIO, vehicle: VehicleConfig) {
     weld(),
     prune(),
   );
-  const ktx2 = await encodeTexturesKtx2(doc);
+  const webp = await encodeTexturesWebp(doc);
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high' }));
 
   const after = meshNodesByName(doc);
@@ -203,8 +250,8 @@ async function buildVehicle(io: NodeIO, vehicle: VehicleConfig) {
   }
   console.log(
     `${vehicle.id.padEnd(7)} ${(bytes / 1e6).toFixed(2)} MB, ${primitives} primitives ` +
-      `(split ${split}, transmission stripped ${stripped}, hidden ${vehicle.hidden.length}, texture edits ${edited}, ` +
-      `KTX2 ${ktx2.count} [ETC1S ${ktx2.etc1s}, UASTC ${ktx2.uastc}] ${(ktx2.bytesBefore / 1024).toFixed(0)} → ${(ktx2.bytesAfter / 1024).toFixed(0)} KiB) → public${vehicle.modelUrl}`,
+      `(split ${split}, transmission stripped ${stripped}, hidden ${vehicle.hidden.length}, texture edits ${edited}, caps ${capped}, ` +
+      `WebP ${webp.count} ${(webp.bytesBefore / 1024).toFixed(0)} → ${(webp.bytesAfter / 1024).toFixed(0)} KiB) → public${vehicle.modelUrl}`,
   );
 }
 
@@ -213,8 +260,6 @@ async function main() {
   const unknown = requested.filter((id) => !(id in VEHICLES));
   if (unknown.length) throw new BuildError(`Unknown vehicle(s): ${unknown.join(', ')}`);
 
-  console.log(`KTX-Software: ${await checkKtxTool()}`);
-  await copyBasisTranscoder();
   await MeshoptDecoder.ready;
   await MeshoptEncoder.ready;
   const io = new NodeIO()
@@ -229,17 +274,6 @@ async function main() {
 }
 
 main().catch((error: unknown) => {
-  console.error(
-    error instanceof BuildError || error instanceof KtxToolError ? `\n✖ ${error.message}\n` : error,
-  );
+  console.error(error instanceof BuildError ? `\n✖ ${error.message}\n` : error);
   process.exitCode = 1;
 });
-
-/** Self-host three's Basis transcoder (KTX2Loader) at /basis/: no external CDN (PLAN §6.4). */
-async function copyBasisTranscoder() {
-  const from = path.join(ROOT, 'node_modules/three/examples/jsm/libs/basis');
-  const to = path.join(ROOT, 'public/basis');
-  await mkdir(to, { recursive: true });
-  for (const file of ['basis_transcoder.js', 'basis_transcoder.wasm'])
-    await copyFile(path.join(from, file), path.join(to, file));
-}

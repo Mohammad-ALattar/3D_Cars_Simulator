@@ -41,6 +41,20 @@ export interface TextureEdit {
     | { kind: 'radial-median' };
 }
 
+/**
+ * A build-time cap on a texture's resolution, for textures larger than their on-screen use needs
+ * (WebP textures are RGBA8 on the GPU, PLAN §9). Downscaled to fit `maxSize`, aspect ratio kept.
+ * The build fails if the texture is also used by a material not listed here.
+ */
+export interface TextureCap {
+  /** Why (shown in build output and reviews). */
+  reason: string;
+  materials: readonly string[];
+  slot: 'baseColor' | 'emissive';
+  /** Longest side in pixels (a power of two). */
+  maxSize: number;
+}
+
 export interface VehicleConfig {
   id: VehicleId;
   label: string;
@@ -69,4 +83,6 @@ export interface VehicleConfig {
   hidden: readonly string[];
   /** Brand marks baked into textures, painted out by the pipeline. */
   textureEdits?: readonly TextureEdit[];
+  /** Resolution caps for oversized textures, applied after `textureEdits`. */
+  textureCaps?: readonly TextureCap[];
 }

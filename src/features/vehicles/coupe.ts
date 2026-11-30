@@ -8,7 +8,7 @@ export const coupe = {
   id: 'coupe',
   label: 'Coupe',
   source: 'legacy/public/Car.glb',
-  modelUrl: '/models/coupe.v3.glb',
+  modelUrl: '/models/coupe.v4.glb',
   forward: [0, 0, -1],
   zones: {
     paint: ['Body', 'PPF-1', 'PPF-2'],
@@ -59,6 +59,28 @@ export const coupe = {
       slot: 'emissive',
       region: { kind: 'rect', u0: 0, v0: 0, u1: 1, v1: 1 },
       fill: { kind: 'color', hex: '#000000' },
+    },
+  ],
+  // v4: caps for textures larger than their on-screen use (PLAN §9). Gauges and tyre sidewalls stay
+  // full size: the driver's-seat view (Phase 4) puts the gauges in front of the camera.
+  textureCaps: [
+    {
+      reason: 'engine bay, hidden under the closed bonnet',
+      materials: ['Misc'],
+      slot: 'baseColor',
+      maxSize: 256,
+    },
+    {
+      reason: "seat leather grain; 256 looked flat from the driver's seat",
+      materials: ['Leather'],
+      slot: 'baseColor',
+      maxSize: 512,
+    },
+    {
+      reason: 'chassis atlas, only the brake calipers sample it',
+      materials: ['Chassis'],
+      slot: 'baseColor',
+      maxSize: 512,
     },
   ],
 } as const satisfies VehicleConfig;

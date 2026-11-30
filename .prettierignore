@@ -8,4 +8,3 @@ test-results/
 .mail/
 docs/
 src/db/schema/auth.ts
-public/basis/

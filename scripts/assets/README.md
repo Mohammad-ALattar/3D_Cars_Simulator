@@ -9,10 +9,8 @@ version in the file name, and check the paint strip.
 
 ## Requirements
 
-- **KTX-Software v4.x** (Khronos `ktx` CLI) for KTX2 textures: install from
-  <https://github.com/KhronosGroup/KTX-Software/releases> and put `ktx` on `PATH`, or set `KTX_BIN` to the
-  executable (Windows per-user install: `%LOCALAPPDATA%\Programs\KTX-Software\bin\ktx.exe`). Built with
-  v4.4.2. It is a dev-machine tool: CI never rebuilds models (the built files are committed).
+- No external tools for models: textures are encoded with `sharp` (a project dependency). CI never
+  rebuilds models (the built files are committed).
 - A GPU-capable Chromium (Playwright's) for `assets:bake-env`.
 
 ## Sources are read from `legacy/public` (read-only)
@@ -36,9 +34,10 @@ If a source file is missing, the build stops with a message naming the file and 
    sidewalls). Before adding one, check the region is actually sampled by visible geometry (a UV-usage
    overlay) and verify with before/after close-ups.
 6. **Join** every mesh that is _not_ in the registry by material (`flatten` + `join` with a filter).
-7. **Pack**: lossless `weld`, `prune`, KTX2 textures (`ktx2-textures.ts`: ETC1S q128 for colour/ORM/
-   emissive, UASTC + zstd for normal maps; sRGB for colour slots, linear for data; mipmaps), meshopt
-   compression. The Basis transcoder is copied to `public/basis/` (self-hosted).
+7. **Pack**: lossless `weld`, `prune`, WebP textures (`webp-textures.ts`: quality 80, original
+   resolutions; decoded by the browser, no transcoder, PLAN §9 decision of 2026-11-30), meshopt compression.
+   **Texture caps** (`textureCaps`): oversized textures are downscaled first (fails if the texture is
+   shared with a material the cap does not list). Check close-ups before adding one.
 8. **Check** that no registry mesh was lost and no brand mark survived, and enforce the size and
    draw-call (primitive) budgets.
 

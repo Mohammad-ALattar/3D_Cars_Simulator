@@ -17,7 +17,6 @@ import {
   type TintMaterial,
 } from './materials';
 import { afterNextPaint } from './asset-urls';
-import { getKTX2Loader } from './ktx2';
 import { PAINT_FINISHES, ppfPlane, tintParams, VISOR, type Bounds } from './params';
 
 interface BoundModel {
@@ -144,14 +143,9 @@ export function VehicleModel({
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
   const rootScene = useThree((s) => s.scene);
-  // Meshopt geometry + KTX2 (Basis) textures; no Draco (unused, and drei's default decoder is a CDN).
-  // drei's GLTFLoader (three-stdlib) types setKTX2Loader against three-stdlib's KTX2Loader; the
-  // official one (shared with the studio environment, one transcoder pool) has the same load API.
-  const { scene } = useGLTF(vehicle.modelUrl, false, true, (loader) =>
-    loader.setKTX2Loader(
-      getKTX2Loader(gl) as unknown as Parameters<typeof loader.setKTX2Loader>[0],
-    ),
-  );
+  // Meshopt geometry + WebP textures (decoded by the browser, no transcoder; PLAN §9). No Draco
+  // (unused, and drei's default decoder is a CDN).
+  const { scene } = useGLTF(vehicle.modelUrl, false, true);
   const model = useMemo(
     () => bindModel(scene, vehicle, glassEnv, paintExtension),
     [scene, vehicle, glassEnv, paintExtension],

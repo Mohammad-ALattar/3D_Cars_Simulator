@@ -1,7 +1,7 @@
 import { statSync } from 'node:fs';
 import path from 'node:path';
 
-import { NodeIO, type Document } from '@gltf-transform/core';
+import { ImageUtils, NodeIO, type Document } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -84,5 +84,24 @@ describe.each(Object.values(VEHICLES))('$id', (vehicle) => {
       .listMeshes()
       .reduce((s, m) => s + m.listPrimitives().length, 0);
     expect(primitives).toBeLessThanOrEqual(BUDGET.maxPrimitives);
+  });
+
+  it('only uses textures the browser decodes itself (the viewer has no KTX2/Basis loader)', () => {
+    const root = docs.get(vehicle.id)!.getRoot();
+    expect(root.listExtensionsUsed().map((e) => e.extensionName)).not.toContain(
+      'KHR_texture_basisu',
+    );
+    for (const texture of root.listTextures())
+      expect(['image/webp', 'image/png', 'image/jpeg']).toContain(texture.getMimeType());
+  });
+
+  it.each(vehicle.textureCaps ?? [])('caps $materials to $maxSize px ($reason)', (cap) => {
+    const materials = docs.get(vehicle.id)!.getRoot().listMaterials();
+    for (const name of cap.materials) {
+      const m = materials.find((x) => x.getName() === name)!;
+      const texture = cap.slot === 'baseColor' ? m.getBaseColorTexture() : m.getEmissiveTexture();
+      const size = ImageUtils.getSize(texture!.getImage()!, texture!.getMimeType())!;
+      expect(Math.max(...size)).toBeLessThanOrEqual(cap.maxSize);
+    }
   });
 });
