@@ -11,6 +11,25 @@ export const en = {
     headline: 'Sell film on a car they can turn',
     skip: 'Skip intro',
     demoCta: 'See the live demo',
+    frames: {
+      rotate: {
+        title: 'Every angle',
+        body: 'A real-time 3D model in a night studio. Scroll turns the car.',
+      },
+      paint: {
+        title: 'Their colour',
+        body: 'Customers match their own paint before choosing film.',
+      },
+      ppf: {
+        title: 'Protection, visible',
+        body: 'Paint protection film shown on the exact panels it covers.',
+      },
+      tint: {
+        title: 'Shade by shade',
+        body: 'Window tint darkens step by step, with legal limits flagged.',
+      },
+      cta: { title: 'Ready to quote', body: 'The finished build, one tap from a quote request.' },
+    },
   },
   home: {
     title: 'A 3D film configurator for tint and PPF shops',

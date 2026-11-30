@@ -1,5 +1,6 @@
 import { type Metadata } from 'next';
 
+import { configuratorMessages } from '@/i18n/messages/configurator';
 import { settingsMessages } from '@/i18n/messages/settings';
 import { LOCALES } from '@/i18n/locales';
 import { getMessages } from '@/i18n/server';
@@ -20,6 +21,7 @@ export default async function GallerySettingsPage() {
   const images = await listGalleryImages(tenant.tenantId);
   const site = await getTenantBySlug(tenant.slug);
   const copy = settingsCopy.gallery;
+  const { vehicleNames } = await getMessages(configuratorMessages);
   return (
     <div className="grid gap-6">
       <div>
@@ -30,6 +32,7 @@ export default async function GallerySettingsPage() {
         key={images.map((i) => `${i.id}:${JSON.stringify(i.caption)}:${i.vehicle}`).join('|')}
         max={MAX_GALLERY_IMAGES}
         locales={site?.enabledLocales ?? LOCALES}
+        vehicleNames={vehicleNames}
         images={images.map(({ id, thumbUrl, caption, vehicle }) => ({
           id,
           thumbUrl,

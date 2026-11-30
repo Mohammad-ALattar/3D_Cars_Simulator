@@ -34,11 +34,14 @@ export function GalleryManager({
   images,
   max,
   locales,
+  vehicleNames,
 }: {
   images: GalleryRow[];
   max: number;
   /** The site's languages: one caption field each. */
   locales: readonly Locale[];
+  /** Vehicle names in the dashboard language. */
+  vehicleNames: Record<string, string>;
 }) {
   const settingsCopy = useMessages(settingsMessages);
   const copy = settingsCopy.gallery;
@@ -113,6 +116,7 @@ export function GalleryManager({
           {images.map((img, i) => (
             <GalleryItem
               locales={locales}
+              vehicleNames={vehicleNames}
               key={img.id}
               image={img}
               first={i === 0}
@@ -130,6 +134,7 @@ export function GalleryManager({
 function GalleryItem({
   image,
   locales,
+  vehicleNames,
   first,
   last,
   busy,
@@ -137,6 +142,7 @@ function GalleryItem({
 }: {
   image: GalleryRow;
   locales: readonly Locale[];
+  vehicleNames: Record<string, string>;
   first: boolean;
   last: boolean;
   busy: boolean;
@@ -194,7 +200,7 @@ function GalleryItem({
             <option value="">{copy.noVehicle}</option>
             {VEHICLE_IDS.map((v) => (
               <option key={v} value={v}>
-                {VEHICLES[v].label}
+                {vehicleNames[v] ?? VEHICLES[v].label}
               </option>
             ))}
           </select>

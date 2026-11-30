@@ -1,5 +1,7 @@
 'use client';
 
+import '@/lib/zod-jitless';
+
 import { createContext, useContext, type ReactNode } from 'react';
 
 import { DEFAULT_LOCALE, type Locale } from './locales';

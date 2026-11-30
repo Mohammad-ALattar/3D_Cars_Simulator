@@ -22,7 +22,7 @@ import { useHeroStore } from './hero-store';
 import { HeroProvider, useHeroViewer } from './HeroScene';
 import { HERO_INTERACTIVE_MARK } from './marks';
 import { heroStillUrl } from './stills';
-import { BASE_CONFIG, heroStateAt, STORY } from './story';
+import { BASE_CONFIG, heroStateAt, STORY, type StoryFrameId } from './story';
 
 const Viewer = dynamic(() => import('@/features/configurator/viewer'), { ssr: false });
 
@@ -43,6 +43,8 @@ export interface ScrollHeroProps {
   headline: string;
   cta: { label: string; href: string };
   skipLabel: string;
+  /** Storyboard captions, per frame (marketing messages `hero.frames`). */
+  frames: Record<StoryFrameId, { title: string; body: string }>;
   /** Accent of the PPF coverage sheen. */
   accent?: string;
 }
@@ -73,7 +75,13 @@ function HeroViewer({ maxDpr }: { maxDpr: number }) {
   return <Viewer catalog={DEFAULT_CATALOG} maxDpr={maxDpr} {...useHeroViewer()} />;
 }
 
-function ScrollHeroInner({ headline, cta, skipLabel, accent = PLATFORM_ACCENT }: ScrollHeroProps) {
+function ScrollHeroInner({
+  headline,
+  cta,
+  skipLabel,
+  frames,
+  accent = PLATFORM_ACCENT,
+}: ScrollHeroProps) {
   const store = useConfiguratorStore();
   const hero = useHeroStore();
   const ready = useConfigurator((s) => s.viewerReady);
@@ -204,7 +212,7 @@ function ScrollHeroInner({ headline, cta, skipLabel, accent = PLATFORM_ACCENT }:
         {/* Frame 1 only: fades and shrinks as the car takes over (heroStateAt().headline). */}
         <div
           ref={title}
-          className="pointer-events-none absolute inset-x-0 top-0 origin-top-left p-6 pt-20 will-change-transform sm:p-12 sm:pt-24"
+          className="pointer-events-none absolute inset-x-0 top-0 origin-top-left p-6 pt-20 will-change-transform sm:p-12 sm:pt-24 rtl:origin-top-right"
         >
           <h1 className="max-w-3xl font-display text-[1.75rem] leading-[1.1] text-balance text-white sm:text-6xl sm:leading-[1.05]">
             {headline}
@@ -227,8 +235,10 @@ function ScrollHeroInner({ headline, cta, skipLabel, accent = PLATFORM_ACCENT }:
               <p className="text-xs font-semibold tracking-[0.18em] text-white/80 uppercase">
                 {String(i + 1).padStart(2, '0')} / {String(STORY.length).padStart(2, '0')}
               </p>
-              <p className="mt-1 font-display text-2xl text-white sm:text-3xl">{f.title}</p>
-              <p className="mt-2 text-sm text-white/90 sm:text-base">{f.body}</p>
+              <p className="mt-1 font-display text-2xl text-white sm:text-3xl">
+                {frames[f.id].title}
+              </p>
+              <p className="mt-2 text-sm text-white/90 sm:text-base">{frames[f.id].body}</p>
             </li>
           ))}
         </ol>
@@ -259,7 +269,7 @@ function ScrollHeroInner({ headline, cta, skipLabel, accent = PLATFORM_ACCENT }:
 }
 
 /** Reduced motion: the story as baked frames, no scrubbing, no camera motion, no WebGL. */
-export function StaticHero({ headline, cta }: ScrollHeroProps) {
+export function StaticHero({ headline, cta, frames }: ScrollHeroProps) {
   return (
     <section
       aria-label={headline}
@@ -285,8 +295,8 @@ export function StaticHero({ headline, cta }: ScrollHeroProps) {
               <p className="text-xs font-semibold tracking-[0.18em] text-white/80 uppercase">
                 {String(i + 1).padStart(2, '0')}
               </p>
-              <p className="font-display text-xl text-white sm:text-2xl">{f.title}</p>
-              <p className="text-sm text-white/90 sm:text-base">{f.body}</p>
+              <p className="font-display text-xl text-white sm:text-2xl">{frames[f.id].title}</p>
+              <p className="text-sm text-white/90 sm:text-base">{frames[f.id].body}</p>
             </div>
           </li>
         ))}

@@ -421,6 +421,11 @@ One feature branch per step, committed and pushed per step. Review checkpoints c
 | 14 | Custom domains | Vercel client tests; bounded cache + unknown-host rate limit tests; unverified domains never route |
 | 15 | Acceptance: budgets re-measured in both locales (median of 5) and recorded here | All checks above pass |
 
+- Step 8 (CSP enforcing), found by checking a production build (the dev policy allows inline styles and `eval`, so e2e can't see these):
+  - The 3D mesh decoder compiles WebAssembly: `'wasm-unsafe-eval'` (WebAssembly only, not `eval`). Without it the models don't load.
+  - vaul (mobile sheet) injects a stylesheet that can't carry a nonce: allowed by its exact hash; a unit test recomputes it from the installed vaul.
+  - zod probes `new Function` on first parse (a violation report on every page): jitless mode, set from the root client provider. Cost: ≈ 21–30 KB decoded JS per page (zod core); routes stay within the JS budget (baseline updated).
+  - Every 404 renders per request (public catch-all, app-tree catch-alls). Next's static `/_not-found` is only reached by asset-like URLs that skip the proxy; it shows without its scripts.
 - ✅ `prefers-reduced-motion` respected in both locales. Snapshot attached to the lead email. Arabic pages are fully RTL, and keyboard order follows the visual order.
 
 ## 12. Open questions
