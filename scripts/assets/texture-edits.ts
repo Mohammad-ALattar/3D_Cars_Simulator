@@ -86,6 +86,36 @@ export function applyTextureEdit(img: Rgba, edit: TextureEdit): number {
   return changed;
 }
 
+/**
+ * Is a rect region uniform in a (possibly resized and lossy-encoded) texture? Colours are
+ * compared premultiplied by alpha (WebP may change the RGB of fully transparent pixels), on the
+ * region inset by 2 px (edges blend with neighbours after resizing). Uniform: at most 0.5 % of
+ * pixels differ from the region's median by more than 32 / 255 in any channel. A painted-out
+ * brand mark passes; lettering or a logo (high-contrast strokes) does not.
+ */
+export function rectIsBlank(
+  img: Rgba,
+  region: { u0: number; v0: number; u1: number; v1: number },
+): { blank: boolean; deviating: number; pixels: number } {
+  const { width: w, height: h, data } = img;
+  const inset = 2;
+  const x0 = Math.max(0, Math.floor(region.u0 * w) + inset);
+  const x1 = Math.min(w - 1, Math.ceil(region.u1 * w) - 1 - inset);
+  const y0 = Math.max(0, Math.floor(region.v0 * h) + inset);
+  const y1 = Math.min(h - 1, Math.ceil(region.v1 * h) - 1 - inset);
+  const pre: number[][] = [];
+  for (let y = y0; y <= y1; y++)
+    for (let x = x0; x <= x1; x++) {
+      const i = (y * w + x) * 4;
+      const a = data[i + 3]!;
+      pre.push([(data[i]! * a) / 255, (data[i + 1]! * a) / 255, (data[i + 2]! * a) / 255, a]);
+    }
+  if (pre.length === 0) return { blank: true, deviating: 0, pixels: 0 };
+  const med = [0, 1, 2, 3].map((c) => median(pre.map((p) => p[c]!)));
+  const deviating = pre.filter((p) => p.some((v, c) => Math.abs(v - med[c]!) > 32)).length;
+  return { blank: deviating <= pre.length * 0.005, deviating, pixels: pre.length };
+}
+
 export async function decode(image: Uint8Array): Promise<Rgba> {
   const { data, info } = await sharp(image)
     .ensureAlpha()

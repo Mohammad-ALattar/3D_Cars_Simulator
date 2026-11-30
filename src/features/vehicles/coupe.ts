@@ -8,7 +8,7 @@ export const coupe = {
   id: 'coupe',
   label: 'Coupe',
   source: 'legacy/public/Car.glb',
-  modelUrl: '/models/coupe.v4.glb',
+  modelUrl: '/models/coupe.v5.glb',
   forward: [0, 0, -1],
   zones: {
     paint: ['Body', 'PPF-1', 'PPF-2'],
@@ -60,7 +60,81 @@ export const coupe = {
       region: { kind: 'rect', u0: 0, v0: 0, u1: 1, v1: 1 },
       fill: { kind: 'color', hex: '#000000' },
     },
+    // v5: brand marks in atlas regions, rendered (start/stop button) or only shipped in the file.
+    // Regions read off UV grids of the source atlases (scripts/assets/README.md). The model
+    // author's credit in the grille atlas stays (attribution).
+    {
+      reason: 'brand wings on the start/stop button (driver-seat view); START/STOP/ENGINE kept',
+      materials: ['Interior_Letterings_Buttons'],
+      slot: 'baseColor',
+      region: { kind: 'rect', u0: 0.755, v0: 0.066, u1: 0.972, v1: 0.123 },
+      fill: { kind: 'border-median' },
+    },
+    {
+      reason: 'model name lettering in the button atlas (not sampled, shipped in the file)',
+      materials: ['Interior_Letterings_Buttons'],
+      slot: 'baseColor',
+      region: { kind: 'rect', u0: 0.015, v0: 0.035, u1: 0.33, v1: 0.13 },
+      fill: { kind: 'border-median' },
+    },
+    {
+      reason: 'brand name and wings in the button atlas (not sampled, shipped in the file)',
+      materials: ['Interior_Letterings_Buttons'],
+      slot: 'baseColor',
+      region: { kind: 'rect', u0: 0.37, v0: 0, u1: 0.71, v1: 0.165 },
+      fill: { kind: 'border-median' },
+    },
+    {
+      reason: 'audio brand icon (circled b) in the button atlas',
+      materials: ['Interior_Letterings_Buttons'],
+      slot: 'baseColor',
+      region: { kind: 'rect', u0: 0.91, v0: 0.49, u1: 0.99, v1: 0.553 },
+      fill: { kind: 'border-median' },
+    },
+    {
+      reason: 'audio brand icon (circled b) in the button emissive map',
+      materials: ['Interior_Letterings_Buttons'],
+      slot: 'emissive',
+      region: { kind: 'rect', u0: 0.91, v0: 0.49, u1: 0.99, v1: 0.553 },
+      fill: { kind: 'border-median' },
+    },
+    {
+      reason: 'model name badge in the grille atlas (not sampled, shipped in the file)',
+      materials: ['Grille'],
+      slot: 'baseColor',
+      region: { kind: 'rect', u0: 0.1, v0: 0.565, u1: 0.28, v1: 0.66 },
+      fill: { kind: 'border-median' },
+    },
+    {
+      reason: 'brand wings badge in the grille atlas (not sampled, shipped in the file)',
+      materials: ['Grille'],
+      slot: 'baseColor',
+      region: { kind: 'rect', u0: 0, v0: 0.745, u1: 0.385, v1: 1 },
+      fill: { kind: 'border-median' },
+    },
+    {
+      reason: 'caliper brand lettering in the engine-bay atlas (not sampled, shipped in the file)',
+      materials: ['Misc'],
+      slot: 'baseColor',
+      region: { kind: 'rect', u0: 0.095, v0: 0.02, u1: 0.245, v1: 0.14 },
+      fill: { kind: 'border-median' },
+    },
+    {
+      reason: 'brand name in the engine-bay atlas (not sampled, shipped in the file)',
+      materials: ['Misc'],
+      slot: 'baseColor',
+      region: { kind: 'rect', u0: 0.095, v0: 0.7, u1: 0.145, v1: 0.945 },
+      fill: { kind: 'border-median' },
+    },
+    {
+      reason: 'model name card in the engine-bay atlas (not sampled, shipped in the file)',
+      materials: ['Misc'],
+      slot: 'baseColor',
+      region: { kind: 'rect', u0: 0.252, v0: 0.83, u1: 0.355, v1: 0.952 },
+      fill: { kind: 'border-median' },
+    },
   ],
+  renameMaterials: { Aston_Martin_DB11_Signature: 'Engine_Plaque' },
   // v4: caps for textures larger than their on-screen use (PLAN §9). Gauges and tyre sidewalls stay
   // full size: the driver's-seat view (Phase 4) puts the gauges in front of the camera.
   textureCaps: [

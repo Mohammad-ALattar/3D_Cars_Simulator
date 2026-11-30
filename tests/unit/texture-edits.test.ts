@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { applyTextureEdit, type Rgba } from '../../scripts/assets/texture-edits';
+import { findBrandTerms, glbJson } from '@/features/vehicles/white-label';
+
+import { applyTextureEdit, rectIsBlank, type Rgba } from '../../scripts/assets/texture-edits';
 
 function image(
   w: number,
@@ -62,5 +64,51 @@ describe('applyTextureEdit', () => {
     });
     expect(px(img, 50, 88)).toEqual([40, 40, 40]); // lettering gone, inner band colour
     expect(px(img, 50, 93)).toEqual([70, 70, 70]); // outer band preserved
+  });
+});
+
+describe('rectIsBlank (build check: painted-out regions stay blank in the built texture)', () => {
+  const whole = { u0: 0, v0: 0, u1: 1, v1: 1 };
+
+  it('passes a uniform region with mild compression noise', () => {
+    const img = image(40, 40, (x, y) => [100 + ((x + y) % 5), 100, 100]);
+    expect(rectIsBlank(img, whole).blank).toBe(true);
+  });
+
+  it('fails a region with lettering (high-contrast strokes)', () => {
+    const img = image(40, 40, (x) => (x % 8 < 2 ? [250, 250, 250] : [60, 60, 60]));
+    expect(rectIsBlank(img, whole).blank).toBe(false);
+  });
+
+  it('ignores the colour of fully transparent pixels (WebP may change it)', () => {
+    const img = image(40, 40, (x, y) => [(x * 37) % 256, (y * 91) % 256, 7]);
+    for (let i = 3; i < img.data.length; i += 4) img.data[i] = 0;
+    expect(rectIsBlank(img, whole).blank).toBe(true);
+  });
+});
+
+describe('findBrandTerms (build check: no brand names in the glTF JSON)', () => {
+  it('finds brand names in any case, inside identifiers', () => {
+    expect(findBrandTerms('{"materials":[{"name":"Aston_Martin_DB11_Signature"}]}')).toEqual([
+      'aston',
+      'martin',
+      'db11',
+    ]);
+  });
+
+  it('passes neutral names', () => {
+    expect(findBrandTerms('{"materials":[{"name":"Engine_Plaque"},{"name":"carpaint"}]}')).toEqual(
+      [],
+    );
+  });
+
+  it('reads the JSON chunk of a GLB', () => {
+    const json = new TextEncoder().encode('{"asset":{"version":"2.0"}}');
+    const glb = new Uint8Array(20 + json.length);
+    const view = new DataView(glb.buffer);
+    view.setUint32(0, 0x46546c67, true);
+    view.setUint32(12, json.length, true);
+    glb.set(json, 20);
+    expect(glbJson(glb)).toBe('{"asset":{"version":"2.0"}}');
   });
 });

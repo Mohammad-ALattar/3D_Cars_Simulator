@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 import { ImageUtils, NodeIO, type Document } from '@gltf-transform/core';
@@ -7,8 +7,10 @@ import { MeshoptDecoder } from 'meshoptimizer';
 import { beforeAll, describe, expect, it } from 'vitest';
 
 import { VEHICLES } from '@/features/vehicles';
+import { findBrandTerms, glbJson } from '@/features/vehicles/white-label';
 
 import { BUDGET, registryNames } from '../../scripts/assets/budget';
+import { decode, rectIsBlank } from '../../scripts/assets/texture-edits';
 
 /**
  * PLAN §6.3 mesh-name test, against the *built* models in /public (what the browser loads).
@@ -48,6 +50,30 @@ describe.each(Object.values(VEHICLES))('$id', (vehicle) => {
   it('has no brand marks left', () => {
     const names = meshNodeNames(docs.get(vehicle.id)!);
     expect(names.filter((n) => vehicle.hidden.includes(n))).toEqual([]);
+  });
+
+  it('has no brand names in its glTF JSON (node, mesh, material, texture names)', () => {
+    const glb = new Uint8Array(readFileSync(path.join('public', vehicle.modelUrl)));
+    expect(findBrandTerms(glbJson(glb))).toEqual([]);
+  });
+
+  it.each(
+    (vehicle.textureEdits ?? []).flatMap((edit) =>
+      edit.region.kind === 'rect'
+        ? edit.materials.map((material) => ({ material, edit, region: edit.region }))
+        : [],
+    ),
+  )('keeps "$edit.reason" blank ($material)', async ({ material, edit, region }) => {
+    const m = docs
+      .get(vehicle.id)!
+      .getRoot()
+      .listMaterials()
+      .find((x) => x.getName() === material);
+    if (!m) return; // pruned: no mesh uses the material, nothing ships
+    const texture = edit.slot === 'baseColor' ? m.getBaseColorTexture() : m.getEmissiveTexture();
+    if (!texture?.getImage()) return;
+    if (region.kind !== 'rect') return;
+    expect(rectIsBlank(await decode(texture.getImage()!), region).blank).toBe(true);
   });
 
   it('blanks the licence plates', () => {
