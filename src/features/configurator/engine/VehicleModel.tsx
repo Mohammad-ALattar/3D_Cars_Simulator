@@ -1,6 +1,6 @@
 import { useGLTF } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Box3, type Mesh, type Object3D, type Texture } from 'three';
 
 import { type Configuration } from '@/config/domain';
@@ -17,6 +17,7 @@ import {
   type TintMaterial,
 } from './materials';
 import { afterNextPaint } from './asset-urls';
+import { prepareModel } from './warm-up';
 import { PAINT_FINISHES, ppfPlane, tintParams, VISOR, type Bounds } from './params';
 
 interface BoundModel {
@@ -119,7 +120,7 @@ export function VehicleModel({
   onFirstFrame,
   paintExtension,
   onModel,
-  children,
+  onShown,
 }: {
   vehicle: VehicleConfig;
   glassEnv: Texture;
@@ -133,10 +134,10 @@ export function VehicleModel({
   /** Marketing hero only: the bound model root (model space = world space), once per vehicle. */
   onModel?: (root: Object3D) => void;
   /**
-   * Scene parts that must see the car from its first frame (the baked contact shadow). Mounted in
-   * the same commit as the car, so their first useFrame runs in the frame that shows it.
+   * Called in the same tick that adds the car to the scene, so state set here commits together
+   * with it (the contact shadow re-bakes in the car's first frame).
    */
-  children?: ReactNode;
+  onShown?: () => void;
 }) {
   const store = useConfiguratorStore();
   const invalidate = useThree((s) => s.invalidate);
@@ -189,22 +190,23 @@ export function VehicleModel({
     [model],
   );
 
-  // Compile every shader before the car joins the scene. compileAsync uses
-  // KHR_parallel_shader_compile where available, so the main thread is not blocked for seconds
-  // while the driver compiles (it was the largest long task on mobile). Without the extension it
-  // compiles synchronously, as a first render would.
+  // Compile every shader and do the first-draw work before the car joins the scene, in short tasks
+  // (prepareModel: compileAsync per mesh, uniform reflection, texture uploads). compileAsync uses
+  // KHR_parallel_shader_compile where available, so the GPU compile does not block the main
+  // thread; without the extension it compiles synchronously, as a first render would.
   const [compiledFor, setCompiledFor] = useState<typeof model | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void gl.compileAsync(model.root, camera, rootScene).then(() => {
-      if (cancelled) return;
+    void prepareModel(gl, model.root, camera, rootScene, () => cancelled).then((done) => {
+      if (!done) return;
+      onShown?.();
       setCompiledFor(model);
       invalidate();
     });
     return () => {
       cancelled = true;
     };
-  }, [gl, camera, rootScene, model, invalidate]);
+  }, [gl, camera, rootScene, model, invalidate, onShown]);
 
   // useFrame runs right before the render, so this fires in the first frame that shows the car.
   const signaled = useRef(false);
@@ -214,10 +216,5 @@ export function VehicleModel({
     onFirstFrame();
   });
 
-  return compiledFor === model ? (
-    <>
-      <primitive object={model.root} />
-      {children}
-    </>
-  ) : null;
+  return compiledFor === model ? <primitive object={model.root} /> : null;
 }

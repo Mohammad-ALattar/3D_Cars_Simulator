@@ -24,19 +24,28 @@ const BACKGROUND = '#0b0c0e';
 export const INTERACTIVE_3D_MARK = 'configurator:3d-interactive';
 
 /**
- * Contact shadow, baked once (frames={1}): rendered as a child of VehicleModel, so it mounts with
- * the car and bakes in the car's first frame. Memoized without props: drei's ContactShadows
- * restarts its frame count on every re-render, so a Scene re-render (any option change) would
- * otherwise re-bake it.
+ * Contact shadow, baked once per `bake` value (frames={1}). Mounted from the start, so its first
+ * (empty) bake compiles the blur and plane programs while the model downloads; remounted (key) in
+ * the commit that adds the car, so it re-bakes in the car's first frame with only the depth
+ * program left to compile. Memoized: drei's ContactShadows restarts its frame count on every
+ * re-render, so a Scene re-render (any option change) would otherwise re-bake it.
  *
  * Stays at y = 0 (the default): drei renders its blur passes with a plane at the world origin
  * through the shadow camera (near = 0) at the group's position. Raised even 2 mm, the plane is
  * behind that camera, both blur passes draw nothing and the last one clears the target, so the
  * shadow was empty (Phase 2 had it at y = 0.002). The scene has no floor mesh to z-fight with.
  */
-const StudioShadow = memo(function StudioShadow() {
+const StudioShadow = memo(function StudioShadow({ bake }: { bake: string }) {
   return (
-    <ContactShadows frames={1} scale={14} blur={2.4} far={2.5} opacity={0.7} resolution={512} />
+    <ContactShadows
+      key={bake}
+      frames={1}
+      scale={14}
+      blur={2.4}
+      far={2.5}
+      opacity={0.7}
+      resolution={512}
+    />
   );
 });
 
@@ -54,6 +63,9 @@ function Scene({
   const vehicle = VEHICLES[vehicleId];
   const glassEnv = useStudioEnvironment();
   const [bounds, setBounds] = useState<Bounds | null>(null);
+  // Which vehicle is in the scene (the contact shadow re-bakes when it changes).
+  const [shown, setShown] = useState<string | null>(null);
+  const onShown = useCallback(() => setShown(vehicle.id), [vehicle.id]);
   const setViewerReady = useConfigurator((s) => s.setViewerReady);
   const onReady = useCallback((b: Bounds) => setBounds(b), []);
   // "Interactive 3D" (PLAN §11): the first frame that shows the car; orbiting works from here.
@@ -75,10 +87,10 @@ function Scene({
           onFirstFrame={onFirstFrame}
           paintExtension={extension.paintExtension}
           onModel={extension.onModel}
-        >
-          <StudioShadow />
-        </VehicleModel>
+          onShown={onShown}
+        />
       )}
+      <StudioShadow bake={shown === vehicle.id ? vehicle.id : `pending-${vehicle.id}`} />
       {!extension.externalCamera && (
         <CameraRig bounds={bounds} forward={vehicle.forward} preset={preset} />
       )}
