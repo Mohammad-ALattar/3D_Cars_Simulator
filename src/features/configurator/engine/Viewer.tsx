@@ -150,7 +150,9 @@ export default function Viewer({ catalog, preset, perf = false, ...extension }: 
             toneMapping: NeutralToneMapping,
             toneMappingExposure: STUDIO_EXPOSURE,
           }}
-          aria-label={configuratorCopy.canvasLabel(VEHICLES[vehicleId].label)}
+          aria-label={configuratorCopy.canvasLabel(
+            configuratorCopy.vehicleNames[vehicleId] ?? VEHICLES[vehicleId].label,
+          )}
           role="img"
         >
           {/* Drop resolution on weak devices, raise it back when there is headroom. */}

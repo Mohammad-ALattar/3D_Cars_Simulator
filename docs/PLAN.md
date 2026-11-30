@@ -292,7 +292,10 @@ domains        + verification jsonb (Vercel's records), lastCheckedAt
 
 - `localized(text, locale, tenantDefault)`: the requested locale, else the tenant default, else the first non-empty value.
 - Stored plain strings are migrated to `{ [tenantDefault]: value }`, and the schemas accept them during the transition.
-- Platform catalog defaults (`src/features/catalog/defaults.ts`) ship English and Arabic.
+- Platform catalog defaults ship English (`src/features/catalog/defaults.ts`) and Arabic (`defaults-text.ts`); untranslated items fall back to English.
+- Catalog specs are a list per locale (`{ en: [...], ar: [...] }`); the dashboard edits one language at a time and doesn't store a list equal to that language's default.
+- Service tiers (`1 year`, …) are not translated yet: the configuration stores the tier label itself (URL, leads). Translating them needs stable tier ids first (open item).
+- The proxy reads a tenant's languages through a bounded cache (60 s; unknown slugs 5 min; a miss budget per second), so a language change shows on the site within a minute.
 
 - `configuration` is validated with the same zod schema as the client before insert.
 - Every dashboard query is scoped by the session's `tenantId` (one helper `requireTenant()`; no raw queries without it). Admin routes use `requireSuperAdmin()`. Suspended tenants: the site shows an "unavailable" page and the lead action rejects.

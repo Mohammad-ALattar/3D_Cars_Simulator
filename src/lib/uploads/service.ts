@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { type LocalizedText } from '@/i18n/localized';
+
 import { randomUUID } from 'node:crypto';
 
 import { and, eq, max, sql } from 'drizzle-orm';
@@ -104,7 +106,7 @@ class GalleryFullError extends Error {}
 export async function finalizeGalleryUpload(
   tenantId: string,
   key: string,
-  meta: { caption?: string | null; vehicle?: VehicleId | null },
+  meta: { caption?: LocalizedText | null; vehicle?: VehicleId | null },
   storage: StorageDriver = getStorage(),
 ) {
   const tmp = await takeTmp(tenantId, key, 'gallery', storage);
@@ -137,7 +139,7 @@ export async function finalizeGalleryUpload(
             thumbUrl: storage.publicUrl(keys.thumb),
             width: large.width,
             height: large.height,
-            caption: meta.caption?.trim() || null,
+            caption: nonEmpty(meta.caption),
             vehicle: meta.vehicle ?? null,
             sortOrder: (count?.last ?? -1) + 1,
           })
@@ -255,12 +257,23 @@ export async function reorderGallery(tenantId: string, orderedIds: string[]) {
 export async function updateGalleryImage(
   tenantId: string,
   imageId: string,
-  patch: { caption: string | null; vehicle: VehicleId | null },
+  patch: { caption: LocalizedText | null; vehicle: VehicleId | null },
 ) {
   const updated = await db
     .update(galleryImages)
-    .set({ caption: patch.caption?.trim() || null, vehicle: patch.vehicle })
+    .set({ caption: nonEmpty(patch.caption), vehicle: patch.vehicle })
     .where(and(eq(galleryImages.id, imageId), eq(galleryImages.tenantId, tenantId)))
     .returning({ id: galleryImages.id });
   return { ok: updated.length === 1 };
+}
+
+/** A caption with no text in any locale is stored as null. */
+function nonEmpty(caption: LocalizedText | null | undefined): LocalizedText | null {
+  if (!caption) return null;
+  const kept = Object.fromEntries(
+    Object.entries(caption)
+      .filter(([, v]) => typeof v === 'string' && v.trim() !== '')
+      .map(([k, v]) => [k, (v as string).trim()]),
+  ) as LocalizedText;
+  return Object.keys(kept).length > 0 ? kept : null;
 }

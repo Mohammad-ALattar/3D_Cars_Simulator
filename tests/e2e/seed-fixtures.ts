@@ -1,11 +1,13 @@
 /**
  * E2E fixture tenants (idempotent), run by global-setup after the demo seed:
- * - "e2e-fresh": a new shop as created by the admin (no contact details, no photos, defaults).
+ * - "e2e-fresh": a new shop as created by the admin (no contact details, no photos, defaults),
+ *   offered in English only.
  * - "e2e-gallery": contact details, three photos, and the Track Pack PPF kit disabled.
  * - "e2e-leads": an owner (E2E_OWNER) and exactly one fresh lead per run (dashboard tests).
  * - "e2e-suspend": active at the start of each run (admin suspend/reactivate).
  * - "e2e-flow": an owner (E2E_FLOW_OWNER), default branding each run (Phase 3 acceptance).
  */
+import { type VehicleId } from '@/config/domain';
 import { and, eq } from 'drizzle-orm';
 
 import { db, pool } from '@/db';
@@ -51,11 +53,16 @@ async function ensureOwner(
 }
 
 async function main() {
-  await ensureTenant({
+  const freshId = await ensureTenant({
     name: 'Fresh Film Co',
     slug: 'e2e-fresh',
     notificationEmail: 'fresh@example.com',
   });
+  // An English-only site (i18n.spec.ts: /ar goes to /en, no language switcher).
+  await db
+    .update(tenants)
+    .set({ enabledLocales: ['en'], defaultLocale: 'en' })
+    .where(eq(tenants.id, freshId));
 
   const galleryId = await ensureTenant({
     name: 'Gallery Wraps',
@@ -77,7 +84,7 @@ async function main() {
         thumbUrl: posterUrl(vehicle, 'mobile'),
         width: 1590,
         height: 1264,
-        caption: `Sample ${vehicle} build`,
+        caption: { en: `Sample ${vehicle} build` },
         vehicle,
         sortOrder: i,
       })),
@@ -90,6 +97,21 @@ async function main() {
         .set({ url: posterUrl(vehicle, 'desktop'), thumbUrl: posterUrl(vehicle, 'mobile') })
         .where(and(eq(galleryImages.tenantId, galleryId), eq(galleryImages.vehicle, vehicle)));
     }
+  }
+  // Captions per locale (i18n.spec.ts): both languages, and one in Arabic only (shown as the
+  // fallback on /en).
+  const captions = {
+    coupe: { en: 'Sample coupe build', ar: 'تصميم كوبيه نموذجي' },
+    suv: { en: 'Sample suv build' },
+    pickup: { ar: 'بيك أب بتظليل سيراميك' },
+  } as const;
+  for (const [vehicle, caption] of Object.entries(captions)) {
+    await db
+      .update(galleryImages)
+      .set({ caption })
+      .where(
+        and(eq(galleryImages.tenantId, galleryId), eq(galleryImages.vehicle, vehicle as VehicleId)),
+      );
   }
   const leadsTenant = await ensureTenant({
     name: 'Lead Desk Films',

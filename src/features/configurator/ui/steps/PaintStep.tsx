@@ -28,7 +28,7 @@ export function PaintStep() {
   return (
     <div>
       <fieldset>
-        <legend className="sr-only">Paint colour</legend>
+        <legend className="sr-only">{copy.legend}</legend>
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4">
           {paints.map((p) => {
             const checked = !isCustom && paint.id === p.id;

@@ -1,5 +1,7 @@
 import { index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
+import { type LocalizedText } from '@/i18n/localized';
+
 import { type VehicleId } from '@/config/domain';
 import { type CatalogOverrides } from '@/features/catalog/overrides';
 
@@ -32,7 +34,8 @@ export const galleryImages = pgTable(
     thumbUrl: text('thumb_url').notNull(),
     width: integer('width').notNull(),
     height: integer('height').notNull(),
-    caption: text('caption'),
+    /** Per locale (src/i18n/localized.ts). */
+    caption: jsonb('caption').$type<LocalizedText>(),
     vehicle: text('vehicle').$type<VehicleId>(),
     sortOrder: integer('sort_order').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

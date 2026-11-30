@@ -3,7 +3,14 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { LOCALE_COOKIE, LOCALE_HEADER, PUBLIC_PATH_HEADER, stripLocale } from '@/i18n/locales';
 import { buildCsp, createNonce } from '@/lib/security/csp';
 import { robotsHeaderFor } from '@/lib/seo/rules';
-import { decideRoute, routingConfigFromEnv, TENANT_HEADER } from '@/lib/tenancy/routing';
+import { resolveHost } from '@/lib/tenancy/host';
+import { tenantLocaleSettings } from '@/lib/tenancy/locale-settings';
+import {
+  ALL_LOCALES,
+  decideRoute,
+  routingConfigFromEnv,
+  TENANT_HEADER,
+} from '@/lib/tenancy/routing';
 
 /**
  * Host-based tenancy and the locale (PLAN §4). Decisions live in src/lib/tenancy/routing.ts (pure,
@@ -23,8 +30,14 @@ import { decideRoute, routingConfigFromEnv, TENANT_HEADER } from '@/lib/tenancy/
 const CSP_HEADER = 'Content-Security-Policy-Report-Only';
 const ONE_YEAR = 60 * 60 * 24 * 365;
 
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname, search, protocol } = request.nextUrl;
+  // eslint-disable-next-line no-restricted-syntax -- routingConfigFromEnv reads only non-secret routing keys (PLATFORM_ROOT_DOMAIN, VERCEL_*, NODE_ENV)
+  const config = routingConfigFromEnv(process.env);
+  // A tenant's site languages decide where an unprefixed or disabled-locale URL goes.
+  const host = resolveHost(request.headers.get('host'), config.rootDomain);
+  const locales =
+    (host.kind === 'tenant' ? await tenantLocaleSettings(host.slug) : null) ?? ALL_LOCALES;
   const decision = decideRoute(
     {
       host: request.headers.get('host'),
@@ -34,8 +47,8 @@ export function proxy(request: NextRequest) {
       acceptLanguage: request.headers.get('accept-language'),
       cookieLocale: request.cookies.get(LOCALE_COOKIE)?.value ?? null,
     },
-    // eslint-disable-next-line no-restricted-syntax -- routingConfigFromEnv reads only non-secret routing keys (PLATFORM_ROOT_DOMAIN, VERCEL_*, NODE_ENV)
-    routingConfigFromEnv(process.env),
+    config,
+    locales,
   );
 
   if (decision.type === 'redirect') {

@@ -35,6 +35,7 @@ export async function TenantHeader({ site, overlay = false }: { site: Site; over
     <SiteHeader
       brand={<Wordmark site={site} />}
       links={await tenantNav(site)}
+      locales={site.tenant.enabledLocales}
       cta={{ href: '/configure', label: siteCopy.designYours }}
       overlay={overlay}
     />

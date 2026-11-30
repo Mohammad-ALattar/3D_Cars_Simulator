@@ -31,6 +31,12 @@ export const ar: SettingsMessages = {
     lowContrast: (ratio: string) =>
       `تباين هذا اللون ${ratio}:1 فقط على الخلفية الداكنة. تبقى نصوص الأزرار مقروءة، وتستخدم النصوص بلونك الدرجة الأفتح الظاهرة هنا.`,
     textShade: 'درجة النص',
+    inLanguage: (field: string, language: string) => `${field} (${language})`,
+    languages: 'لغات الموقع',
+    languagesHint:
+      'اللغات التي يُعرض بها موقعك. يرى الزائر لغة متصفحه إذا كانت مفعّلة، وإلا فاللغة الافتراضية.',
+    defaultLanguage: 'اللغة الافتراضية',
+    offered: 'مفعّلة',
   },
   ownerOnly: 'يمكن لمالك المتجر فقط تغيير الهوية والكتالوج. اطلب التغييرات من المالك.',
   catalog: {

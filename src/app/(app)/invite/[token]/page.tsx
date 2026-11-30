@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { inviteMessages } from '@/i18n/messages/invite';
+import { authMessages } from '@/i18n/messages/auth';
 import { getMessages } from '@/i18n/server';
 import { getSession } from '@/lib/guards';
 import { findInvitationByToken } from '@/lib/invitations/service';
@@ -19,6 +20,7 @@ export const metadata: Metadata = {
 
 export default async function InvitePage({ params }: { params: Promise<{ token: string }> }) {
   const inviteCopy = await getMessages(inviteMessages);
+  const authCopy = await getMessages(authMessages);
   const { token } = await params;
   const invitation = await findInvitationByToken(token);
 
@@ -29,7 +31,7 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       <Shell title={copy.title} description={copy.body}>
         {state === 'accepted' && (
           <Button asChild>
-            <Link href="/login">Sign in</Link>
+            <Link href="/login">{authCopy.submit}</Link>
           </Button>
         )}
       </Shell>

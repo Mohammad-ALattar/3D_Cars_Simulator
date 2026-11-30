@@ -84,3 +84,32 @@ test('RTL: nothing overflows sideways, and the header reads right to left', asyn
   expect(xs.length).toBeGreaterThanOrEqual(3);
   for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeLessThan(xs[i - 1] ?? Infinity);
 });
+
+test('tenant text per locale: captions fall back to the shop default, specs in Arabic', async ({
+  page,
+}) => {
+  await page.goto(tenantUrl('e2e-gallery', '/ar/gallery'));
+  await expect(page.getByRole('button', { name: 'تصميم كوبيه نموذجي' })).toBeVisible();
+  await page.goto(tenantUrl('e2e-gallery', '/en/gallery'));
+  await expect(page.getByRole('button', { name: 'Sample coupe build' })).toBeVisible();
+  // Only an Arabic caption: shown on the English page too (better than nothing).
+  await expect(page.getByRole('button', { name: 'بيك أب بتظليل سيراميك' })).toBeVisible();
+
+  // Platform default specs in Arabic.
+  await page.goto(tenantUrl('demo', '/ar/services'));
+  await expect(page.getByText('السماكة').first()).toBeVisible();
+});
+
+test('a shop offered in English only: /ar goes to /en (307, Vary), no switcher', async ({
+  page,
+}) => {
+  const response = await page.goto(tenantUrl('e2e-fresh', '/ar/services'));
+  expect(page.url()).toBe(tenantUrl('e2e-fresh', '/en/services'));
+  const redirect = await response?.request().redirectedFrom()?.response();
+  expect(redirect?.status()).toBe(307);
+  expect(redirect?.headers()['vary']).toBe('Accept-Language, Cookie');
+  await expect(page.getByTestId('locale-switch')).toHaveCount(0);
+  // An Arabic browser still lands on English: Arabic isn't offered.
+  await page.goto(tenantUrl('e2e-fresh', '/'));
+  await expect(page).toHaveURL(tenantUrl('e2e-fresh', '/en'));
+});

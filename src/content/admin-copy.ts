@@ -22,6 +22,8 @@ export const adminCopy = {
   slugHint: (root: string) => `The site will live at <subdomain>.${root}`,
   notificationEmail: 'Notification email',
   notificationEmailHint: 'New leads are emailed here.',
+  defaultLanguage: 'Default site language',
+  defaultLanguageHint: 'Both languages are offered; the owner can change this in Branding.',
   slugTaken: 'This subdomain is already taken.',
   emptyTenants: 'No tenants yet.',
   colName: 'Name',

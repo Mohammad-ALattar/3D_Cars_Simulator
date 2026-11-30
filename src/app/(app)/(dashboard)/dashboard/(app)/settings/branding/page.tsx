@@ -21,7 +21,13 @@ export default async function BrandingPage() {
   const { tenant } = await requireTenant();
   if (!can(tenant.role, 'branding')) return <OwnerOnly title={settingsCopy.branding.title} />;
   const [row] = await db
-    .select({ name: tenants.name, brand: tenants.brand, contact: tenants.contact })
+    .select({
+      name: tenants.name,
+      brand: tenants.brand,
+      contact: tenants.contact,
+      defaultLocale: tenants.defaultLocale,
+      enabledLocales: tenants.enabledLocales,
+    })
     .from(tenants)
     .where(eq(tenants.id, tenant.tenantId));
   if (!row) notFound();
@@ -40,6 +46,8 @@ export default async function BrandingPage() {
           accent: row.brand.accent,
           radius: row.brand.radius,
           contact: row.contact,
+          defaultLocale: row.defaultLocale,
+          enabledLocales: row.enabledLocales,
         }}
       />
     </div>

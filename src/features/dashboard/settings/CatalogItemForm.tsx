@@ -6,6 +6,7 @@ import { updateCatalogItemAction } from '@/app/(app)/(dashboard)/dashboard/(app)
 import { Button } from '@/components/ui/button';
 import { settingsMessages } from '@/i18n/messages/settings';
 import { useMessages } from '@/i18n/client';
+import { type Locale } from '@/i18n/locales';
 import { type CatalogSection } from '@/features/catalog/edit';
 import { type Spec } from '@/features/catalog/types';
 
@@ -21,7 +22,14 @@ export interface CatalogItemView {
 }
 
 /** One catalog item: offered on/off, spec rows (kits, films), reset to the platform default. */
-export function CatalogItemForm({ item }: { item: CatalogItemView }) {
+export function CatalogItemForm({
+  item,
+  locale,
+}: {
+  item: CatalogItemView;
+  /** The language the specs are shown and edited in. */
+  locale: Locale;
+}) {
   const settingsCopy = useMessages(settingsMessages);
   const copy = settingsCopy.catalog;
   const checkboxId = useId();
@@ -38,7 +46,12 @@ export function CatalogItemForm({ item }: { item: CatalogItemView }) {
     setError(null);
     setSaved(false);
     startTransition(async () => {
-      const result = await updateCatalogItemAction({ section: item.section, id: item.id, patch });
+      const result = await updateCatalogItemAction({
+        section: item.section,
+        id: item.id,
+        patch,
+        locale,
+      });
       if (result.ok) setSaved(true);
       else setError(copy.errors[result.code] ?? copy.errors.server);
     });

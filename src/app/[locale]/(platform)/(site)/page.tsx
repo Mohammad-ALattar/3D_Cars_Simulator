@@ -3,7 +3,7 @@ import { type Metadata } from 'next';
 import { marketingMessages } from '@/i18n/messages/marketing';
 import { localizeHref } from '@/i18n/locales';
 import { getLocale, getMessages } from '@/i18n/server';
-import { DEFAULT_CATALOG } from '@/features/catalog/defaults';
+import { defaultCatalog } from '@/features/catalog/defaults-text';
 import { DEFAULT_CONFIGURATION, defaultConfiguration } from '@/features/configurator';
 import { BrandPlayground } from '@/features/marketing/BrandPlayground';
 import { PlatformHeader } from '@/features/marketing/chrome';
@@ -36,7 +36,7 @@ export default async function PlatformHome() {
   const demo = await getDemoTenant();
   const locale = await getLocale();
   const configureUrl = await demoConfigureUrl(locale);
-  const catalog = demo ? await getTenantCatalog(demo.id) : DEFAULT_CATALOG;
+  const catalog = demo ? await getTenantCatalog(demo.id) : defaultCatalog(locale);
   const initial = {
     ...(defaultConfiguration(catalog) ?? DEFAULT_CONFIGURATION),
     vehicle: 'coupe' as const,

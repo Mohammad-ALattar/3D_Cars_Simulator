@@ -3,6 +3,9 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 
+import { localizedTextSchema } from '@/i18n/localized';
+import { LOCALES } from '@/i18n/locales';
+
 import { vehicleIdSchema } from '@/config/domain';
 import { CATALOG_SECTIONS } from '@/features/catalog/edit';
 import { updateCatalogItem } from '@/lib/catalog/edit';
@@ -110,7 +113,7 @@ export async function removeLogoAction(): Promise<{ ok: true } | Fail<'forbidden
   return { ok: true };
 }
 
-const caption = z.string().trim().max(140).nullable();
+const caption = localizedTextSchema(z.string().trim().max(140)).nullable();
 const galleryFinalizeInput = z.object({
   key: uploadKey,
   caption: caption.optional(),
@@ -177,6 +180,8 @@ const catalogInput = z.object({
   section: z.enum(CATALOG_SECTIONS),
   id: z.string().min(1).max(48),
   patch: z.object({ enabled: z.boolean().optional(), specs: specInput.optional() }).nullable(),
+  /** The language the specs were edited in (default: the shop's default language). */
+  locale: z.enum(LOCALES).optional(),
 });
 
 export async function updateCatalogItemAction(
@@ -193,6 +198,7 @@ export async function updateCatalogItemAction(
       input.data.section,
       input.data.id,
       input.data.patch,
+      input.data.locale,
     );
     if (!result.ok) return result;
     revalidate('catalog');
