@@ -81,8 +81,13 @@ export interface VehicleConfig {
   ppf: Readonly<Record<ClippedPpfPackage, { from: number }>>;
   /** Brand marks (logos, badges, model text): removed by the pipeline (white-label, D1). */
   hidden: readonly string[];
-  /** Brand marks baked into textures, painted out by the pipeline. */
+  /**
+   * Brand marks baked into textures, painted out by the pipeline. Every `rect` edit is also
+   * verified in the built file (the region must be uniform), by the build and the registry test.
+   */
   textureEdits?: readonly TextureEdit[];
+  /** Source material names to replace (brand names in the shipped glTF JSON), old → new. */
+  renameMaterials?: Readonly<Record<string, string>>;
   /** Resolution caps for oversized textures, applied after `textureEdits`. */
   textureCaps?: readonly TextureCap[];
 }

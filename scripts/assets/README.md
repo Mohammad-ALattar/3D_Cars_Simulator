@@ -32,7 +32,10 @@ If a source file is missing, the build stops with a message naming the file and 
    **Texture edits** (`textureEdits`): brand marks baked into textures are painted out on the build's copy
    (fill: colour, median of the surrounding border, or per-radius median for ring textures like tyre
    sidewalls). Before adding one, check the region is actually sampled by visible geometry (a UV-usage
-   overlay) and verify with before/after close-ups.
+   overlay) and verify with before/after close-ups. Regions no triangle samples are painted out too
+   when they hold brand marks: the GLB is downloadable. Brand names in material names:
+   `renameMaterials`. The build fails if the glTF JSON contains a term from `BRAND_TERMS`
+   (`src/features/vehicles/white-label.ts`) or if a `rect` edit is not blank in the final texture.
 6. **Join** every mesh that is _not_ in the registry by material (`flatten` + `join` with a filter).
 7. **Pack**: lossless `weld`, `prune`, WebP textures (`webp-textures.ts`: quality 80, original
    resolutions; decoded by the browser, no transcoder, PLAN §9 decision of 2026-11-30), meshopt compression.

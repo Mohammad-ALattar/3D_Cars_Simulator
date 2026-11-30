@@ -9,7 +9,7 @@
  * material → weld (lossless), prune, WebP textures (webp-textures.ts), meshopt. No simplification, no instancing (see README).
  * Fails on: missing source file, registry/hidden name not found, registry mesh lost, budget exceeded.
  */
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import {
@@ -26,10 +26,11 @@ import sharp from 'sharp';
 
 import { type VehicleId } from '@/config/domain';
 import { VEHICLES, type VehicleConfig } from '@/features/vehicles';
+import { findBrandTerms, glbJson } from '@/features/vehicles/white-label';
 
 import { BUDGET, registryNames } from './budget';
 import { splitMultiPrimitiveMeshes } from './lib';
-import { applyTextureEdit, decode, encodePng } from './texture-edits';
+import { applyTextureEdit, decode, encodePng, rectIsBlank } from './texture-edits';
 import { encodeTexturesWebp } from './webp-textures';
 
 const ROOT = process.cwd();
@@ -103,6 +104,43 @@ const TEXTURE_SLOTS = {
   baseColor: (m: Material) => m.getBaseColorTexture(),
   emissive: (m: Material) => m.getEmissiveTexture(),
 } as const;
+
+/** Renames source materials (`renameMaterials`: brand names in the shipped JSON). */
+function renameMaterials(doc: Document, vehicle: VehicleConfig): number {
+  let count = 0;
+  for (const [from, to] of Object.entries(vehicle.renameMaterials ?? {})) {
+    const matches = doc
+      .getRoot()
+      .listMaterials()
+      .filter((m) => m.getName() === from);
+    if (!matches.length)
+      throw new BuildError(`[${vehicle.id}] renameMaterials: material "${from}" not found`);
+    for (const m of matches) m.setName(to);
+    count += matches.length;
+  }
+  return count;
+}
+
+/** Every `rect` texture edit must still be blank in the final (resized, WebP) texture. */
+async function verifyTextureEdits(doc: Document, vehicle: VehicleConfig) {
+  const materials = doc.getRoot().listMaterials();
+  for (const edit of vehicle.textureEdits ?? []) {
+    if (edit.region.kind !== 'rect') continue;
+    for (const name of edit.materials) {
+      const material = materials.find((m) => m.getName() === name);
+      if (!material) continue; // pruned: no mesh uses it any more, nothing ships
+      const texture = TEXTURE_SLOTS[edit.slot](material);
+      const image = texture?.getImage();
+      if (!image) continue;
+      const result = rectIsBlank(await decode(image), edit.region);
+      if (!result.blank)
+        throw new BuildError(
+          `[${vehicle.id}] textureEdits "${edit.reason}": region not blank in the built ` +
+            `texture of "${name}" (${result.deviating}/${result.pixels} px differ)`,
+        );
+    }
+  }
+}
 
 /** Downscales oversized textures (`textureCaps`); fails if a capped texture is shared elsewhere. */
 async function applyTextureCaps(doc: Document, vehicle: VehicleConfig): Promise<number> {
@@ -218,7 +256,9 @@ async function buildVehicle(io: NodeIO, vehicle: VehicleConfig) {
     weld(),
     prune(),
   );
+  const renamed = renameMaterials(doc, vehicle);
   const webp = await encodeTexturesWebp(doc);
+  await verifyTextureEdits(doc, vehicle);
   await doc.transform(meshopt({ encoder: MeshoptEncoder, level: 'high' }));
 
   const after = meshNodesByName(doc);
@@ -235,7 +275,14 @@ async function buildVehicle(io: NodeIO, vehicle: VehicleConfig) {
     .getRoot()
     .listMeshes()
     .reduce((s, m) => s + m.listPrimitives().length, 0);
-  await io.write(outPath, doc);
+  const glb = await io.writeBinary(doc);
+  const brands = findBrandTerms(glbJson(glb));
+  if (brands.length)
+    throw new BuildError(
+      `[${vehicle.id}] Brand names in the glTF JSON: ${brands.join(', ')} ` +
+        `(hide the node, or rename the material with renameMaterials)`,
+    );
+  writeFileSync(outPath, glb);
   const bytes = statSync(outPath).size;
 
   if (bytes > BUDGET.maxBytes) {
@@ -250,7 +297,7 @@ async function buildVehicle(io: NodeIO, vehicle: VehicleConfig) {
   }
   console.log(
     `${vehicle.id.padEnd(7)} ${(bytes / 1e6).toFixed(2)} MB, ${primitives} primitives ` +
-      `(split ${split}, transmission stripped ${stripped}, hidden ${vehicle.hidden.length}, texture edits ${edited}, caps ${capped}, ` +
+      `(split ${split}, transmission stripped ${stripped}, hidden ${vehicle.hidden.length}, texture edits ${edited}, caps ${capped}, renamed ${renamed}, ` +
       `WebP ${webp.count} ${(webp.bytesBefore / 1024).toFixed(0)} → ${(webp.bytesAfter / 1024).toFixed(0)} KiB) → public${vehicle.modelUrl}`,
   );
 }
