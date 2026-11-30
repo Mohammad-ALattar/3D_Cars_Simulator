@@ -71,10 +71,10 @@ export const coupe = {
       maxSize: 256,
     },
     {
-      reason: 'seat leather grain, tiled ~19x across the interior',
+      reason: "seat leather grain; 256 looked flat from the driver's seat",
       materials: ['Leather'],
       slot: 'baseColor',
-      maxSize: 256,
+      maxSize: 512,
     },
     {
       reason: 'chassis atlas, only the brake calipers sample it',
