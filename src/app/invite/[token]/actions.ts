@@ -2,6 +2,7 @@
 
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 
 import { commonCopy, inviteCopy } from '@/content/copy';
 import { auth } from '@/lib/auth';
@@ -24,13 +25,24 @@ const FAILURE_MESSAGES: Record<FailureCode, string> = {
   conflict: inviteCopy.errors.conflict,
 };
 
+/** The raw invitation token from the email link (base64url) and the form mode. */
+const tokenSchema = z
+  .string()
+  .min(16)
+  .max(128)
+  .regex(/^[A-Za-z0-9_-]+$/);
+const modeSchema = z.enum(['new', 'existing']);
+
 export async function acceptInviteAction(
-  token: string,
-  mode: 'new' | 'existing',
+  rawToken: unknown,
+  rawMode: unknown,
   values: unknown,
 ): Promise<AcceptInviteState> {
+  const token = tokenSchema.safeParse(rawToken);
+  const mode = modeSchema.safeParse(rawMode);
+  if (!token.success || !mode.success) return { error: FAILURE_MESSAGES.invalid };
   let input: { password: string; name?: string };
-  if (mode === 'new') {
+  if (mode.data === 'new') {
     const parsed = newAccountSchema.safeParse(values);
     if (!parsed.success)
       return { error: parsed.error.issues[0]?.message ?? commonCopy.unexpectedError };
@@ -41,7 +53,7 @@ export async function acceptInviteAction(
     input = { password: parsed.data.password };
   }
 
-  const result = await acceptInvitation({ token, ...input });
+  const result = await acceptInvitation({ token: token.data, ...input });
   if (!result.ok) return { error: FAILURE_MESSAGES[result.code] };
 
   // Sets the session cookie through the nextCookies() plugin.

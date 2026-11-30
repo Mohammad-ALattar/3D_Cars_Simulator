@@ -40,4 +40,4 @@ export type SubmitLeadInput = z.infer<typeof submitLeadInputSchema>;
 
 export type SubmitLeadResult =
   | { ok: true; leadId: string | null }
-  | { ok: false; code: 'invalid' | 'bot' | 'unavailable' | 'server' };
+  | { ok: false; code: 'invalid' | 'bot' | 'unavailable' | 'rate_limited' | 'server' };

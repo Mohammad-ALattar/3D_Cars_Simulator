@@ -1,9 +1,15 @@
 import { execFileSync } from 'node:child_process';
+import { mkdirSync, rmSync } from 'node:fs';
+import { dirname } from 'node:path';
 
-import { E2E_ADMIN } from './fixtures';
+import { CSP_REPORT_FILE, E2E_ADMIN } from './fixtures';
 
 /** Seeds the demo tenant and the e2e super admin (both idempotent). Migrations run beforehand. */
 export default function globalSetup() {
+  // A fresh CSP report file per run (global-teardown.ts fails the run on any report).
+  rmSync(CSP_REPORT_FILE, { force: true });
+  mkdirSync(dirname(CSP_REPORT_FILE), { recursive: true });
+
   // Node + tsx loader directly (no shell), so arguments are passed verbatim on every OS.
   const run = (script: string, args: string[] = []) =>
     execFileSync(

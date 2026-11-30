@@ -85,14 +85,18 @@ export async function requestUploadAction(
   return { ok: true, key: ticket.key, url: ticket.url, headers: ticket.headers };
 }
 
+/** A tmp upload key (the service checks it belongs to this tenant, src/lib/storage/keys.ts). */
+const uploadKey = z.string().min(1).max(200);
+
 export async function finalizeLogoAction(
   key: unknown,
 ): Promise<{ ok: true; url: string } | Fail<UploadError | 'forbidden'>> {
   const ctx = await tenantFor('branding');
   if (!ctx) return FORBIDDEN;
   const { tenant } = ctx;
-  if (typeof key !== 'string') return { ok: false, code: 'invalid_key' };
-  const result = await finalizeLogoUpload(tenant.tenantId, key);
+  const parsed = uploadKey.safeParse(key);
+  if (!parsed.success) return { ok: false, code: 'invalid_key' };
+  const result = await finalizeLogoUpload(tenant.tenantId, parsed.data);
   if (result.ok) revalidate('branding');
   return result;
 }
@@ -108,7 +112,7 @@ export async function removeLogoAction(): Promise<{ ok: true } | Fail<'forbidden
 
 const caption = z.string().trim().max(140).nullable();
 const galleryFinalizeInput = z.object({
-  key: z.string().max(200),
+  key: uploadKey,
   caption: caption.optional(),
   vehicle: vehicleIdSchema.nullable().optional(),
 });

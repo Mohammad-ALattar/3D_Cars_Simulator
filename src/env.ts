@@ -62,6 +62,10 @@ const envSchema = z
     TURNSTILE_SITE_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
     TURNSTILE_SECRET_KEY: z.preprocess(emptyToUndefined, z.string().min(1).optional()),
 
+    // Development only (e2e): CSP violation reports are appended here as JSON lines, so a test run
+    // can assert there were none. Ignored in production (reports are logged there).
+    CSP_REPORT_FILE: z.preprocess(emptyToUndefined, z.string().optional()),
+
     // Set by Vercel. Previews run on *.vercel.app (no wildcard subdomains): see routing.ts.
     VERCEL_ENV: z.preprocess(
       emptyToUndefined,

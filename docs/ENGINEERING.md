@@ -32,11 +32,11 @@
 
 | Rule | Enforcement |
 |---|---|
-| **Validate with zod at every server boundary:** server actions, route handlers, stored jsonb read back, env, URL params, webhook bodies. Never trust a `typeof` check or a client-provided type. | Authz/validation matrix test _(from step 4)_ |
-| **Authorize in every server action.** Tenant actions call `requireTenant()` (and `can()` for owner-only areas). Admin actions call `requireSuperAdmin()`. Public actions resolve the tenant from the proxy header, never from the payload. Every query is scoped by `tenantId`. | `tests/integration/action-authz.test.ts`: every exported action is listed with three expectations (anonymous, another tenant's resource, staff vs owner). A meta-test fails when a `'use server'` export is missing from the list _(from step 4)_ |
-| **Rate-limit public actions:** lead submit, request access, share creation, the designs presign, CSP reports, unknown-host domain lookups. The client IP comes only from the platform's trusted header (`src/lib/rate-limit/client-ip.ts`), **never from the first `X-Forwarded-For` value**. | Unit + integration tests _(from step 4)_ |
+| **Validate with zod at every server boundary:** server actions, route handlers, stored jsonb read back, env, URL params, webhook bodies. Never trust a `typeof` check or a client-provided type. | Review; each action's input reaches the matrix test below with attacker-shaped values |
+| **Authorize in every server action.** Tenant actions call `requireTenant()` (and `can()` for owner-only areas). Admin actions call `requireSuperAdmin()`. Public actions resolve the tenant from the proxy header, never from the payload. Every query is scoped by `tenantId`. | `tests/integration/action-authz.test.ts`: every exported action is listed with three expectations (anonymous, another tenant's resource, staff vs owner). A meta-test fails when a `'use server'` export is missing from the list. Guards are replaced with their real semantics, so a missing guard or tenant filter fails the test |
+| **Rate-limit public actions:** lead submit, request access, share creation, the designs presign, CSP reports, unknown-host domain lookups. The client IP comes only from the platform's trusted header (`src/lib/rate-limit/client-ip.ts`), **never from the first `X-Forwarded-For` value**. Limits live in `RATE_LIMITS` (`src/lib/rate-limit/index.ts`), stored hashed in Postgres, off under `next dev`. | `tests/unit/client-ip.test.ts`, `tests/integration/public-rate-limit.test.ts` (incl. concurrency) |
 | **Uploads never go through server actions:** presign → browser PUT → finalize, which checks the real format with sharp (docs/STORAGE.md). | Integration tests |
-| **Headers:** nonce-based CSP from `proxy.ts`, HSTS (production), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`. Inline `<script>` (JSON-LD included) uses the request nonce. | e2e header spec _(from step 4)_ |
+| **Headers:** nonce-based CSP from `proxy.ts`, HSTS (production), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`. Inline `<script>` (JSON-LD included) uses the request nonce. | `tests/unit/csp.test.ts`; `tests/e2e/security-headers.spec.ts`; the e2e run fails on any CSP violation report (`tests/e2e/global-teardown.ts`, with a canary proving reports arrive). Report-only until step 8 |
 | **Secrets only via env**, read through `src/env.ts` (zod-validated). `process.env` is allowed elsewhere only for `NODE_ENV` and `NEXT_PUBLIC_*`, and in `scripts/` and config files. Never commit `.env*` files with real values. | ESLint `no-restricted-syntax` (allowed: `NODE_ENV`, `NEXT_RUNTIME`, `VERCEL_ENV`, `NEXT_PUBLIC_*`) |
 | **Dependencies:** no new dependency without approval and a written reason (PLAN §3 "Do not add"). `better-auth`, `@better-auth/core` and `auth` stay on the same exact version. | `tests/unit/deps.test.ts`; `pnpm audit:check` in CI: `pnpm audit --audit-level=high` minus `audit-allowlist.json` entries (`ghsa`, `reason`, `expires`); an expired entry fails |
 | Errors from actions are typed results (`{ ok: false, code }`), not thrown strings. | Review |
@@ -82,7 +82,7 @@
 | Rule | Enforcement |
 |---|---|
 | Pure logic → Vitest unit (`tests/unit`). DB-backed services → integration (`tests/integration`, real Postgres). Flows → Playwright (`tests/e2e`). | CI |
-| **Every server action has tests:** the authz matrix entry plus behaviour tests for its success and error results. | Meta-test _(from step 4)_ |
+| **Every server action has tests:** the authz matrix entry plus behaviour tests for its success and error results. | `tests/integration/action-authz.test.ts` meta-test |
 | A bug fix comes with a test that fails without the fix. | Review |
 | e2e specs don't depend on each other or on timing; wait on state (`data-*` attributes, debug hooks), never on fixed sleeps, except to prove that something does _not_ happen. | Review |
 
