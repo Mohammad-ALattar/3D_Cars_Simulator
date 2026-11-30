@@ -1,0 +1,103 @@
+# Engineering bar
+
+> These rules are binding for all code in this repo (PLAN D17). Every agent and developer reads this file before
+> changing code. [PLAN.md](PLAN.md) says _what_ to build; this file says _how_.
+>
+> Each rule names its **enforcement**: the lint rule, test or CI job that checks it. A rule marked
+> _(from Phase 4 step N)_ is documented now and becomes enforced in that step. Until then, follow it by hand.
+>
+> To change a rule, change this file in the same PR as the code, with the reason.
+
+## 1. Structure
+
+| Rule | Enforcement |
+|---|---|
+| **Feature-first.** Product code lives in `src/features/<feature>/` (configurator, catalog, vehicles, site, marketing, dashboard, …). Code shared by several features goes in `src/components` (UI only) or `src/lib` (cross-cutting, mostly server). | Review |
+| **Public entry points.** Code outside a feature imports it only through its root entry files: `@/features/x` (`index.ts`, isomorphic), `@/features/x/server` (`server.ts`, starts with `import 'server-only'`), `@/features/x/client` (`client.ts`, client components and hooks). These are separate files, not one barrel, so server-only code can never reach a client bundle. Inside a feature, import anything. | ESLint `no-restricted-imports`, generated per feature in `eslint.config.mjs` _(from step 2)_ |
+| **`server-only`.** Any module that touches the DB (`@/db`), email, storage drivers, secrets or `src/env.ts` server values starts with `import 'server-only'`. | Unit test that scans imports _(from step 2)_ |
+| `app/` holds routing only: pages, layouts, route handlers and server actions. Logic goes in features or `src/lib`, so it can be tested without Next. | Review |
+| `legacy/` is read-only reference (CLAUDE.md). | Excluded from every tool |
+
+## 2. TypeScript
+
+| Rule | Enforcement |
+|---|---|
+| `strict` on. No `any`: use `unknown` and narrow, or a zod schema. | `@typescript-eslint/no-explicit-any: error` |
+| **No non-null assertions (`x!`)** in `src` and `scripts`. Where one is truly safe, disable the rule for that line with a reason: `// eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- <why it can't be null>`. Tests are exempt. | ESLint _(from step 2)_; a test fails on any disable directive without `-- reason` |
+| Type-only imports use `import { type X }`. | `consistent-type-imports` |
+| IDs are string-literal unions shared by UI, 3D, DB and email. There is no numeric mapping layer (PLAN §6.2). | Review |
+
+## 3. Data, validation, security
+
+| Rule | Enforcement |
+|---|---|
+| **Validate with zod at every server boundary:** server actions, route handlers, stored jsonb read back, env, URL params, webhook bodies. Never trust a `typeof` check or a client-provided type. | Authz/validation matrix test _(from step 4)_ |
+| **Authorize in every server action.** Tenant actions call `requireTenant()` (and `can()` for owner-only areas). Admin actions call `requireSuperAdmin()`. Public actions resolve the tenant from the proxy header, never from the payload. Every query is scoped by `tenantId`. | `tests/integration/action-authz.test.ts`: every exported action is listed with three expectations (anonymous, another tenant's resource, staff vs owner). A meta-test fails when a `'use server'` export is missing from the list _(from step 4)_ |
+| **Rate-limit public actions:** lead submit, request access, share creation, the designs presign, CSP reports, unknown-host domain lookups. The client IP comes only from the platform's trusted header (`src/lib/rate-limit/client-ip.ts`), **never from the first `X-Forwarded-For` value**. | Unit + integration tests _(from step 4)_ |
+| **Uploads never go through server actions:** presign → browser PUT → finalize, which checks the real format with sharp (docs/STORAGE.md). | Integration tests |
+| **Headers:** nonce-based CSP from `proxy.ts`, HSTS (production), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`. Inline `<script>` (JSON-LD included) uses the request nonce. | e2e header spec _(from step 4)_ |
+| **Secrets only via env**, read through `src/env.ts` (zod-validated). `process.env` is allowed elsewhere only for `NODE_ENV` and `NEXT_PUBLIC_*`, and in `scripts/` and config files. Never commit `.env*` files with real values. | ESLint `no-restricted-syntax` _(from step 2)_ |
+| **Dependencies:** no new dependency without approval and a written reason (PLAN §3 "Do not add"). `better-auth`, `@better-auth/core` and `auth` stay on the same exact version. | `tests/unit/deps.test.ts`; `pnpm audit --audit-level=high` in CI with a reasoned, expiring allowlist _(from step 2)_ |
+| Errors from actions are typed results (`{ ok: false, code }`), not thrown strings. | Review |
+
+## 4. Performance
+
+| Rule | Enforcement |
+|---|---|
+| **UX budgets** (4G 9 Mbps / 170 ms, 4× CPU, mobile): LCP < 2.5 s, INP < 200 ms, CLS < 0.1, interactive 3D ≤ 5 s, in **both locales**. | CI `perf` job (LCP, CLS, INP gate; 3D reported only, CI has no GPU) _(from step 3)_; `pnpm perf:ux` locally and on previews, recorded in PLAN §11 |
+| **JS budget per route:** compressed JS transferred on load must not regress by more than 10 % against `perf/bundle-baseline.json`. Updating the baseline is an explicit, reviewed commit (`pnpm perf:bundle --update`). | CI `perf` job _(from step 3)_ |
+| **Server components by default.** `'use client'` only on the interactive leaf, and only the strings and data it needs are passed in as props, never a whole dictionary or catalog. | Review + bundle budget |
+| Images via `next/image` (the poster `<picture>` is the documented exception: it is the LCP element with art-directed sources). Fonts via `next/font` only. | ESLint `@next/next/no-img-element` (raised from warn to error, step 2) |
+| 3D: no material creation in render or effects; shader programs are pinned (engine-isolation spec); one WebGL canvas per page; three.js only inside lazily loaded viewers (PLAN §6.4). | e2e `engine-isolation`, `one-canvas`, `responsiveness` |
+
+## 5. Internationalization and RTL
+
+| Rule | Enforcement |
+|---|---|
+| **No user-visible string in components.** Strings live in `src/i18n/dictionaries/{en,ar}/` (admin: `src/content/admin-copy.ts`, English only). `ar` must satisfy the type of `en`: a missing key or a different function signature is a type error. Interpolation is a typed function, so each locale owns its word order. | `tsc` _(from step 5)_ |
+| **Logical CSS only:** `ms/me/ps/pe`, `start-/end-`, `text-start/end`, `border-s/e`, `rounded-s/e`. A physical class needs `// rtl-ok: <reason>` on the line (e.g. an off-screen honeypot). | Unit test scanning `src/**/*.tsx` _(report-only step 2, enforced from step 5)_ |
+| Icons that imply direction use `<DirectionalIcon>` (flips in RTL). The 3D scene, orbit and camera paths never mirror. | Review + RTL e2e |
+| **Numbers, dates, percentages, units and plurals** go through `src/i18n/format.ts` (`Intl`, Arabic with Western digits `ar-u-nu-latn`). No `toFixed` or string-concatenated units in UI. | Review |
+| Phone numbers, emails, VLT values and product codes inside text are isolated with `<bdi>` or `dir="ltr"`. | Review |
+| Tenant content is `LocalizedText` and is read only through `localized(text, locale, tenantDefault)`. | Types |
+
+## 6. SEO
+
+| Rule | Enforcement |
+|---|---|
+| Every page exports `metadata`/`generateMetadata` through the helpers in `src/lib/seo/` (title, description per locale, canonical on the canonical origin, hreflang for the enabled locales + `x-default`, `openGraph.locale`). Never build a canonical from the request host. | `seo.spec.ts` |
+| `robots.ts` and `sitemap.ts` are per host (and list locale alternates). Previews and shared designs are `noindex`. | `seo.spec.ts` |
+| Structured data: `Organization` on the platform, `LocalBusiness` (AutomotiveBusiness) on tenant homes. | `seo.spec.ts` _(from step 7)_ |
+
+## 7. Accessibility
+
+| Rule | Enforcement |
+|---|---|
+| Keyboard access everywhere, visible focus, AA contrast (accent text uses `--primary-text`), one `h1` per page, labelled sections, `prefers-reduced-motion` respected (no WebGL in the reduced hero). | `a11y.spec.ts`, keyboard specs, **in both locales** _(from step 5)_ |
+| In RTL, tab order follows the visual order. | RTL keyboard spec _(from step 5)_ |
+
+## 8. Testing
+
+| Rule | Enforcement |
+|---|---|
+| Pure logic → Vitest unit (`tests/unit`). DB-backed services → integration (`tests/integration`, real Postgres). Flows → Playwright (`tests/e2e`). | CI |
+| **Every server action has tests:** the authz matrix entry plus behaviour tests for its success and error results. | Meta-test _(from step 4)_ |
+| A bug fix comes with a test that fails without the fix. | Review |
+| e2e specs don't depend on each other or on timing; wait on state (`data-*` attributes, debug hooks), never on fixed sleeps, except to prove that something does _not_ happen. | Review |
+
+## 9. Adding a vehicle
+
+Adding a vehicle needs **only** a registry config and its source model. Everything else is derived or generated:
+
+1. Put the licensed source model in the asset sources (record its licence in [ASSETS.md](../ASSETS.md) first).
+2. Add `src/features/vehicles/<id>.ts` (`satisfies VehicleConfig`): label and description (`LocalizedText`), zones, PPF planes, `hidden`, `textureEdits`, `textureCaps`, `driverSeat`. Register it in `src/features/vehicles/index.ts`.
+3. Run `pnpm assets:build` (→ `public/models/<id>.v1.glb`), then `pnpm assets:posters` and `pnpm assets:hero-stills` if it's the hero car.
+4. Run `pnpm test`. `tests/unit/vehicle-registry.test.ts` checks the names, brand marks and budgets.
+
+`VEHICLE_IDS`, the zod enums, the catalog defaults' vehicle list, the vehicle step's description and the poster paths are all derived from the registry. `tests/unit/add-vehicle.test.ts` registers a fixture vehicle and proves that nothing else needs editing _(from step 2; until then, PLAN §6.3 lists the manual edits)_.
+
+## 10. Git and review
+
+- One branch per step or fix, from `origin/main`. Commit and push per step. Never merge, never force-push `main`. A force-push to a feature branch uses `--force-with-lease`, and it's explained first.
+- Commit messages: Conventional Commits (`feat:`, `fix:`, `perf:`, `docs:`, `chore:`), describing the why.
+- Before pushing: `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test && pnpm test:integration && pnpm test:e2e`. Perf-relevant changes also run `pnpm perf:ux` on a production build and record the numbers in the PR.

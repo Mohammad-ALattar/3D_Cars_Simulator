@@ -1,6 +1,7 @@
 # Agent instructions
 
-Project rules live in [CLAUDE.md](CLAUDE.md) and the plan in [docs/PLAN.md](docs/PLAN.md). Read both first.
+Project rules live in [CLAUDE.md](CLAUDE.md), the plan in [docs/PLAN.md](docs/PLAN.md) and the engineering bar in
+[docs/ENGINEERING.md](docs/ENGINEERING.md). Read all three first.
 They apply to every agent, not only Claude. The block below is managed by `next dev`; edit only outside it.
 
 <!-- BEGIN:nextjs-agent-rules -->
