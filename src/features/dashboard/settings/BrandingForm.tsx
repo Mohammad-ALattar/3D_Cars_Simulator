@@ -6,12 +6,13 @@ import {
   finalizeLogoAction,
   removeLogoAction,
   updateBrandingAction,
-} from '@/app/(dashboard)/dashboard/(app)/settings/actions';
+} from '@/app/(app)/(dashboard)/dashboard/(app)/settings/actions';
 import { FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { type Contact } from '@/config/tenant';
-import { settingsCopy } from '@/content/copy';
+import { settingsMessages } from '@/i18n/messages/settings';
+import { useMessages } from '@/i18n/client';
 import { ACCEPTED_MIME_TYPES } from '@/lib/storage/limits';
 import {
   accentTextOnDark,
@@ -37,6 +38,7 @@ export interface BrandingValues {
 
 /** Settings → Branding with a live preview themed exactly like the tenant site. */
 export function BrandingForm({ initial }: { initial: BrandingValues }) {
+  const settingsCopy = useMessages(settingsMessages);
   const copy = settingsCopy.branding;
   const ids = {
     accent: useId(),

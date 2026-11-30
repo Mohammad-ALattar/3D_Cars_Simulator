@@ -18,6 +18,8 @@
 import { chromium, type Page, type Response } from '@playwright/test';
 
 import { HERO_INTERACTIVE_MARK } from '@/features/marketing/hero/marks';
+import { type Locale } from '@/i18n/locales';
+import { configuratorMessages } from '@/i18n/messages/configurator';
 
 const url = process.argv[2] ?? '';
 if (!url) {
@@ -70,19 +72,27 @@ interface Result {
   interactive3d: number;
 }
 
+/** The page's locale (`/ar/…`), so labels are looked up in the right language. */
+const LOCALE: Locale = /^\/ar(\/|$)/.test(new URL(url).pathname) ? 'ar' : 'en';
+
 async function interact(page: Page) {
-  const pick = (name: RegExp | string) =>
-    page.getByRole('radio', { name }).first().locator('xpath=ancestor::label[1]').click();
-  await pick(/SUV/);
+  // Options by value (catalog ids): the same script works in every locale.
+  const pick = (name: string, value: string) =>
+    page
+      .locator(`input[type="radio"][name="${name}"][value="${value}"]`)
+      .first()
+      .locator('xpath=ancestor::label[1]')
+      .click();
+  await pick('vehicle', 'suv');
   await page.getByTestId('step-next').click();
-  await pick('Racing Red, Solid');
-  await pick('Deep Blue, Metallic');
+  await pick('paint', 'red-solid');
+  await pick('paint', 'blue-metallic');
   await page.getByTestId('step-next').click();
-  await pick(/Full Front/);
-  await pick('Matte (satin)');
+  await pick('ppf-package', 'full-front');
+  await pick('ppf-finish', 'matte');
   await page.getByTestId('step-next').click();
-  await pick(/^Ceramic/);
-  await page.getByRole('slider', { name: 'Front side windows' }).focus();
+  await pick('tint-product', 'ceramic');
+  await page.getByRole('slider', { name: configuratorMessages[LOCALE].tint.frontSide }).focus();
   for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
   await page.getByTestId('step-next').click();
 }

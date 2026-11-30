@@ -2,8 +2,11 @@
 
 import Link from 'next/link';
 import { useEffect } from 'react';
+import { localizeHref } from '@/i18n/locales';
+import { useLocale } from '@/i18n/client';
 
-import { commonCopy } from '@/content/copy';
+import { commonMessages } from '@/i18n/messages/common';
+import { useMessages } from '@/i18n/client';
 import { cn } from '@/lib/utils';
 
 /** Body of every error.tsx: message, retry, link home. `studio` = dark public surfaces. */
@@ -16,6 +19,8 @@ export function ErrorState({
   reset: () => void;
   tone: 'studio' | 'light';
 }) {
+  const locale = useLocale();
+  const commonCopy = useMessages(commonMessages);
   useEffect(() => {
     console.error(error);
   }, [error]);
@@ -40,7 +45,7 @@ export function ErrorState({
           {commonCopy.retry}
         </button>
         <Link
-          href="/"
+          href={localizeHref(locale, '/')}
           className="rounded-full border border-border px-5 py-2.5 text-sm font-medium"
         >
           {commonCopy.backHome}

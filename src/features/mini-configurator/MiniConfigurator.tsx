@@ -12,7 +12,8 @@ import {
   useConfiguratorStore,
 } from '@/features/configurator/context';
 import { configurationToParams, posterUrl } from '@/features/configurator';
-import { marketingCopy } from '@/content/copy';
+import { marketingMessages } from '@/i18n/messages/marketing';
+import { useMessages } from '@/i18n/client';
 import { useNearViewport, useWebglSlot } from '@/lib/webgl-slot';
 import { cn } from '@/lib/utils';
 
@@ -44,6 +45,7 @@ export function MiniConfigurator(props: MiniConfiguratorProps) {
 }
 
 function Mini({ catalog, configureUrl }: MiniConfiguratorProps) {
+  const marketingCopy = useMessages(marketingMessages);
   const copy = marketingCopy.miniConfigurator;
   const groupId = useId();
   const store = useConfiguratorStore();
@@ -53,10 +55,10 @@ function Mini({ catalog, configureUrl }: MiniConfiguratorProps) {
   const setTintProduct = useConfigurator((s) => s.setTintProduct);
   const setVlt = useConfigurator((s) => s.setVlt);
 
-  // Mount (and so download three.js, ~1.1 MB decoded) only once the section is actually on screen,
-  // not just below the fold: the poster stands in while it loads. On a phone the section starts
-  // just under the hero, and a positive margin loaded the 3D with the page.
-  const { ref, near } = useNearViewport<HTMLDivElement>('0px');
+  // Mount (and so download three.js, ~1.1 MB decoded) only once a quarter of the 3D area is on
+  // screen, not when an edge peeks in: the poster stands in while it loads. On a phone the section
+  // starts around the fold (its exact place depends on the language of the hero text).
+  const { ref, near } = useNearViewport<HTMLDivElement>('0px', 0.25);
   const { mounted, container } = useWebglSlot('mini-configurator', near);
   useEffect(() => {
     if (!mounted) store.setState({ viewerReady: false });

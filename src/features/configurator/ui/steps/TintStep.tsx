@@ -2,16 +2,17 @@ import { enabledProducts } from '@/features/catalog/selectors';
 import { type LegalZone } from '@/features/catalog/types';
 import { VEHICLES } from '@/features/vehicles';
 
-import { configuratorCopy } from '../../copy';
+import { configuratorMessages } from '@/i18n/messages/configurator';
+import { useMessages } from '@/i18n/client';
 import { useConfigurator } from '../../state/context';
 import { useCatalog } from '../catalog-context';
 import { OptionCard, SectionTitle } from '../OptionCard';
 import { ShadeSlider } from '../ShadeSlider';
 
-const copy = configuratorCopy.tint;
 const SIDE_ZONES = ['frontSide', 'rearSide', 'rearWindshield'] as const;
 
 export function TintStep() {
+  const copy = useMessages(configuratorMessages).tint;
   const catalog = useCatalog();
   const tint = useConfigurator((s) => s.config.tint);
   const vehicle = useConfigurator((s) => s.config.vehicle);

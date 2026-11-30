@@ -2,7 +2,9 @@ import { Menu } from 'lucide-react';
 import Link from 'next/link';
 import { type ReactNode } from 'react';
 
-import { commonCopy } from '@/content/copy';
+import { LOCALE_NAMES, LOCALES, localeHref, localizeHref, type Locale } from '@/i18n/locales';
+import { commonMessages } from '@/i18n/messages/common';
+import { getLocale, getMessages, getPublicPath } from '@/i18n/server';
 import { cn } from '@/lib/utils';
 
 export interface NavLink {
@@ -13,14 +15,17 @@ export interface NavLink {
 /**
  * Header for the public surfaces (platform and tenant sites). Server component: the mobile menu
  * is a native <details>, so it works without JavaScript and is keyboard accessible.
- * `overlay` floats it over a full-bleed hero.
+ * `overlay` floats it over a full-bleed hero. Links are app paths (`/services`) and get the
+ * request's locale here. The language switcher links to this page in each other enabled locale
+ * (plain links: a new locale is a new document, with its own lang and dir).
  */
-export function SiteHeader({
+export async function SiteHeader({
   brand,
   brandHref = '/',
   links,
   cta,
   overlay = false,
+  locales = LOCALES,
 }: {
   /** Wordmark or logo. */
   brand: ReactNode;
@@ -28,7 +33,14 @@ export function SiteHeader({
   links: NavLink[];
   cta?: NavLink;
   overlay?: boolean;
+  /** Locales this site offers; the switcher is hidden when there is only one. */
+  locales?: readonly Locale[];
 }) {
+  const commonCopy = await getMessages(commonMessages);
+  const locale = await getLocale();
+  const publicPath = await getPublicPath();
+  const href = (h: string) => localizeHref(locale, h);
+  const others = locales.filter((l) => l !== locale);
   return (
     <header
       className={cn(
@@ -38,7 +50,7 @@ export function SiteHeader({
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4 sm:px-12 lg:max-w-none">
         <Link
-          href={brandHref}
+          href={href(brandHref)}
           className="min-w-0 truncate font-display text-base tracking-wide whitespace-nowrap sm:text-lg"
         >
           {brand}
@@ -48,7 +60,7 @@ export function SiteHeader({
             <ul className="flex gap-8 text-sm text-studio-text/80">
               {links.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="hover:text-studio-text">
+                  <Link href={href(l.href)} className="hover:text-studio-text">
                     {l.label}
                   </Link>
                 </li>
@@ -57,9 +69,25 @@ export function SiteHeader({
           </nav>
         )}
         <div className="flex shrink-0 items-center gap-2">
+          {others.length > 0 && (
+            <nav aria-label={commonCopy.language}>
+              {others.map((l) => (
+                <a
+                  key={l}
+                  href={localeHref(l, publicPath)}
+                  hrefLang={l}
+                  lang={l}
+                  className="rounded-full px-3 py-2 text-xs text-studio-text/80 hover:text-studio-text sm:text-sm"
+                  data-testid="locale-switch"
+                >
+                  {LOCALE_NAMES[l]}
+                </a>
+              ))}
+            </nav>
+          )}
           {cta && (
             <Link
-              href={cta.href}
+              href={href(cta.href)}
               className="rounded-full bg-primary px-3 py-2 text-xs font-medium whitespace-nowrap text-primary-foreground sm:px-4 sm:text-sm"
             >
               {cta.label}
@@ -75,13 +103,13 @@ export function SiteHeader({
               </summary>
               <nav
                 aria-label={commonCopy.mainNav}
-                className="absolute right-0 mt-2 w-56 rounded-xl border border-studio-line bg-studio-surface-2 p-2 shadow-xl"
+                className="absolute end-0 mt-2 w-56 rounded-xl border border-studio-line bg-studio-surface-2 p-2 shadow-xl"
               >
                 <ul className="grid">
                   {links.map((l) => (
                     <li key={l.href}>
                       <Link
-                        href={l.href}
+                        href={href(l.href)}
                         className="block rounded-lg px-3 py-2.5 text-sm hover:bg-studio-surface"
                       >
                         {l.label}

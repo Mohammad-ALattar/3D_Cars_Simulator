@@ -169,7 +169,7 @@ function ScrollHeroInner({ headline, cta, skipLabel, accent = PLATFORM_ACCENT }:
           type="button"
           onClick={skip}
           data-testid="hero-skip"
-          className="absolute right-10 bottom-4 z-10 rounded-full border border-white/20 bg-black/40 px-3 py-1.5 text-xs text-white/80 backdrop-blur hover:text-white"
+          className="absolute end-10 bottom-4 z-10 rounded-full border border-white/20 bg-black/40 px-3 py-1.5 text-xs text-white/80 backdrop-blur hover:text-white"
         >
           {skipLabel}
         </button>
@@ -213,7 +213,7 @@ function ScrollHeroInner({ headline, cta, skipLabel, accent = PLATFORM_ACCENT }:
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/85 via-black/45 to-transparent" />
         <ol
           aria-live="polite"
-          className="pointer-events-none absolute right-6 bottom-28 left-6 sm:right-auto sm:bottom-24 sm:left-12"
+          className="pointer-events-none absolute start-6 end-6 bottom-28 sm:start-12 sm:end-auto sm:bottom-24"
         >
           {STORY.map((f, i) => (
             <li
@@ -246,7 +246,7 @@ function ScrollHeroInner({ headline, cta, skipLabel, accent = PLATFORM_ACCENT }:
         </div>
         <div
           aria-hidden
-          className="absolute right-4 bottom-4 h-24 w-1 overflow-hidden rounded-full bg-white/15"
+          className="absolute end-4 bottom-4 h-24 w-1 overflow-hidden rounded-full bg-white/15"
         >
           <div
             className="w-full rounded-full bg-primary"

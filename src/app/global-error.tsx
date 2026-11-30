@@ -2,10 +2,12 @@
 
 import './globals.css';
 
-import { commonCopy } from '@/content/copy';
+import { commonMessages } from '@/i18n/messages/common';
+import { useMessages } from '@/i18n/client';
 
 /** Last resort (the root layout itself failed): no fonts, plain studio styling. */
 export default function GlobalError({ reset }: { error: Error; reset: () => void }) {
+  const commonCopy = useMessages(commonMessages);
   return (
     <html lang="en">
       <body className="studio platform-theme">

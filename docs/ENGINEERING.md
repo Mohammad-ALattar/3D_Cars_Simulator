@@ -55,11 +55,13 @@
 
 | Rule | Enforcement |
 |---|---|
-| **No user-visible string in components.** Strings live in `src/i18n/dictionaries/{en,ar}/` (admin: `src/content/admin-copy.ts`, English only). `ar` must satisfy the type of `en`: a missing key or a different function signature is a type error. Interpolation is a typed function, so each locale owns its word order. | `tsc` _(from step 5)_ |
-| **Logical CSS only:** `ms/me/ps/pe`, `start-/end-`, `text-start/end`, `border-s/e`, `rounded-s/e`. A physical class needs `// rtl-ok: <reason>` on the line (e.g. an off-screen honeypot). | `tests/unit/logical-css.test.ts` _(report-only now, enforced from step 5)_ |
+| **No user-visible string in components.** Strings live in `src/i18n/messages/<area>/{en,ar}.ts` (admin: `src/content/admin-copy.ts`, English only). `ar` is typed as `en`'s type: a missing key or a different function signature is a type error. Interpolation is a typed function, so each locale owns its word order. | `tsc` |
+| **Reading messages:** server code `await getMessages(areaMessages)` (`src/i18n/server.ts`, locale from the proxy's header); client components `useMessages(areaMessages)` (`src/i18n/client.tsx`). Messages are imported, never passed from server to client as props (they contain functions). A client area ships both locales, so keep client-side areas small. Schemas shared with forms emit message **keys** (e.g. `name_required`), translated where they are shown. | Review |
+| **Links:** public pages always carry the locale (`/ar/services`). Build links with `localizeHref(locale, '/services')`; shared chrome (`SiteHeader`, `SiteFooter`) does it for the links it gets. App pages (`/dashboard`, `/admin`, `/login`, `/invite`) have no locale and live in their own route tree (`app/(app)`, own root layout); server code redirects to them with `appRedirect(path)`. `typedRoutes` is off: public URLs differ from the route tree (host and locale rewrites). | e2e (`i18n.spec.ts`, `seo.spec.ts`) |
+| **Logical CSS only:** `ms/me/ps/pe`, `start-/end-`, `text-start/end`, `border-s/e`, `rounded-s/e`. A physical class needs `// rtl-ok: <reason>` on the line (e.g. an off-screen honeypot). | `tests/unit/logical-css.test.ts` |
 | Icons that imply direction use `<DirectionalIcon>` (flips in RTL). The 3D scene, orbit and camera paths never mirror. | Review + RTL e2e |
 | **Numbers, dates, percentages, units and plurals** go through `src/i18n/format.ts` (`Intl`, Arabic with Western digits `ar-u-nu-latn`). No `toFixed` or string-concatenated units in UI. | Review |
-| Phone numbers, emails, VLT values and product codes inside text are isolated with `<bdi>` or `dir="ltr"`. | Review |
+| Phone numbers, emails, VLT values and product codes inside text are isolated with `<bdi>` or `dir="ltr"` (links and the email/tel inputs). | Review |
 | Tenant content is `LocalizedText` and is read only through `localized(text, locale, tenantDefault)`. | Types |
 
 ## 6. SEO
@@ -74,8 +76,8 @@
 
 | Rule | Enforcement |
 |---|---|
-| Keyboard access everywhere, visible focus, AA contrast (accent text uses `--primary-text`), one `h1` per page, labelled sections, `prefers-reduced-motion` respected (no WebGL in the reduced hero). | `a11y.spec.ts`, keyboard specs, **in both locales** _(from step 5)_ |
-| In RTL, tab order follows the visual order. | RTL keyboard spec _(from step 5)_ |
+| Keyboard access everywhere, visible focus, AA contrast (accent text uses `--primary-text`), one `h1` per page, labelled sections, `prefers-reduced-motion` respected (no WebGL in the reduced hero). | `a11y.spec.ts` runs in both Playwright projects (`chromium` = English browser, `chromium-ar` = Arabic browser, via `tests/e2e/i18n-fixture.ts`); the functional specs run in English |
+| In RTL, tab order follows the visual order. | `tests/e2e/i18n.spec.ts` (tab order is right to left in the `/ar` header; no sideways overflow) |
 
 ## 8. Testing
 

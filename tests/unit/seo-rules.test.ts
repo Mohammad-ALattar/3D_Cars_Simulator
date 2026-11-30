@@ -49,10 +49,15 @@ describe('robotsFor', () => {
 });
 
 describe('sitemapEntries', () => {
-  it('builds absolute URLs without double slashes', () => {
+  it('builds one absolute URL per page and locale, without double slashes', () => {
     expect(sitemapEntries('https://example.com/', ['/', '/features'])).toEqual([
-      { url: 'https://example.com/' },
-      { url: 'https://example.com/features' },
+      { url: 'https://example.com/en' },
+      { url: 'https://example.com/en/features' },
+      { url: 'https://example.com/ar' },
+      { url: 'https://example.com/ar/features' },
+    ]);
+    expect(sitemapEntries('https://shop.test', ['/'], ['ar'])).toEqual([
+      { url: 'https://shop.test/ar' },
     ]);
   });
 });

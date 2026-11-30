@@ -1,0 +1,62 @@
+import { type SiteMessages } from './en';
+
+export const ar: SiteMessages = {
+  unavailableTitle: 'غير متاح مؤقتًا',
+  unavailableBody: 'هذا الموقع غير متاح حاليًا. يُرجى المحاولة لاحقًا.',
+  heroBody: 'تظليل النوافذ وفيلم حماية الطلاء، مصمَّمان حول سيارتك.',
+  contact: 'تواصل معنا',
+  designYours: 'صمّم سيارتك',
+  nav: { services: 'الخدمات', gallery: 'المعرض', contact: 'تواصل معنا' },
+  heroHeadline: 'حماية الطلاء وتظليل النوافذ، بتصميمك أنت',
+  homeDescription: (name: string) =>
+    `${name}: صمّم فيلم حماية الطلاء وتظليل النوافذ على سيارة ثلاثية الأبعاد تفاعلية، ثم اطلب عرض سعر.`,
+  tryEyebrow: 'جرّبها',
+  tryTitle: 'سيارتك، لونك، درجة تظليلك',
+  tryIntro: 'اختر اللون والتظليل هنا، ثم أكمل تصميمك في أداة التصميم.',
+  servicesEyebrow: 'الخدمات',
+  servicesTitle: 'الأفلام التي نركّبها',
+  allServices: 'كل الخدمات',
+  galleryEyebrow: 'المعرض',
+  galleryTitle: 'أحدث أعمالنا',
+  seeGallery: 'شاهد المعرض',
+  contactEyebrow: 'تواصل معنا',
+  contactTitle: 'زُر المركز',
+  contactFields: {
+    address: 'العنوان',
+    phone: 'الهاتف',
+    email: 'البريد الإلكتروني',
+    hours: 'ساعات العمل',
+  },
+  openInMaps: 'افتح في الخرائط',
+  noContactBody: 'صمّم سيارتك عبر الإنترنت وسيتواصل معك المركز.',
+  poweredBy: (platform: string) => `مدعوم من ${platform}`,
+  ppfTitle: 'فيلم حماية الطلاء',
+  ppfAddonsTitle: 'الإضافات',
+  tintTitle: 'أفلام النوافذ',
+  otherServicesTitle: 'خدمات أخرى',
+  extrasTitle: 'المزيد من خدماتنا',
+  servicesPage: {
+    title: 'الخدمات',
+    description: (name: string) =>
+      `باقات فيلم حماية الطلاء وأفلام تظليل النوافذ التي يركّبها ${name}، مع المواصفات.`,
+  },
+  galleryPage: {
+    title: 'المعرض',
+    description: (name: string) => `أحدث أعمال حماية الطلاء وتظليل النوافذ لدى ${name}.`,
+    open: (n: number) => `افتح الصورة ${n}`,
+    close: 'إغلاق',
+    previous: 'الصورة السابقة',
+    next: 'الصورة التالية',
+    photo: (n: number, total: number) => `الصورة ${n} من ${total}`,
+  },
+  contactPage: {
+    title: 'تواصل معنا',
+    description: (name: string) => `عنوان ${name} وهاتفه وبريده الإلكتروني وساعات العمل.`,
+  },
+  coverage: {
+    'partial-front': 'الصدام، والحافة الأمامية للكبوت والرفارف، والمرايا',
+    'full-front': 'الكبوت كاملًا، والرفارف، والصدام، والمرايا',
+    track: 'الواجهة كاملة مع الأعمدة الأمامية وحافة السقف والعتبات الجانبية',
+    'full-body': 'كل لوح مطلي في السيارة',
+  },
+};

@@ -4,14 +4,14 @@ import { PAINT_FINISHES, type PaintFinish } from '@/config/domain';
 import { enabledPaints } from '@/features/catalog/selectors';
 import { cn } from '@/lib/utils';
 
-import { configuratorCopy } from '../../copy';
+import { configuratorMessages } from '@/i18n/messages/configurator';
+import { useMessages } from '@/i18n/client';
 import { useConfigurator } from '../../state/context';
 import { useCatalog } from '../catalog-context';
 import { SectionTitle } from '../OptionCard';
 
-const copy = configuratorCopy.paint;
-
 export function PaintStep() {
+  const copy = useMessages(configuratorMessages).paint;
   const catalog = useCatalog();
   const paint = useConfigurator((s) => s.config.paint);
   const setPaint = useConfigurator((s) => s.setPaint);

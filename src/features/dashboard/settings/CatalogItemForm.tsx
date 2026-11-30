@@ -2,9 +2,10 @@
 
 import { useId, useState, useTransition } from 'react';
 
-import { updateCatalogItemAction } from '@/app/(dashboard)/dashboard/(app)/settings/actions';
+import { updateCatalogItemAction } from '@/app/(app)/(dashboard)/dashboard/(app)/settings/actions';
 import { Button } from '@/components/ui/button';
-import { settingsCopy } from '@/content/copy';
+import { settingsMessages } from '@/i18n/messages/settings';
+import { useMessages } from '@/i18n/client';
 import { type CatalogSection } from '@/features/catalog/edit';
 import { type Spec } from '@/features/catalog/types';
 
@@ -21,6 +22,7 @@ export interface CatalogItemView {
 
 /** One catalog item: offered on/off, spec rows (kits, films), reset to the platform default. */
 export function CatalogItemForm({ item }: { item: CatalogItemView }) {
+  const settingsCopy = useMessages(settingsMessages);
   const copy = settingsCopy.catalog;
   const checkboxId = useId();
   const [enabled, setEnabled] = useState(item.enabled);

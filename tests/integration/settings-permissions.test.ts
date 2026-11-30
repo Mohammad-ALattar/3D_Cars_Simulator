@@ -27,7 +27,7 @@ vi.mock('@/lib/guards', () => ({
   }),
 }));
 
-const actions = await import('@/app/(dashboard)/dashboard/(app)/settings/actions');
+const actions = await import('@/app/(app)/(dashboard)/dashboard/(app)/settings/actions');
 
 const created: string[] = [];
 beforeAll(async () => {

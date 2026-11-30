@@ -2,14 +2,13 @@ import { useMemo } from 'react';
 
 import { enabledServices } from '@/features/catalog/selectors';
 
-import { configuratorCopy } from '../../copy';
+import { configuratorMessages } from '@/i18n/messages/configurator';
+import { useMessages } from '@/i18n/client';
 import { useConfigurator } from '../../state/context';
 import { type Step } from '../../state/store';
 import { describeConfiguration } from '../../summary';
 import { useCatalog } from '../catalog-context';
 import { OptionCard, SectionTitle } from '../OptionCard';
-
-const copy = configuratorCopy.summary;
 
 /** Which step edits a summary line (first segment of its key). */
 const EDIT_STEP: Record<string, Step> = {
@@ -21,6 +20,8 @@ const EDIT_STEP: Record<string, Step> = {
 };
 
 export function SummaryStep() {
+  const copy = useMessages(configuratorMessages).summary;
+  const configuratorCopy = useMessages(configuratorMessages);
   const catalog = useCatalog();
   const config = useConfigurator((s) => s.config);
   const setStep = useConfigurator((s) => s.setStep);

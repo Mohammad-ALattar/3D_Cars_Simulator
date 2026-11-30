@@ -1,5 +1,6 @@
 import { type MetadataRoute } from 'next';
 
+import { localeHref, LOCALES, type Locale } from '@/i18n/locales';
 import { resolveHost } from '@/lib/tenancy/host';
 import { type RoutingConfig } from '@/lib/tenancy/routing';
 
@@ -38,7 +39,14 @@ export function tenantSitemapPaths(site: { hasGallery: boolean; hasContact: bool
 /** Public platform pages, in sitemap order. */
 export const PLATFORM_SITEMAP_PATHS = ['/', '/features', '/how-it-works', '/request-access'];
 /** Never indexed on the platform host. */
-export const PLATFORM_DISALLOW = ['/dashboard', '/admin', '/login', '/invite', '/dev', '/api'];
+export const PLATFORM_DISALLOW = [
+  '/dashboard',
+  '/admin',
+  '/login',
+  '/invite',
+  '/api',
+  ...LOCALES.flatMap((l) => [`/${l}/dev`, `/${l}/dashboard`, `/${l}/admin`, `/${l}/login`]),
+];
 
 export function robotsFor(
   surface: Surface,
@@ -57,8 +65,15 @@ export function robotsFor(
   };
 }
 
-/** Absolute sitemap entries for `paths` under `base` (no trailing slash on the base). */
-export function sitemapEntries(base: string, paths: string[]): MetadataRoute.Sitemap {
+/** Absolute sitemap entries under `base`, one per page and locale: `https://host/en/services`,
+ * `https://host/ar/services`. */
+export function sitemapEntries(
+  base: string,
+  paths: string[],
+  locales: readonly Locale[] = LOCALES,
+): MetadataRoute.Sitemap {
   const root = base.replace(/\/$/, '');
-  return paths.map((p) => ({ url: p === '/' ? `${root}/` : `${root}${p}` }));
+  return locales.flatMap((locale) =>
+    paths.map((p) => ({ url: `${root}${localeHref(locale, p)}` })),
+  );
 }

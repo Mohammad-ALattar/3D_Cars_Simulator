@@ -3,7 +3,8 @@
 import { useId, useState, type CSSProperties } from 'react';
 
 import { type Vlt } from '@/config/domain';
-import { marketingCopy } from '@/content/copy';
+import { marketingMessages } from '@/i18n/messages/marketing';
+import { useMessages } from '@/i18n/client';
 import { OptionCard } from '@/features/configurator/option-card';
 import { posterUrl } from '@/features/configurator';
 import { ShadeSlider } from '@/features/configurator/shade-slider';
@@ -16,6 +17,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
  * the same brandToCssVars() + .tenant-theme the real tenant sites use.
  */
 export function BrandPlayground() {
+  const marketingCopy = useMessages(marketingMessages);
   const copy = marketingCopy.brand;
   const nameId = useId();
   const colorId = useId();

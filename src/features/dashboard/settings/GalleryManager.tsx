@@ -7,10 +7,11 @@ import {
   finalizeGalleryAction,
   reorderGalleryAction,
   updateGalleryImageAction,
-} from '@/app/(dashboard)/dashboard/(app)/settings/actions';
+} from '@/app/(app)/(dashboard)/dashboard/(app)/settings/actions';
 import { Button } from '@/components/ui/button';
 import { VEHICLE_IDS, type VehicleId } from '@/config/domain';
-import { settingsCopy } from '@/content/copy';
+import { settingsMessages } from '@/i18n/messages/settings';
+import { useMessages } from '@/i18n/client';
 import { VEHICLES } from '@/features/vehicles';
 import { ACCEPTED_MIME_TYPES } from '@/lib/storage/limits';
 
@@ -28,6 +29,7 @@ export interface GalleryRow {
  * tag, reorder with buttons (keyboard-accessible), delete with confirmation.
  */
 export function GalleryManager({ images, max }: { images: GalleryRow[]; max: number }) {
+  const settingsCopy = useMessages(settingsMessages);
   const copy = settingsCopy.gallery;
   const fileInput = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -126,6 +128,7 @@ function GalleryItem({
   busy: boolean;
   onMove: (delta: number) => void;
 }) {
+  const settingsCopy = useMessages(settingsMessages);
   const copy = settingsCopy.gallery;
   const [caption, setCaption] = useState(image.caption ?? '');
   const [vehicle, setVehicle] = useState<VehicleId | ''>(image.vehicle ?? '');

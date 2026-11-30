@@ -7,6 +7,8 @@ import { cache } from 'react';
 import { db } from '@/db';
 import { domains } from '@/db/schema';
 import { env } from '@/env';
+import { localeHref } from '@/i18n/locales';
+import { getLocale } from '@/i18n/server';
 import { tenantSiteUrl } from '@/lib/urls';
 
 import { tenantCanonicalOrigin, urlOn } from './canonical';
@@ -33,10 +35,13 @@ export async function tenantPageMetadata(
   { title, description, path }: { title?: string; description: string; path: string },
 ): Promise<Metadata> {
   const origin = await getTenantCanonicalOrigin(tenant);
-  const url = urlOn(origin, path);
+  const locale = await getLocale();
+  const url = urlOn(origin, localeHref(locale, path));
   const ogTitle = title ? `${title} · ${tenant.name}` : tenant.name;
   // A page's openGraph replaces the layout's, so the share image is listed explicitly.
-  const images = [{ url: TENANT_OG_IMAGE_PATH, width: 1200, height: 630, alt: tenant.name }];
+  const images = [
+    { url: localeHref(locale, TENANT_OG_IMAGE_PATH), width: 1200, height: 630, alt: tenant.name },
+  ];
   return {
     ...(title ? { title } : {}),
     description,

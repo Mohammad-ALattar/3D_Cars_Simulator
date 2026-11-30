@@ -1,12 +1,15 @@
 {
   "note": "Decoded JS bytes per route (pnpm perf:bundle --update).",
   "routes": {
-    "platform /": 1943230,
-    "platform /features": 714375,
-    "platform /request-access": 714375,
-    "platform /login": 743538,
-    "tenant /": 705223,
-    "tenant /services": 556575,
-    "tenant /configure": 1980779
+    "platform /": 1918371,
+    "platform /features": 683775,
+    "platform /request-access": 683775,
+    "platform /login": 690552,
+    "tenant /": 664679,
+    "tenant /services": 514004,
+    "tenant /configure": 1958896,
+    "platform /ar": 1918371,
+    "tenant /ar": 664679,
+    "tenant /ar/configure": 1958896
   }
 }

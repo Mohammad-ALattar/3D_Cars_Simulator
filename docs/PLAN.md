@@ -71,14 +71,14 @@ That backend **is not available** and will not be used. The legacy code is a ref
 - **Locale (Phase 4, D6).** The proxy decides the locale in the same pure `decideRoute` step:
   - Public URLs always start with `/en` or `/ar`.
   - An unprefixed path gets a **307** to `/{locale}{path}?{query}`. The locale comes from the `locale` cookie, then `Accept-Language`, then the tenant's default (platform: `en`), and is limited to the tenant's enabled locales. A prefix the tenant hasn't enabled gets a **307** to its default. Both responses send `Vary: Accept-Language, Cookie`. They are negotiated, so they are never 308; 308 stays for permanent moves such as `www` → apex.
-  - Internal rewrites: tenant `/{locale}/sites/{slug}/…`; platform `/{locale}/…`. The root layout is `app/[locale]/layout.tsx` and sets `<html lang dir>` from the route param.
-  - `/dashboard/**` has no locale in the URL. It is rewritten to the user's locale: the cookie written from `users.locale`, else the tenant's default. `/admin`, `/login` and `/invite` are rewritten to `/en`.
+  - Internal rewrites: tenant `/{locale}/sites/{slug}/…`; platform `/{locale}/…`. Public pages have their root layout in `app/[locale]/layout.tsx`, which sets `<html lang dir>` from the route param.
+  - App pages (`/dashboard`, `/admin`, `/login`, `/invite`) have no locale in the URL and their own root layout, `app/(app)/layout.tsx`. They aren't rewritten (a form action's relative redirect is rendered inside Next, without the proxy, so `/dashboard` must exist as a route). The proxy sends their locale in a header: English for now; the dashboard follows `users.locale` from step 7; the admin stays English. A prefixed app URL (`/ar/dashboard`) 307s to the unprefixed one.
 - **Custom domains (Phase 4).** A host that is neither the platform nor `{slug}.{root}` is looked up in `domains` (verified only):
   - Hosts that fail syntax checks never reach the DB.
   - Unknown-host lookups are rate-limited.
   - Results are cached in a bounded LRU (positive and negative entries, max size and TTLs set in code).
 
-The tree below is the Phase 3 layout. In Phase 4 every surface moves under `app/[locale]/` (`robots.ts`, `sitemap.ts` and `api/` stay at the root), and the tenant site gains `d/[shareId]/` (shared design) and `quiz/`. The dashboard settings gain `packages/`, `team/` and `domains/`.
+The tree below is the Phase 3 layout. In Phase 4 (step 5) the public pages move under `app/[locale]/` (platform site, tenant sites, a catch-all 404) and the app pages under `app/(app)/` (admin, dashboard, login, invite), each with its own root layout; `robots.ts`, `sitemap.ts` and `api/` stay at the root. Later steps add `d/[shareId]/` (shared design) and `quiz/` to the tenant site, and `packages/`, `team/` and `domains/` to the dashboard settings.
 
 ```
 app/

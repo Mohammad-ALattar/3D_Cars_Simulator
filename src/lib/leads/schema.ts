@@ -4,22 +4,22 @@ import { configurationSchema } from '@/config/domain';
 
 /** Lead form + submission payload (shared by the client form and the server action). */
 export const leadCustomerSchema = z.object({
-  fullName: z.string().trim().min(2, 'Enter your name').max(100),
-  email: z.email('Enter a valid email').trim().max(200),
+  fullName: z.string().trim().min(2, 'name_required').max(100),
+  email: z.email('email_invalid').trim().max(200),
   phone: z
     .string()
     .trim()
-    .min(6, 'Enter a valid phone number')
+    .min(6, 'phone_invalid')
     .max(30)
-    .regex(/^[+0-9 ().-]+$/, 'Enter a valid phone number'),
-  zip: z.string().trim().min(3, 'Enter your ZIP / postal code').max(12),
+    .regex(/^[+0-9 ().-]+$/, 'phone_invalid'),
+  zip: z.string().trim().min(3, 'zip_required').max(12),
 });
 
 export const leadVehicleInfoSchema = z.object({
   year: z
     .string()
     .trim()
-    .regex(/^((19|20)\d{2})?$/, 'Enter a 4-digit year'),
+    .regex(/^((19|20)\d{2})?$/, 'year_invalid'),
   make: z.string().trim().max(40),
   model: z.string().trim().max(40),
 });

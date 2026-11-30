@@ -8,9 +8,9 @@ import { describe, expect, it } from 'vitest';
  * border-s/e, rounded-s/e. A physical class is allowed only with `rtl-ok: <reason>` on its line or
  * the line above (e.g. an off-screen honeypot).
  *
- * Report-only until Phase 4 step 5 converts the existing classes; then ENFORCE becomes true.
+ * Enforced since Phase 4 step 5 (the existing classes were converted).
  */
-const ENFORCE = false;
+const ENFORCE = true;
 
 const ROOT = join(__dirname, '..', '..');
 
@@ -29,7 +29,7 @@ const PHYSICAL =
 function physicalClasses(source: string): { line: number; text: string }[] {
   const lines = source.split('\n');
   return lines.flatMap((text, i) => {
-    if (!PHYSICAL.test(text)) return [];
+    if (/^\s*(\/\/|\/\*|\*)/.test(text) || !PHYSICAL.test(text)) return []; // comments are prose
     if (text.includes('rtl-ok:') || (lines[i - 1] ?? '').includes('rtl-ok:')) return [];
     return [{ line: i + 1, text: text.trim() }];
   });
