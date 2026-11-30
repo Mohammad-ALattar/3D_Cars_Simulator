@@ -1,12 +1,11 @@
 import { type Configuration, type Vlt } from '@/config/domain';
-import { DEFAULT_CATALOG } from '@/features/catalog/defaults';
-import { defaultConfiguration } from '@/features/configurator/state/defaults';
+import { DEFAULT_CONFIGURATION } from '@/features/configurator';
 
 import { PLATFORM_ACCENT } from '../brand';
 import { type HeroFx } from './hero-store';
 
 export const BASE_CONFIG: Configuration = {
-  ...defaultConfiguration(DEFAULT_CATALOG)!,
+  ...DEFAULT_CONFIGURATION,
   vehicle: 'coupe',
 };
 
@@ -93,9 +92,11 @@ const CAMERA: [number, number, number, number][] = [
 
 function cameraAt(p: number): HeroFx['orbit'] {
   let i = 0;
+  /* eslint-disable @typescript-eslint/no-non-null-assertion -- i stays within 0..CAMERA.length - 2 */
   while (i < CAMERA.length - 2 && p > CAMERA[i + 1]![0]) i++;
   const [p0, a0, e0, z0] = CAMERA[i]!;
   const [p1, a1, e1, z1] = CAMERA[i + 1]!;
+  /* eslint-enable @typescript-eslint/no-non-null-assertion */
   const t = smooth(clamp01((p - p0) / (p1 - p0 || 1)));
   return {
     // Negative azimuth turns from the front three-quarter towards the side (camera-controls).
@@ -149,6 +150,7 @@ export function heroStateAt(p: number, accent: string = PLATFORM_ACCENT): HeroSt
     TINT_STEPS.length - 1,
     Math.floor(seg(0.63, 0.77) * TINT_STEPS.length),
   );
+  // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- tintIndex is clamped to the array
   config = withTint(config, TINT_STEPS[tintIndex]!);
 
   return {

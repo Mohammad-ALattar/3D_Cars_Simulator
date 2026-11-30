@@ -13,8 +13,9 @@
 | Rule | Enforcement |
 |---|---|
 | **Feature-first.** Product code lives in `src/features/<feature>/` (configurator, catalog, vehicles, site, marketing, dashboard, …). Code shared by several features goes in `src/components` (UI only) or `src/lib` (cross-cutting, mostly server). | Review |
-| **Public entry points.** Code outside a feature imports it only through its root entry files: `@/features/x` (`index.ts`, isomorphic), `@/features/x/server` (`server.ts`, starts with `import 'server-only'`), `@/features/x/client` (`client.ts`, client components and hooks). These are separate files, not one barrel, so server-only code can never reach a client bundle. Inside a feature, import anything. | ESLint `no-restricted-imports`, generated per feature in `eslint.config.mjs` _(from step 2)_ |
-| **`server-only`.** Any module that touches the DB (`@/db`), email, storage drivers, secrets or `src/env.ts` server values starts with `import 'server-only'`. | Unit test that scans imports _(from step 2)_ |
+| **Public surface = a feature's root files; its sub-folders are private.** Outside a feature, import only `@/features/x` (`index.ts`) or `@/features/x/<root file>`. Inside, import anything. A folder with no files of its own is a namespace whose sub-folders are features (`dashboard/leads`, `dashboard/settings`). Tests and `scripts/` may import internals. | ESLint `no-restricted-imports`, generated per feature in `eslint.config.mjs`; `tests/unit/eslint-boundaries.test.ts` |
+| **`index.ts` is light and isomorphic:** types, pure functions, constants and server-safe components. No three.js/R3F, no `'use client'` modules. A heavy or client-only piece gets **its own 1:1 root entry** (e.g. `configurator/viewer.ts`, `configurator/context.ts`). Never group client components into one barrel: every client module a page imports ends up in that page's client bundle. | `tests/unit/server-boundaries.test.ts` |
+| **Server-only code.** No client component may reach (through runtime imports) the DB, `src/env.ts`, email, storage drivers, auth or any module marked `import 'server-only'`. Server actions (`'use server'`) are references, not bundled code. A module that touches the DB, email or storage imports `'server-only'`, unless a CLI script needs it (`server-only` throws outside Next's server build). | `tests/unit/server-boundaries.test.ts` (on the real import graph; type-only imports ignored) |
 | `app/` holds routing only: pages, layouts, route handlers and server actions. Logic goes in features or `src/lib`, so it can be tested without Next. | Review |
 | `legacy/` is read-only reference (CLAUDE.md). | Excluded from every tool |
 
@@ -23,7 +24,7 @@
 | Rule | Enforcement |
 |---|---|
 | `strict` on. No `any`: use `unknown` and narrow, or a zod schema. | `@typescript-eslint/no-explicit-any: error` |
-| **No non-null assertions (`x!`)** in `src` and `scripts`. Where one is truly safe, disable the rule for that line with a reason: `// eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- <why it can't be null>`. Tests are exempt. | ESLint _(from step 2)_; a test fails on any disable directive without `-- reason` |
+| **No non-null assertions (`x!`)** in `src` and `scripts`. Where one is truly safe, disable the rule for that line with a reason: `// eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- <why it can't be null>`. Tests are exempt. | ESLint; `tests/unit/lint-directives.test.ts` fails on any disable directive without `-- reason` |
 | Type-only imports use `import { type X }`. | `consistent-type-imports` |
 | IDs are string-literal unions shared by UI, 3D, DB and email. There is no numeric mapping layer (PLAN §6.2). | Review |
 
@@ -36,8 +37,8 @@
 | **Rate-limit public actions:** lead submit, request access, share creation, the designs presign, CSP reports, unknown-host domain lookups. The client IP comes only from the platform's trusted header (`src/lib/rate-limit/client-ip.ts`), **never from the first `X-Forwarded-For` value**. | Unit + integration tests _(from step 4)_ |
 | **Uploads never go through server actions:** presign → browser PUT → finalize, which checks the real format with sharp (docs/STORAGE.md). | Integration tests |
 | **Headers:** nonce-based CSP from `proxy.ts`, HSTS (production), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`. Inline `<script>` (JSON-LD included) uses the request nonce. | e2e header spec _(from step 4)_ |
-| **Secrets only via env**, read through `src/env.ts` (zod-validated). `process.env` is allowed elsewhere only for `NODE_ENV` and `NEXT_PUBLIC_*`, and in `scripts/` and config files. Never commit `.env*` files with real values. | ESLint `no-restricted-syntax` _(from step 2)_ |
-| **Dependencies:** no new dependency without approval and a written reason (PLAN §3 "Do not add"). `better-auth`, `@better-auth/core` and `auth` stay on the same exact version. | `tests/unit/deps.test.ts`; `pnpm audit --audit-level=high` in CI with a reasoned, expiring allowlist _(from step 2)_ |
+| **Secrets only via env**, read through `src/env.ts` (zod-validated). `process.env` is allowed elsewhere only for `NODE_ENV` and `NEXT_PUBLIC_*`, and in `scripts/` and config files. Never commit `.env*` files with real values. | ESLint `no-restricted-syntax` (allowed: `NODE_ENV`, `NEXT_RUNTIME`, `VERCEL_ENV`, `NEXT_PUBLIC_*`) |
+| **Dependencies:** no new dependency without approval and a written reason (PLAN §3 "Do not add"). `better-auth`, `@better-auth/core` and `auth` stay on the same exact version. | `tests/unit/deps.test.ts`; `pnpm audit:check` in CI: `pnpm audit --audit-level=high` minus `audit-allowlist.json` entries (`ghsa`, `reason`, `expires`); an expired entry fails |
 | Errors from actions are typed results (`{ ok: false, code }`), not thrown strings. | Review |
 
 ## 4. Performance
@@ -55,7 +56,7 @@
 | Rule | Enforcement |
 |---|---|
 | **No user-visible string in components.** Strings live in `src/i18n/dictionaries/{en,ar}/` (admin: `src/content/admin-copy.ts`, English only). `ar` must satisfy the type of `en`: a missing key or a different function signature is a type error. Interpolation is a typed function, so each locale owns its word order. | `tsc` _(from step 5)_ |
-| **Logical CSS only:** `ms/me/ps/pe`, `start-/end-`, `text-start/end`, `border-s/e`, `rounded-s/e`. A physical class needs `// rtl-ok: <reason>` on the line (e.g. an off-screen honeypot). | Unit test scanning `src/**/*.tsx` _(report-only step 2, enforced from step 5)_ |
+| **Logical CSS only:** `ms/me/ps/pe`, `start-/end-`, `text-start/end`, `border-s/e`, `rounded-s/e`. A physical class needs `// rtl-ok: <reason>` on the line (e.g. an off-screen honeypot). | `tests/unit/logical-css.test.ts` _(report-only now, enforced from step 5)_ |
 | Icons that imply direction use `<DirectionalIcon>` (flips in RTL). The 3D scene, orbit and camera paths never mirror. | Review + RTL e2e |
 | **Numbers, dates, percentages, units and plurals** go through `src/i18n/format.ts` (`Intl`, Arabic with Western digits `ar-u-nu-latn`). No `toFixed` or string-concatenated units in UI. | Review |
 | Phone numbers, emails, VLT values and product codes inside text are isolated with `<bdi>` or `dir="ltr"`. | Review |
@@ -94,7 +95,7 @@ Adding a vehicle needs **only** a registry config and its source model. Everythi
 3. Run `pnpm assets:build` (→ `public/models/<id>.v1.glb`), then `pnpm assets:posters` and `pnpm assets:hero-stills` if it's the hero car.
 4. Run `pnpm test`. `tests/unit/vehicle-registry.test.ts` checks the names, brand marks and budgets.
 
-`VEHICLE_IDS`, the zod enums, the catalog defaults' vehicle list, the vehicle step's description and the poster paths are all derived from the registry. `tests/unit/add-vehicle.test.ts` registers a fixture vehicle and proves that nothing else needs editing _(from step 2; until then, PLAN §6.3 lists the manual edits)_.
+`VEHICLE_IDS`, the zod enums, the catalog defaults' vehicle list, the vehicle step's description and the poster paths are all derived from the registry. `tests/unit/add-vehicle.test.ts` registers a fixture vehicle and proves that nothing else needs editing _(from step 12, together with `driverSeat` and the localized description; until then, also add the id to `VEHICLE_IDS` in `src/config/domain.ts`, a `vehicles` entry in `src/features/catalog/defaults.ts` and a description in `src/features/configurator/ui/steps/VehicleStep.tsx`)_.
 
 ## 10. Git and review
 

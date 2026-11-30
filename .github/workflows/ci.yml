@@ -36,6 +36,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm format:check
+      - name: Dependency audit (high and above; reasoned, expiring allowlist)
+        run: pnpm audit:check
       - run: pnpm test
       - name: Build
         run: pnpm build

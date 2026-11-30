@@ -6,13 +6,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { preload } from 'react-dom';
 
 import { DEFAULT_CATALOG } from '@/features/catalog/defaults';
-import { STUDIO_ENV_URL } from '@/features/configurator/engine/asset-urls';
+import { STUDIO_ENV_URL } from '@/features/configurator';
 import { whenIdle } from '@/features/configurator/prefetch';
 import {
   ConfiguratorProvider,
   useConfigurator,
   useConfiguratorStore,
-} from '@/features/configurator/state/context';
+} from '@/features/configurator/context';
 import { VEHICLES } from '@/features/vehicles';
 import { useNearViewport, useWebglSlot } from '@/lib/webgl-slot';
 import { cn } from '@/lib/utils';
@@ -24,10 +24,13 @@ import { HERO_INTERACTIVE_MARK } from './marks';
 import { heroStillUrl } from './stills';
 import { BASE_CONFIG, heroStateAt, STORY } from './story';
 
-const Viewer = dynamic(() => import('@/features/configurator/engine/Viewer'), { ssr: false });
+const Viewer = dynamic(() => import('@/features/configurator/viewer'), { ssr: false });
 
 /** Upper bound for waiting on an idle moment before starting the 3D hero. */
 const START_3D_TIMEOUT_MS = 2000;
+
+// eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- STORY is a non-empty literal
+const FIRST_STILL_ID = STORY[0]!.id;
 
 const REDUCED = '(prefers-reduced-motion: reduce)';
 const subscribeReduced = (cb: () => void) => {
@@ -178,9 +181,9 @@ function ScrollHeroInner({ headline, cta, skipLabel, accent = PLATFORM_ACCENT }:
               ready && mounted ? 'opacity-0' : 'opacity-100',
             )}
           >
-            <source media="(min-width: 640px)" srcSet={heroStillUrl(STORY[0]!.id, 'desktop')} />
+            <source media="(min-width: 640px)" srcSet={heroStillUrl(FIRST_STILL_ID, 'desktop')} />
             <img
-              src={heroStillUrl(STORY[0]!.id, 'mobile')}
+              src={heroStillUrl(FIRST_STILL_ID, 'mobile')}
               alt=""
               fetchPriority="high"
               className="size-full object-cover"

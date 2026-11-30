@@ -2,10 +2,10 @@ import { type Metadata } from 'next';
 
 import { marketingCopy } from '@/content/copy';
 import { DEFAULT_CATALOG } from '@/features/catalog/defaults';
-import { defaultConfiguration } from '@/features/configurator/state/defaults';
+import { DEFAULT_CONFIGURATION, defaultConfiguration } from '@/features/configurator';
 import { BrandPlayground } from '@/features/marketing/BrandPlayground';
 import { PlatformHeader } from '@/features/marketing/chrome';
-import { ScrollHero } from '@/features/marketing/hero/ScrollHero';
+import { ScrollHero } from '@/features/marketing/scroll-hero';
 import {
   HowItWorks,
   RequestAccessSection,
@@ -32,7 +32,10 @@ export default async function PlatformHome() {
   const demo = await getDemoTenant();
   const configureUrl = await demoConfigureUrl();
   const catalog = demo ? await getTenantCatalog(demo.id) : DEFAULT_CATALOG;
-  const initial = { ...defaultConfiguration(catalog)!, vehicle: 'coupe' as const };
+  const initial = {
+    ...(defaultConfiguration(catalog) ?? DEFAULT_CONFIGURATION),
+    vehicle: 'coupe' as const,
+  };
   return (
     <>
       <PlatformHeader overlay />

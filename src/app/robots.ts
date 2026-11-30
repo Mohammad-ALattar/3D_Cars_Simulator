@@ -11,6 +11,7 @@ import { routingConfigFromEnv } from '@/lib/tenancy/routing';
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const h = await headers();
   const host = h.get('host');
+  // eslint-disable-next-line no-restricted-syntax -- routingConfigFromEnv reads only non-secret routing keys (PLATFORM_ROOT_DOMAIN, VERCEL_*, NODE_ENV)
   const surface = surfaceForHost(host, routingConfigFromEnv(process.env));
   const proto = h.get('x-forwarded-proto') ?? 'http';
   return robotsFor(surface, {

@@ -65,8 +65,9 @@ export function DebugStats() {
       let covered = 0;
       let checksum = 0;
       for (let i = 3; i < pixels.length; i += 4) {
-        if (pixels[i]! > 8) covered++;
-        checksum += pixels[i]!;
+        const alpha = pixels[i] ?? 0;
+        if (alpha > 8) covered++;
+        checksum += alpha;
       }
       return { id: rt.texture.uuid, covered, checksum };
     };

@@ -1,3 +1,5 @@
+import 'server-only';
+
 import { eq } from 'drizzle-orm';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -6,8 +8,11 @@ import { db } from '@/db';
 import { catalog as catalogTable, leads, tenants, type LeadSummaryLine } from '@/db/schema';
 import { resolveCatalog } from '@/features/catalog/overrides';
 import { type TenantCatalog } from '@/features/catalog/types';
-import { defaultConfiguration } from '@/features/configurator/state/defaults';
-import { configurationFromParams, configurationToParams } from '@/features/configurator/state/url';
+import {
+  configurationFromParams,
+  configurationToParams,
+  defaultConfiguration,
+} from '@/features/configurator';
 import { describeConfiguration } from '@/features/configurator/summary';
 
 import { type LeadFormValues } from './schema';

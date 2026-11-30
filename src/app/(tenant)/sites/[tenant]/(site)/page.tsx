@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 
 import { Section } from '@/components/site/Section';
 import { siteCopy } from '@/content/copy';
-import { defaultConfiguration } from '@/features/configurator/state/defaults';
+import { defaultConfiguration } from '@/features/configurator';
 import { MiniConfigurator } from '@/features/mini-configurator/MiniConfigurator';
 import { getSite } from '@/features/site/data';
 import { GalleryGrid } from '@/features/site/GalleryGrid';

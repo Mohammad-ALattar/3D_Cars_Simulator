@@ -51,6 +51,7 @@ export async function listLeads(tenantId: string, filters: LeadFilters, cursor?:
   const after = decodeCursor(cursor);
   if (after) {
     conditions.push(
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- or() of two defined conditions is never undefined
       or(
         lt(leads.createdAt, after.createdAt),
         and(eq(leads.createdAt, after.createdAt), lt(leads.id, after.id)),

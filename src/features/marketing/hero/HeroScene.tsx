@@ -4,9 +4,8 @@ import { useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Box3, Spherical, Vector3, type Object3D, type PointLight } from 'three';
 
-import { cameraPreset } from '@/features/configurator/engine/params';
-import { type ViewerExtension } from '@/features/configurator/engine/Viewer';
-import { useConfiguratorStore } from '@/features/configurator/state/context';
+import { cameraPreset, type ViewerExtension } from '@/features/configurator';
+import { useConfiguratorStore } from '@/features/configurator/context';
 import { VEHICLES } from '@/features/vehicles';
 
 import { createHeroStore, HeroStoreContext, NO_FX, useHeroStore, type HeroFx } from './hero-store';

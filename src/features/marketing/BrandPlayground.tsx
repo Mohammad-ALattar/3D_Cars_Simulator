@@ -4,9 +4,9 @@ import { useId, useState, type CSSProperties } from 'react';
 
 import { type Vlt } from '@/config/domain';
 import { marketingCopy } from '@/content/copy';
-import { OptionCard } from '@/features/configurator/ui/OptionCard';
-import { posterUrl } from '@/features/configurator/ui/Poster';
-import { ShadeSlider } from '@/features/configurator/ui/ShadeSlider';
+import { OptionCard } from '@/features/configurator/option-card';
+import { posterUrl } from '@/features/configurator';
+import { ShadeSlider } from '@/features/configurator/shade-slider';
 import { brandToCssVars } from '@/lib/tenancy/brand';
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -19,6 +19,7 @@ export function BrandPlayground() {
   const copy = marketingCopy.brand;
   const nameId = useId();
   const colorId = useId();
+  /* eslint-disable @typescript-eslint/no-non-null-assertion -- copy.presets is a non-empty literal */
   const [first] = copy.presets;
   const [name, setName] = useState<string>(first!.name);
   const [accent, setAccent] = useState<string>(first!.accent);
@@ -30,6 +31,7 @@ export function BrandPlayground() {
     accent: HEX.test(accent) ? accent : first!.accent,
     radius: 0.75,
   }) as unknown as CSSProperties;
+  /* eslint-enable @typescript-eslint/no-non-null-assertion */
   const shopName = name.trim() || copy.fallbackName;
 
   return (

@@ -1,8 +1,7 @@
 import { Color } from 'three';
 
 import { type Configuration } from '@/config/domain';
-import { type PaintShaderExtension } from '@/features/configurator/engine/materials';
-import { PPF_NONE, ppfPlane } from '@/features/configurator/engine/params';
+import { PPF_NONE, ppfPlane, type PaintShaderExtension } from '@/features/configurator';
 
 import { type HeroFx, type HeroModel } from './hero-store';
 

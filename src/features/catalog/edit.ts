@@ -123,7 +123,7 @@ export function editCatalogItem(
   let entry: Entry | null;
   if (patch === null) {
     // Reset: drop what the editor manages; tenant-added items (no default) keep their entry.
-    entry = defaults ? null : current!;
+    entry = defaults ? null : (current ?? null);
   } else {
     entry = { ...(current ?? { id }) };
     if (patch.enabled !== undefined) {

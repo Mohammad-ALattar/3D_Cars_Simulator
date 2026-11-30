@@ -157,6 +157,7 @@ async function run(vehicle: string): Promise<Result> {
         polling: 100,
       });
       interactive3d = await page.evaluate(
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- called only after waiting for the mark
         (mark) => performance.getEntriesByName(mark)[0]!.startTime,
         MARK,
       );
@@ -181,6 +182,7 @@ async function run(vehicle: string): Promise<Result> {
   }
 }
 
+// eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- called with at least one run
 const median = (xs: number[]) => [...xs].sort((a, b) => a - b)[Math.floor(xs.length / 2)]!;
 const rows: Record<string, string | number>[] = [];
 let pass = true;

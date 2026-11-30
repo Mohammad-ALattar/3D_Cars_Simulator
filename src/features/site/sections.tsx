@@ -9,7 +9,7 @@ import {
   enabledServices,
 } from '@/features/catalog/selectors';
 import { type Spec, type TenantCatalog } from '@/features/catalog/types';
-import { posterUrl } from '@/features/configurator/ui/Poster';
+import { posterUrl } from '@/features/configurator';
 
 import { mapsUrl, type Site } from './data';
 

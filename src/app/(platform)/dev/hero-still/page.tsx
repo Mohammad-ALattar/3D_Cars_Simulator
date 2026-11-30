@@ -1,4 +1,4 @@
-import { HeroStill } from '@/features/marketing/hero/HeroStill';
+import { HeroStill } from '@/features/marketing/hero-still';
 import { devOnlyPage } from '@/lib/dev-only';
 
 /** Dev only (404 in production): one hero frame for `pnpm assets:hero-stills`. */

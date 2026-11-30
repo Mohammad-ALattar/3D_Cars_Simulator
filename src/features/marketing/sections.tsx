@@ -10,7 +10,7 @@ import {
 import Link from 'next/link';
 
 import { marketingCopy } from '@/content/copy';
-import { posterUrl } from '@/features/configurator/ui/Poster';
+import { posterUrl } from '@/features/configurator';
 
 import { Eyebrow, Section } from '@/components/site/Section';
 
@@ -127,6 +127,7 @@ export function HowItWorks({ detailed = false }: { detailed?: boolean }) {
   return (
     <ol className="grid gap-8 md:grid-cols-3">
       {marketingCopy.steps.map((step, i) => {
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- one icon per copy step (same length)
         const Icon = STEP_ICONS[i]!;
         return (
           <li key={step.title} className="border-t border-white/15 pt-6">
@@ -153,6 +154,7 @@ export function FeatureGrid() {
   return (
     <ul className="grid gap-6 md:grid-cols-2">
       {marketingCopy.features.items.map((f, i) => {
+        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- one icon per copy feature (same length)
         const Icon = FEATURE_ICONS[i]!;
         return (
           <li key={f.title} className="rounded-2xl border border-white/10 bg-studio-surface-2 p-6">

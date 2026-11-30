@@ -5,9 +5,12 @@ import { notFound } from 'next/navigation';
 import { env } from '@/env';
 import { Configurator } from '@/features/configurator/Configurator';
 import { configuratorCopy } from '@/features/configurator/copy';
-import { type CameraPreset } from '@/features/configurator/engine/params';
-import { defaultConfiguration } from '@/features/configurator/state/defaults';
-import { configurationFromParams, stepFromParams } from '@/features/configurator/state/url';
+import {
+  configurationFromParams,
+  defaultConfiguration,
+  stepFromParams,
+  type CameraPreset,
+} from '@/features/configurator';
 import { getTenantCatalog } from '@/lib/catalog/queries';
 import { getTenantBySlug } from '@/lib/tenancy/queries';
 import { isMobileUserAgent } from '@/lib/user-agent';

@@ -33,7 +33,7 @@ export class PerfRecorder {
 
   record(now: number, calls: number, triangles: number, dpr: number) {
     this.times.push(now);
-    while (this.times.length && this.times[0]! < now - WINDOW_MS) this.times.shift();
+    while ((this.times[0] ?? Infinity) < now - WINDOW_MS) this.times.shift();
     this.calls = calls;
     this.triangles = triangles;
     this.dpr = dpr;
@@ -55,13 +55,12 @@ export const createPerfRecorder = () => new PerfRecorder();
 export function perfSnapshot(r: PerfRecorder, now = performance.now()): PerfSnapshot {
   const t = r.times;
   const inLast = (ms: number) => t.filter((x) => x > now - ms).length;
-  const span = t.length > 1 ? (t[t.length - 1]! - t[0]!) / 1000 : 0;
-  const deltas: number[] = [];
-  for (let i = 1; i < t.length; i++) deltas.push(t[i]! - t[i - 1]!);
+  const first = t[0] ?? 0;
+  const last = t.at(-1) ?? 0;
+  const span = t.length > 1 ? (last - first) / 1000 : 0;
+  const deltas = t.slice(1).map((time, i) => time - (t[i] ?? time));
   deltas.sort((a, b) => a - b);
-  const p95 = deltas.length
-    ? deltas[Math.min(deltas.length - 1, Math.floor(deltas.length * 0.95))]!
-    : 0;
+  const p95 = deltas[Math.min(deltas.length - 1, Math.floor(deltas.length * 0.95))] ?? 0;
   return {
     fps1s: inLast(1000),
     fps10s: span > 0 ? (t.length - 1) / span : 0,

@@ -166,6 +166,7 @@ async function applyTextureCaps(doc: Document, vehicle: VehicleConfig): Promise<
         throw new BuildError(
           `[${vehicle.id}] textureCaps "${cap.reason}": texture is also used by ${others.map((p) => p.getName() || p.propertyType).join(', ')}`,
         );
+      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- every texture read from a GLB has its image data
       const image = texture.getImage()!;
       const { width = 0, height = 0 } = await sharp(image).metadata();
       if (Math.max(width, height) <= cap.maxSize) continue;
