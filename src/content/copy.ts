@@ -118,6 +118,7 @@ export const dashboardCopy = {
   noNextStatus: 'This lead is closed.',
   save: 'Save',
   saving: 'Saving…',
+  statusSaved: 'Saved',
   activity: 'Activity',
   noActivity: 'No notes or status changes yet.',
   addNote: 'Add a note',
@@ -130,6 +131,7 @@ export const dashboardCopy = {
     invalid_transition: 'That status change is not allowed from the current status.',
     invalid: 'Write a note first (at most 2000 characters).',
     server: 'Something went wrong. Please try again.',
+    network: 'Could not reach the server, so the status was not changed. Please try again.',
   },
 };
 

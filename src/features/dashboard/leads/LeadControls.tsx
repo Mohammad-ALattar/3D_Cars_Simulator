@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, useOptimistic, useState, useTransition } from 'react';
+import { useEffect, useId, useOptimistic, useState, useTransition } from 'react';
 
 import {
   addLeadNoteAction,
@@ -17,33 +17,61 @@ import { StatusBadge } from './StatusBadge';
 
 const errorText = (r: LeadActionResult) => (r.ok ? null : dashboardCopy.errors[r.code]);
 
-/** Current status (optimistic) and the moves allowed from it (LEAD_TRANSITIONS). */
+type SaveState = 'idle' | 'saving' | 'saved' | 'error';
+
+/**
+ * Current status and the moves allowed from it (LEAD_TRANSITIONS). The badge shows the new status
+ * right away (optimistic) with "Saving…"; "Saved" only once the server confirmed. On failure the
+ * badge falls back to the server's status (useOptimistic ends with the transition) and an error is
+ * shown. In-app navigation during a save is safe (the action completes and the router applies it
+ * first); a full page unload could cancel a request not yet sent, so it asks first while saving.
+ */
 export function StatusControl({ leadId, status }: { leadId: string; status: LeadStatus }) {
   const copy = dashboardCopy;
   const selectId = useId();
   const [optimistic, setOptimistic] = useOptimistic(status);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
+  const [saved, setSaved] = useState(false);
   const next = LEAD_TRANSITIONS[optimistic];
   const [choice, setChoice] = useState<LeadStatus | ''>('');
   const target = choice && next.includes(choice) ? choice : (next[0] ?? '');
+  const saveState: SaveState = pending ? 'saving' : error ? 'error' : saved ? 'saved' : 'idle';
+
+  useEffect(() => {
+    if (!pending) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [pending]);
 
   const submit = () => {
     if (!target) return;
     setError(null);
+    setSaved(false);
     startTransition(async () => {
       setOptimistic(target);
-      const result = await changeLeadStatusAction({ leadId, to: target });
-      if (!result.ok) setError(errorText(result));
+      let result: LeadActionResult;
+      try {
+        result = await changeLeadStatusAction({ leadId, to: target });
+      } catch {
+        setError(copy.errors.network);
+        return;
+      }
+      if (result.ok) setSaved(true);
+      else setError(errorText(result));
       setChoice('');
     });
   };
 
   return (
-    <div className="grid gap-3" data-testid="status-control">
+    <div className="grid gap-3" data-testid="status-control" data-save-state={saveState}>
       <div className="flex items-center gap-2">
         <span className="text-sm text-muted-foreground">{copy.columns.status}</span>
         <StatusBadge status={optimistic} />
+        <span role="status" className="text-sm text-muted-foreground">
+          {saveState === 'saving' ? copy.saving : saveState === 'saved' ? copy.statusSaved : ''}
+        </span>
       </div>
       {next.length === 0 ? (
         <p className="text-sm text-muted-foreground">{copy.noNextStatus}</p>
