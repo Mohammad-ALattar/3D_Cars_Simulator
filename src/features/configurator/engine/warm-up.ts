@@ -11,9 +11,25 @@ import {
 /** Longest slice of preparation work per task (ms): with one job on top, well under 50 ms. */
 const SLICE_MS = 16;
 
+/**
+ * three internals used for step 2 (not public API, three 0.187): `renderer.properties` (typed, but
+ * documented as internal), the `currentProgram` entry it keeps per material (untyped), and
+ * WebGLProgram's lazy `getUniforms()` / `getAttributes()`. All optional here: if a three upgrade
+ * renames or removes any of them, step 2 is skipped and that work moves back into the first
+ * render (a longer reveal frame), instead of failing the preparation and never showing the car.
+ */
 interface ProgramLike {
-  getUniforms(): unknown;
-  getAttributes(): unknown;
+  getUniforms?: () => unknown;
+  getAttributes?: () => unknown;
+}
+
+function reflectProgram(gl: WebGLRenderer, material: Material) {
+  const properties = (gl as { properties?: { get?: (o: unknown) => unknown } }).properties;
+  if (typeof properties?.get !== 'function') return;
+  const program = (properties.get(material) as { currentProgram?: ProgramLike } | undefined)
+    ?.currentProgram;
+  if (typeof program?.getUniforms === 'function') program.getUniforms();
+  if (typeof program?.getAttributes === 'function') program.getAttributes();
 }
 
 /**
@@ -49,9 +65,12 @@ async function runSliced(jobs: (() => void)[], isCancelled: () => boolean): Prom
  *    is at most a program or two per slice (programs are cached, so later meshes are cheap). The
  *    GPU compile itself runs in parallel (KHR_parallel_shader_compile) while this awaits.
  * 2. Per program, three's uniform and attribute reflection (getActiveUniform for every uniform),
- *    which otherwise runs lazily inside the first render.
+ *    which otherwise runs lazily inside the first render. Uses three internals (reflectProgram),
+ *    skipped if they change.
  * 3. Per texture, the GPU upload (`renderer.initTexture`).
- * Returns false if cancelled.
+ * Returns false if cancelled (VehicleModel unmounted: vehicle switch): the flag is checked after
+ * every yield and after the GPU compile, so at most one slice of work runs after cancellation.
+ * compileAsync calls already issued still finish; their programs stay in three's cache.
  */
 export async function prepareModel(
   gl: WebGLRenderer,
@@ -87,11 +106,7 @@ export async function prepareModel(
 
   return runSliced(
     [
-      ...[...materials].map((m) => () => {
-        const program = (gl.properties.get(m) as { currentProgram?: ProgramLike }).currentProgram;
-        program?.getUniforms();
-        program?.getAttributes();
-      }),
+      ...[...materials].map((m) => () => reflectProgram(gl, m)),
       ...[...textures].map((t) => () => gl.initTexture(t)),
     ],
     isCancelled,

@@ -198,7 +198,8 @@ export function VehicleModel({
   useEffect(() => {
     let cancelled = false;
     void prepareModel(gl, model.root, camera, rootScene, () => cancelled).then((done) => {
-      if (!done) return;
+      // Re-checked here too: unmounted (vehicle switch) between the last check and this callback.
+      if (!done || cancelled) return;
       onShown?.();
       setCompiledFor(model);
       invalidate();
