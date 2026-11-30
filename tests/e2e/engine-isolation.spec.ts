@@ -57,3 +57,48 @@ test('configurator programs are the Phase 2 ones (no hero shader code)', async (
   expect(initial.programs).toBe(PHASE_2_BASELINE.initial);
   expect(heavy.programs).toBe(PHASE_2_BASELINE.heavy);
 });
+
+test('the contact shadow bakes with each car, and re-bakes only when the vehicle changes', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
+  await page.goto(tenantUrl('demo', '/configure'));
+  await page.waitForFunction(
+    () => window.__configuratorDebug?.store.getState().viewerReady === true,
+    null,
+    { timeout: 90_000 },
+  );
+  const shadow = () => page.evaluate(() => window.__configuratorDebug!.shadow());
+  /** Waits for a bake other than `previousId` that has the car in it. */
+  const nextBake = async (previousId: string | null) => {
+    await page.waitForFunction(
+      (prev) => {
+        const s = window.__configuratorDebug?.shadow();
+        return !!s && s.id !== prev && s.covered > 0;
+      },
+      previousId,
+      { timeout: 90_000, polling: 250 },
+    );
+    return (await shadow())!;
+  };
+
+  // Baked in the coupe's first frame, with the coupe in it (an empty bake was the Phase 2 bug).
+  const coupe = await nextBake(null);
+  expect(coupe.covered).toBeGreaterThan(0);
+
+  // An option change re-renders the scene but must not re-bake (same instance, same pixels).
+  await page.evaluate(() => window.__configuratorDebug!.store.getState().setPaint('red-solid'));
+  await page.evaluate(() => window.__configuratorDebug!.frame());
+  expect(await shadow()).toEqual(coupe);
+
+  // A vehicle switch re-bakes with the new car: the pickup (5.9 x 2.5 m) covers more than the
+  // coupe (4.8 x 2.2 m).
+  await page.evaluate(() => window.__configuratorDebug!.store.getState().setVehicle('pickup'));
+  const pickup = await nextBake(coupe.id);
+  expect(pickup.covered).toBeGreaterThan(coupe.covered * 1.2);
+
+  // And back: a fresh bake with the coupe's footprint, not the pickup's.
+  await page.evaluate(() => window.__configuratorDebug!.store.getState().setVehicle('coupe'));
+  const coupeAgain = await nextBake(pickup.id);
+  expect(Math.abs(coupeAgain.covered - coupe.covered)).toBeLessThan(coupe.covered * 0.05);
+});
