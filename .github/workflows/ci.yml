@@ -90,3 +90,76 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  perf:
+    # UX budgets (docs/ENGINEERING.md §4) on a production build. LCP, CLS and INP are gated (4G +
+    # 4x CPU, median of 3); interactive 3D is reported only: runners have no GPU, so WebGL is
+    # software-rendered and its timing says nothing about real devices (that budget is measured on a
+    # GPU machine and on previews, PLAN §11). The JS budget fails when a route grows > 10 %.
+    name: Performance budgets (production build)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: app
+          POSTGRES_PASSWORD: app
+          POSTGRES_DB: app
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U app -d app"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      # A localhost root: Chromium resolves *.localhost to loopback, so demo.localhost is the tenant.
+      BETTER_AUTH_URL: http://localhost:4318
+      PLATFORM_ROOT_DOMAIN: localhost:4318
+      DEMO_TENANT_SLUG: demo
+      # Placeholders required by a production build (env.ts); nothing is sent or stored.
+      RESEND_API_KEY: re_ci_placeholder
+      EMAIL_FROM: CI <ci@example.com>
+      TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+      TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+      R2_ACCOUNT_ID: ci-placeholder
+      R2_ACCESS_KEY_ID: ci-placeholder
+      R2_SECRET_ACCESS_KEY: ci-placeholder
+      R2_BUCKET: ci-placeholder
+      R2_PUBLIC_URL: https://uploads.example.com
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:migrate
+      - run: pnpm db:seed
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm build
+      - name: Start the production server
+        run: |
+          pnpm start --port 4318 > next-start.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -fs -o /dev/null http://localhost:4318/ && exit 0
+            sleep 2
+          done
+          cat next-start.log
+          exit 1
+      - name: JS budget per route
+        run: pnpm perf:bundle http://localhost:4318 http://demo.localhost:4318
+      - name: UX budgets, platform home
+        run: pnpm perf:ux http://localhost:4318/ 4g home
+        env:
+          PERF_3D: report
+      - name: UX budgets, tenant home
+        run: pnpm perf:ux http://demo.localhost:4318/ 4g home
+        env:
+          PERF_3D: report
+      - name: UX budgets, configurator
+        run: pnpm perf:ux http://demo.localhost:4318/configure 4g
+        env:
+          PERF_3D: report
+      - if: failure()
+        run: cat next-start.log

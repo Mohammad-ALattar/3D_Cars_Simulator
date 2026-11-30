@@ -35,7 +35,8 @@
     "assets:hero-stills": "tsx scripts/assets/render-hero-stills.ts",
     "perf:inp": "tsx scripts/perf/inp-breakdown.ts",
     "perf:ux": "tsx scripts/perf/ux-metrics.ts",
-    "perf:hero-scroll": "tsx scripts/perf/hero-scroll.ts"
+    "perf:hero-scroll": "tsx scripts/perf/hero-scroll.ts",
+    "perf:bundle": "tsx scripts/perf/bundle-budget.ts"
   },
   "dependencies": {
     "@better-auth/core": "1.7.28",

@@ -51,7 +51,17 @@ const NETWORK = {
 const CPU_SLOWDOWN = 4;
 const HOME = process.argv[4] === 'home';
 const MARK = HOME ? HERO_INTERACTIVE_MARK : 'configurator:3d-interactive';
-const BUDGET = { lcp: 2500, inp: 200, cls: 0.1, interactive3d: profile.interactive3d };
+/**
+ * `PERF_3D=report` (CI: runners have no GPU, WebGL is software-rendered): interactive 3D is measured
+ * and printed but not gated, and a page whose 3D doesn't start within 60 s is still measured.
+ */
+const REPORT_3D = process.env.PERF_3D === 'report';
+const BUDGET = {
+  lcp: 2500,
+  inp: 200,
+  cls: 0.1,
+  interactive3d: REPORT_3D ? null : profile.interactive3d,
+};
 
 interface Result {
   lcp: number;
@@ -102,7 +112,11 @@ async function interactHome(page: Page) {
 
 async function run(vehicle: string): Promise<Result> {
   const browser = await chromium.launch({
-    args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'],
+    // The GPU on the Windows measuring machine; elsewhere (CI) Chromium's defaults.
+    args:
+      process.platform === 'win32'
+        ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist']
+        : [],
   });
   try {
     const context = await browser.newContext({
@@ -152,15 +166,22 @@ async function run(vehicle: string): Promise<Result> {
     const has3d = !HOME || (await page.locator('[data-testid="hero-live"]').count()) > 0;
     let interactive3d = Number.NaN;
     if (has3d) {
-      await page.waitForFunction((mark) => performance.getEntriesByName(mark).length > 0, MARK, {
-        timeout: 120_000,
-        polling: 100,
-      });
-      interactive3d = await page.evaluate(
-        // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- called only after waiting for the mark
-        (mark) => performance.getEntriesByName(mark)[0]!.startTime,
-        MARK,
-      );
+      const started = await page
+        .waitForFunction((mark) => performance.getEntriesByName(mark).length > 0, MARK, {
+          timeout: REPORT_3D ? 60_000 : 120_000,
+          polling: 100,
+        })
+        .then(() => true)
+        .catch((error: unknown) => {
+          if (!REPORT_3D) throw error;
+          return false;
+        });
+      if (started) {
+        interactive3d = await page.evaluate(
+          (mark) => performance.getEntriesByName(mark)[0]?.startTime ?? Number.NaN,
+          MARK,
+        );
+      }
     } else {
       await page.waitForLoadState('networkidle');
     }
@@ -218,7 +239,7 @@ for (const vehicle of HOME ? ['home'] : ['coupe', 'suv', 'pickup']) {
 console.table(rows);
 console.log(
   `Budgets: LCP < ${BUDGET.lcp} ms, INP < ${BUDGET.inp} ms, CLS < ${BUDGET.cls}, ` +
-    `interactive 3D ${BUDGET.interactive3d === null ? 'not budgeted' : `<= ${BUDGET.interactive3d} ms`}` +
+    `interactive 3D ${BUDGET.interactive3d === null ? (REPORT_3D ? 'reported only (PERF_3D=report)' : 'not budgeted') : `<= ${BUDGET.interactive3d} ms`}` +
     ` (network ${profileName}, ${CPU_SLOWDOWN}x CPU, median of ${RUNS}). ${pass ? 'All pass.' : 'FAILED.'}`,
 );
 process.exitCode = pass ? 0 : 1;
