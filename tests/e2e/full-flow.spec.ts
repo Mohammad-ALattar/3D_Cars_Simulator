@@ -50,6 +50,8 @@ test('visit → configure → submit → lead in the dashboard → status → br
   const status = page.getByTestId('status-control');
   await status.getByLabel('Move to').selectOption('contacted');
   await status.getByRole('button', { name: 'Save' }).click();
+  // Wait for the server's confirmation, not the optimistic badge (it shows before the save lands).
+  await expect(status).toHaveAttribute('data-save-state', 'saved');
   await expect(status.getByText('Contacted', { exact: true })).toBeVisible();
   await page.goto('/dashboard/leads?status=contacted');
   await expect(page.getByRole('link', { name: customer })).toBeVisible();
