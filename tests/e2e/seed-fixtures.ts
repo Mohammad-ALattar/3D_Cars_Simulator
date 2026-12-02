@@ -137,6 +137,7 @@ async function main() {
       fullName: 'Riley Buyer',
       email: 'riley@example.com',
       phone: '+1 555 0142',
+      city: 'Los Angeles',
       zip: '90210',
     },
     configuration: { vehicle: 'suv' } as never,

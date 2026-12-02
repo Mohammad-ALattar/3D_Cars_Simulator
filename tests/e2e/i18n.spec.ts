@@ -168,3 +168,20 @@ test('the dashboard in Arabic, per user (and back)', async ({ page }) => {
   await page.getByTestId('dashboard-language').selectOption('en');
   await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
 });
+
+test('on a small phone the brand fits; the language link is in the menu', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const path of ['/ar', '/en']) {
+    await page.goto(`http://${ROOT}${path}`);
+    const brand = page.getByRole('banner').getByRole('link').first();
+    expect(
+      await brand.evaluate(
+        (el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight,
+      ),
+      `${path}: brand truncated`,
+    ).toBe(true);
+    await expect(page.getByRole('banner').getByTestId('locale-switch')).toBeHidden();
+    await page.getByRole('banner').locator('summary').click();
+    await expect(page.getByTestId('locale-switch-menu')).toBeVisible();
+  }
+});

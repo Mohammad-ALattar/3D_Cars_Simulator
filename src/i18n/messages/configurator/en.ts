@@ -1,4 +1,5 @@
-import { formatPercent } from '@/i18n/format';
+import { tierYears } from '@/config/domain';
+import { formatPercent, plural } from '@/i18n/format';
 
 /** Configurator UI strings. */
 export const en = {
@@ -24,6 +25,11 @@ export const en = {
   toSummary: 'See summary',
   toContact: 'Get a quote',
 
+  /** Service tier label from its id ("3y"). */
+  serviceTier: (id: string) => {
+    const n = tierYears(id);
+    return plural('en', n, { one: `${n} year`, other: `${n} years` });
+  },
   vehicleNames: { coupe: 'Coupe', suv: 'SUV', pickup: 'Pickup' } as Record<string, string>,
   vehicles: {
     coupe: 'Two-door sports coupe',
@@ -73,7 +79,8 @@ export const en = {
     fullName: 'Full name',
     email: 'Email',
     phone: 'Phone',
-    zip: 'ZIP / postal code',
+    city: 'City / area',
+    zip: 'ZIP / postal code (optional)',
     vehicleInfo: 'Your vehicle (optional)',
     year: 'Year',
     make: 'Make',
@@ -90,7 +97,7 @@ export const en = {
       name_required: 'Enter your name',
       email_invalid: 'Enter a valid email',
       phone_invalid: 'Enter a valid phone number',
-      zip_required: 'Enter your ZIP / postal code',
+      city_required: 'Enter your city or area',
       year_invalid: 'Enter a 4-digit year',
     } as Record<string, string>,
     errors: {

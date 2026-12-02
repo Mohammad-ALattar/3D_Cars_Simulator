@@ -3,6 +3,7 @@ import { render, toPlainText } from '@react-email/render';
 import { type LeadCustomer, type LeadSummaryLine, type LeadVehicleInfo } from '@/db/schema';
 import { dirOf, type Locale } from '@/i18n/locales';
 import { emailMessages, type EmailMessages } from '@/i18n/messages/email';
+import { isolateRanges } from '@/components/bidi';
 
 /** Plain, email-client-safe markup (tables + inline styles). */
 const td = {
@@ -83,7 +84,7 @@ function Rows({ rows }: { rows: { label: string; value: string; note?: string }[
           <tr key={r.label + r.value}>
             <td style={{ ...td, color: '#52525b', width: '40%' }}>{r.label}</td>
             <td style={td}>
-              {r.value}
+              {isolateRanges(r.value)}
               {r.note && <div style={{ fontSize: '12px', color: '#71717a' }}>{r.note}</div>}
             </td>
           </tr>
@@ -123,7 +124,8 @@ export async function renderTenantLeadEmail(p: {
           { label: copy.fields.name, value: p.customer.fullName },
           { label: copy.fields.email, value: p.customer.email },
           { label: copy.fields.phone, value: p.customer.phone },
-          { label: copy.fields.zip, value: p.customer.zip },
+          ...(p.customer.city ? [{ label: copy.fields.city, value: p.customer.city }] : []),
+          ...(p.customer.zip ? [{ label: copy.fields.zip, value: p.customer.zip }] : []),
           ...(own ? [{ label: copy.fields.vehicle, value: own }] : []),
         ]}
       />

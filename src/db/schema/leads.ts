@@ -12,7 +12,10 @@ export interface LeadCustomer {
   fullName: string;
   email: string;
   phone: string;
-  zip: string;
+  /** City / area (required since Phase 4; older leads have none). */
+  city?: string;
+  /** Optional since Phase 4 (most Jordan/GCC customers don't know theirs); older leads have one. */
+  zip?: string;
 }
 
 export interface LeadSummaryLine {

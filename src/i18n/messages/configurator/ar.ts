@@ -1,4 +1,5 @@
-import { formatPercent } from '@/i18n/format';
+import { tierYears } from '@/config/domain';
+import { formatPercent, plural } from '@/i18n/format';
 
 import { type ConfiguratorMessages } from './en';
 
@@ -25,6 +26,16 @@ export const ar: ConfiguratorMessages = {
   toSummary: 'عرض الملخص',
   toContact: 'اطلب عرض سعر',
 
+  serviceTier: (id: string) => {
+    const n = tierYears(id);
+    return plural('ar', n, {
+      one: 'سنة',
+      two: 'سنتان',
+      few: `${n} سنوات`,
+      many: `${n} سنة`,
+      other: `${n} سنة`,
+    });
+  },
   vehicleNames: { coupe: 'كوبيه', suv: 'دفع رباعي', pickup: 'بيك أب' },
   vehicles: {
     coupe: 'كوبيه رياضية ببابين',
@@ -73,8 +84,9 @@ export const ar: ConfiguratorMessages = {
     intro: 'اترك بياناتك وسيرسل لك المركز عرض سعر لهذا التصميم.',
     fullName: 'الاسم الكامل',
     email: 'البريد الإلكتروني',
-    phone: 'الهاتف',
-    zip: 'الرمز البريدي',
+    phone: 'الهاتف (واتساب)',
+    city: 'المدينة / المنطقة',
+    zip: 'الرمز البريدي (اختياري)',
     vehicleInfo: 'سيارتك (اختياري)',
     year: 'سنة الصنع',
     make: 'الشركة المصنّعة',
@@ -91,7 +103,7 @@ export const ar: ConfiguratorMessages = {
       name_required: 'أدخل اسمك',
       email_invalid: 'أدخل بريدًا إلكترونيًا صحيحًا',
       phone_invalid: 'أدخل رقم هاتف صحيحًا',
-      zip_required: 'أدخل الرمز البريدي',
+      city_required: 'أدخل المدينة أو المنطقة',
       year_invalid: 'أدخل سنة من 4 أرقام',
     },
     errors: {

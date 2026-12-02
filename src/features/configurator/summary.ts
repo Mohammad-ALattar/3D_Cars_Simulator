@@ -118,7 +118,7 @@ export function describeConfiguration(
     lines.push({
       key: `service-${s.id}`,
       label: L.service,
-      value: `${service?.name ?? s.id}${s.tier ? ` (${s.tier})` : ''}`,
+      value: `${service?.name ?? s.id}${s.tier ? ` (${copy.serviceTier(s.tier)})` : ''}`,
       notRendered: true,
     });
   }

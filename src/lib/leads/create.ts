@@ -94,7 +94,7 @@ export async function createLead(
     .values({
       tenantId: tenant.id,
       source: 'configurator',
-      customer: form.customer,
+      customer: withoutEmptyZip(form.customer),
       vehicleInfo: hasVehicleInfo ? form.vehicleInfo : null,
       configuration,
       summary,
@@ -117,4 +117,12 @@ export async function createLead(
     summary,
     summaryByLocale,
   };
+}
+
+/** An empty optional ZIP is not stored. */
+function withoutEmptyZip<T extends { zip?: string }>(customer: T): T {
+  if (customer.zip) return customer;
+  const rest = { ...customer };
+  delete rest.zip;
+  return rest;
 }

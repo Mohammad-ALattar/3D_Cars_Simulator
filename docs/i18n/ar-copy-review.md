@@ -4,8 +4,8 @@
 > (`src/features/catalog/defaults-text.ts`). Edit the source files, not this one. Interpolations
 > show their parameters as `{name}`; numbers are shown as 35.
 >
-> Not translated on purpose: the super-admin (English only), service tiers (`1 year`, …: the
-> configuration stores the label; they need stable ids first), brand-free product codes.
+> Not translated on purpose: the super-admin (English only) and brand-free product codes.
+> Service tier labels come from their ids (`3y`); see the table at the end.
 
 ## Common
 
@@ -80,7 +80,7 @@
 | `nav.demo` | Demo | عرض تجريبي |
 | `nav.signIn` | Sign in | تسجيل الدخول |
 | `nav.requestAccess` | Request access | اطلب الانضمام |
-| `hero.headline` | Sell film on a car they can turn | بِع الأفلام على سيارة يستطيع عميلك تدويرها |
+| `hero.headline` | Sell film on a car they can turn | اعرض الحماية على سيارة يقلّبها عميلك بنفسه |
 | `hero.skip` | Skip intro | تخطَّ المقدمة |
 | `hero.demoCta` | See the live demo | شاهد العرض المباشر |
 | `hero.frames.rotate.title` | Every angle | من كل زاوية |
@@ -94,7 +94,7 @@
 | `hero.frames.cta.title` | Ready to quote | جاهز لعرض السعر |
 | `hero.frames.cta.body` | The finished build, one tap from a quote request. | التصميم النهائي، على بُعد نقرة من طلب عرض سعر. |
 | `home.title` | A 3D film configurator for tint and PPF shops | أداة تصميم ثلاثية الأبعاد لمراكز التظليل وأفلام الحماية |
-| `home.description` | Give your customers a live 3D car to choose paint protection film and window tint on, and receive quote requests with the exact build. | امنح عملاءك سيارة ثلاثية الأبعاد تفاعلية يختارون عليها فيلم حماية الطلاء وتظليل النوافذ، واستلم طلبات عروض الأسعار بالتصميم الدقيق. |
+| `home.description` | Give your customers a live 3D car to choose paint protection film and window tint on, and receive quote requests with the exact build. | امنح عملاءك سيارة ثلاثية الأبعاد تفاعلية يختارون عليها فيلم حماية الطلاء وتظليل النوافذ (العازل الحراري)، واستلم طلبات عروض الأسعار بالتصميم الدقيق. |
 | `home.whyEyebrow` | Why shops use it | لماذا تختارها المراكز |
 | `home.whyTitle` | From scrolling to a signed quote | من التصفح إلى عرض سعر مؤكد |
 | `home.brandEyebrow` | See it with your brand | شاهدها بهويتك |
@@ -110,7 +110,7 @@
 | `valueProps[1].title` | Leads with the exact build | طلبات بالتصميم الدقيق |
 | `valueProps[1].body` | Every request lists vehicle, colour, film, shades and services. No back-and-forth. | كل طلب يتضمن السيارة واللون والفيلم ودرجات التظليل والخدمات. دون أخذ ورد. |
 | `valueProps[2].title` | Your site, ready in a day | موقعك جاهز خلال يوم |
-| `valueProps[2].body` | Branded pages for services, gallery and contact. Your catalog, your prices. | صفحات بهويتك للخدمات والمعرض والتواصل. كتالوجك وأسعارك. |
+| `valueProps[2].body` | Branded pages for services, gallery and contact. Your catalog, your specs. | صفحات بهويتك للخدمات والمعرض والتواصل. كتالوجك ومواصفاتك. |
 | `leadPreview.title` | New quote request | طلب عرض سعر جديد |
 | `leadPreview.badge` | New | جديد |
 | `leadPreview.rows[0][0]` | Vehicle | السيارة |
@@ -213,7 +213,7 @@
 | `nav.gallery` | Gallery | المعرض |
 | `nav.contact` | Contact | تواصل معنا |
 | `heroHeadline` | Paint protection and window tint, designed by you | حماية الطلاء وتظليل النوافذ، بتصميمك أنت |
-| `homeDescription` | {name}: design your paint protection film and window tint on a live 3D car, then request a quote. | {name}: صمّم فيلم حماية الطلاء وتظليل النوافذ على سيارة ثلاثية الأبعاد تفاعلية، ثم اطلب عرض سعر. |
+| `homeDescription` | {name}: design your paint protection film and window tint on a live 3D car, then request a quote. | {name}: صمّم فيلم حماية الطلاء وتظليل النوافذ (العازل الحراري) على سيارة ثلاثية الأبعاد تفاعلية، ثم اطلب عرض سعر. |
 | `tryEyebrow` | Try it | جرّبها |
 | `tryTitle` | Your car, your colour, your shade | سيارتك، لونك، درجة تظليلك |
 | `tryIntro` | Pick your paint and tint here, then finish your build in the configurator. | اختر اللون والتظليل هنا، ثم أكمل تصميمك في أداة التصميم. |
@@ -231,14 +231,14 @@
 | `contactFields.hours` | Hours | ساعات العمل |
 | `openInMaps` | Open in maps | افتح في الخرائط |
 | `noContactBody` | Design your build online and the shop will get back to you. | صمّم سيارتك عبر الإنترنت وسيتواصل معك المركز. |
-| `poweredBy` | Powered by {platform} | مدعوم من {platform} |
+| `poweredBy` | Powered by {platform} | بواسطة {platform} |
 | `ppfTitle` | Paint protection film | فيلم حماية الطلاء |
 | `ppfAddonsTitle` | Add-ons | الإضافات |
 | `tintTitle` | Window film | أفلام النوافذ |
 | `otherServicesTitle` | Other services | خدمات أخرى |
 | `extrasTitle` | More we offer | المزيد من خدماتنا |
 | `servicesPage.title` | Services | الخدمات |
-| `servicesPage.description` | Paint protection film kits and window tint films installed by {name}, with specs. | باقات فيلم حماية الطلاء وأفلام تظليل النوافذ التي يركّبها {name}، مع المواصفات. |
+| `servicesPage.description` | Paint protection film kits and window tint films installed by {name}, with specs. | باقات فيلم حماية الطلاء وأفلام تظليل النوافذ (العازل الحراري) التي يركّبها {name}، مع المواصفات. |
 | `galleryPage.title` | Gallery | المعرض |
 | `galleryPage.description` | Recent paint protection and window tint work by {name}. | أحدث أعمال حماية الطلاء وتظليل النوافذ لدى {name}. |
 | `galleryPage.open` | Open photo 35 | افتح الصورة 35 |
@@ -282,6 +282,7 @@
 | `next` | Next | التالي |
 | `toSummary` | See summary | عرض الملخص |
 | `toContact` | Get a quote | اطلب عرض سعر |
+| `serviceTier` | 3 years | 3 سنوات |
 | `vehicleNames.coupe` | Coupe | كوبيه |
 | `vehicleNames.suv` | SUV | دفع رباعي |
 | `vehicleNames.pickup` | Pickup | بيك أب |
@@ -325,8 +326,9 @@
 | `contact.intro` | Leave your details and the shop will send you a quote for this build. | اترك بياناتك وسيرسل لك المركز عرض سعر لهذا التصميم. |
 | `contact.fullName` | Full name | الاسم الكامل |
 | `contact.email` | Email | البريد الإلكتروني |
-| `contact.phone` | Phone | الهاتف |
-| `contact.zip` | ZIP / postal code | الرمز البريدي |
+| `contact.phone` | Phone | الهاتف (واتساب) |
+| `contact.city` | City / area | المدينة / المنطقة |
+| `contact.zip` | ZIP / postal code (optional) | الرمز البريدي (اختياري) |
 | `contact.vehicleInfo` | Your vehicle (optional) | سيارتك (اختياري) |
 | `contact.year` | Year | سنة الصنع |
 | `contact.make` | Make | الشركة المصنّعة |
@@ -341,7 +343,7 @@
 | `contact.validation.name_required` | Enter your name | أدخل اسمك |
 | `contact.validation.email_invalid` | Enter a valid email | أدخل بريدًا إلكترونيًا صحيحًا |
 | `contact.validation.phone_invalid` | Enter a valid phone number | أدخل رقم هاتف صحيحًا |
-| `contact.validation.zip_required` | Enter your ZIP / postal code | أدخل الرمز البريدي |
+| `contact.validation.city_required` | Enter your city or area | أدخل المدينة أو المنطقة |
 | `contact.validation.year_invalid` | Enter a 4-digit year | أدخل سنة من 4 أرقام |
 | `contact.errors.invalid` | Some details look wrong. Please check the form. | بعض البيانات غير صحيحة. يُرجى مراجعة النموذج. |
 | `contact.errors.bot` | We could not verify the request. Please try again. | تعذّر التحقق من الطلب. حاول مرة أخرى. |
@@ -381,13 +383,13 @@
 | `roles.owner` | Owner | مالك |
 | `roles.staff` | Staff | موظف |
 | `siteLabel` | Your site | موقعك |
-| `suspendedBanner` | This shop is suspended. The public site is unavailable. | هذا المتجر موقوف. الموقع العام غير متاح. |
-| `selectTitle` | Choose a shop | اختر متجرًا |
-| `selectBody` | You are a member of several shops. Pick one to continue. | أنت عضو في أكثر من متجر. اختر متجرًا للمتابعة. |
+| `suspendedBanner` | This shop is suspended. The public site is unavailable. | هذا المركز موقوف. الموقع العام غير متاح. |
+| `selectTitle` | Choose a shop | اختر مركزًا |
+| `selectBody` | You are a member of several shops. Pick one to continue. | أنت عضو في أكثر من مركز. اختر مركزًا للمتابعة. |
 | `open` | Open | فتح |
-| `noMembershipsTitle` | No shop access | لا توجد صلاحية على أي متجر |
-| `noMembershipsBody` | Your account is not a member of any shop. Contact the platform admin. | حسابك ليس عضوًا في أي متجر. تواصل مع مسؤول المنصة. |
-| `switchTenant` | Switch shop | تبديل المتجر |
+| `noMembershipsTitle` | No shop access | لا توجد صلاحية على أي مركز |
+| `noMembershipsBody` | Your account is not a member of any shop. Contact the platform admin. | حسابك ليس عضوًا في أي مركز. تواصل مع مسؤول المنصة. |
+| `switchTenant` | Switch shop | تبديل المركز |
 | `nav.overview` | Overview | نظرة عامة |
 | `nav.leads` | Leads | الطلبات |
 | `nav.settings` | Settings | الإعدادات |
@@ -404,7 +406,7 @@
 | `status.contacted` | Contacted | تم التواصل |
 | `status.booked` | Booked | محجوز |
 | `status.done` | Done | مكتمل |
-| `status.lost` | Lost | لم يتم |
+| `status.lost` | Lost | ملغى |
 | `filters.status` | Status | الحالة |
 | `filters.vehicle` | Vehicle | السيارة |
 | `filters.from` | From | من |
@@ -413,6 +415,7 @@
 | `filters.apply` | Apply | تطبيق |
 | `columns.date` | Date | التاريخ |
 | `columns.customer` | Customer | العميل |
+| `columns.city` | City / area | المدينة / المنطقة |
 | `columns.vehicle` | Vehicle | السيارة |
 | `columns.status` | Status | الحالة |
 | `loadMore` | Older leads | طلبات أقدم |
@@ -423,6 +426,7 @@
 | `vehicleInfo` | Their vehicle | سيارة العميل |
 | `fields.email` | Email | البريد الإلكتروني |
 | `fields.phone` | Phone | الهاتف |
+| `fields.city` | City / area | المدينة / المنطقة |
 | `fields.zip` | ZIP / postal code | الرمز البريدي |
 | `fields.source` | Source | المصدر |
 | `sources.configurator` | Configurator | أداة التصميم |
@@ -487,7 +491,7 @@
 | `branding.languagesHint` | The languages your site is offered in. Visitors get their browser language when it is on, otherwise the default. | اللغات التي يُعرض بها موقعك. يرى الزائر لغة متصفحه إذا كانت مفعّلة، وإلا فاللغة الافتراضية. |
 | `branding.defaultLanguage` | Default language | اللغة الافتراضية |
 | `branding.offered` | Offered | مفعّلة |
-| `ownerOnly` | Only the shop owner can change branding and the catalog. Ask your owner for changes. | يمكن لمالك المتجر فقط تغيير الهوية والكتالوج. اطلب التغييرات من المالك. |
+| `ownerOnly` | Only the shop owner can change branding and the catalog. Ask your owner for changes. | يمكن لمالك المركز فقط تغيير الهوية والكتالوج. اطلب التغييرات من المالك. |
 | `catalog.title` | Catalog | الكتالوج |
 | `catalog.intro` | Choose what your customers can pick, and edit the film specs they read. | اختر ما يمكن لعملائك اختياره، وعدّل مواصفات الأفلام التي يقرؤونها. |
 | `catalog.sections.vehicles` | Vehicles | السيارات |
@@ -508,7 +512,7 @@
 | `catalog.errors.invalid` | Check the spec rows: every row needs a label and a value. | راجع صفوف المواصفات: كل صف يحتاج إلى بند وقيمة. |
 | `catalog.errors.unknown_item` | This item no longer exists. | هذا العنصر لم يعد موجودًا. |
 | `catalog.errors.server` | Something went wrong. Please try again. | حدث خطأ ما. حاول مرة أخرى. |
-| `catalog.errors.forbidden` | Only the shop owner can change this. | يمكن لمالك المتجر فقط تغيير هذا. |
+| `catalog.errors.forbidden` | Only the shop owner can change this. | يمكن لمالك المركز فقط تغيير هذا. |
 | `gallery.title` | Gallery | المعرض |
 | `gallery.intro` | Photos of your work, shown on your site. Up to 35 photos, 8 MB each. | صور أعمالك تظهر على موقعك. حتى 35 صورة، بحد أقصى 8 ميغابايت لكل صورة. |
 | `gallery.count` | 35 of 35 photos | 35 من 35 صورة |
@@ -532,7 +536,7 @@
 | `gallery.errors.invalid_key` | The upload expired. Please try again. | انتهت صلاحية الرفع. حاول مرة أخرى. |
 | `gallery.errors.missing` | The upload did not arrive. Please try again. | لم يصل الملف المرفوع. حاول مرة أخرى. |
 | `gallery.errors.upload_failed` | The upload failed. Check your connection and try again. | فشل الرفع. تحقّق من اتصالك وحاول مرة أخرى. |
-| `gallery.errors.forbidden` | Only the shop owner can change this. | يمكن لمالك المتجر فقط تغيير هذا. |
+| `gallery.errors.forbidden` | Only the shop owner can change this. | يمكن لمالك المركز فقط تغيير هذا. |
 
 ## Emails
 
@@ -543,6 +547,7 @@
 | `lead.fields.name` | Name | الاسم |
 | `lead.fields.email` | Email | البريد الإلكتروني |
 | `lead.fields.phone` | Phone | الهاتف |
+| `lead.fields.city` | City / area | المدينة / المنطقة |
 | `lead.fields.zip` | ZIP / postal code | الرمز البريدي |
 | `lead.fields.vehicle` | Their vehicle | سيارة العميل |
 | `lead.configuration` | Configuration | التصميم |
@@ -569,7 +574,7 @@
 | `paints.white-solid` | Glacier White | أبيض جليدي |
 | `paints.white-pearl` | Pearl White | أبيض لؤلؤي |
 | `paints.black-solid` | Jet Black | أسود فاحم |
-| `paints.black-metallic` | Obsidian Black | أسود سبجي |
+| `paints.black-metallic` | Obsidian Black | أسود أوبسيديان |
 | `paints.gray-solid` | Cement Gray | رمادي إسمنتي |
 | `paints.gray-metallic` | Gunmetal Gray | رمادي معدني داكن |
 | `paints.silver-metallic` | Silver | فضي |
@@ -577,17 +582,17 @@
 | `paints.blue-bright` | Bright Blue | أزرق ساطع |
 | `paints.red-solid` | Racing Red | أحمر سباق |
 | `paints.red-metallic` | Crimson Red | أحمر قرمزي |
-| `paints.green-metallic` | Forest Green | أخضر غابي |
+| `paints.green-metallic` | Forest Green | أخضر الغابة |
 | `paints.bronze-metallic` | Bronze | برونزي |
 | `paints.beige-metallic` | Champagne | شمبانيا |
-| `paints.orange-solid` | Sunset Orange | برتقالي غروب |
+| `paints.orange-solid` | Sunset Orange | برتقالي الغروب |
 | `paints.yellow-solid` | Yellow | أصفر |
 | `paints.matte-black` | Satin Black | أسود ساتان |
 | `paints.matte-gray` | Satin Gray | رمادي ساتان |
 | `ppfPackages.none.name` | No PPF | بدون فيلم حماية |
 | `ppfPackages.partial-front.name` | Partial Front | واجهة جزئية |
 | `ppfPackages.partial-front.specs[0].label` | Thickness | السماكة |
-| `ppfPackages.partial-front.specs[0].value` | 7.5–8.5 mil | 7.5–8.5 ميل |
+| `ppfPackages.partial-front.specs[0].value` | 7.5–8.5 mil | 190–215 ميكرون |
 | `ppfPackages.partial-front.specs[1].label` | Self-healing | إصلاح ذاتي للخدوش |
 | `ppfPackages.partial-front.specs[1].value` | Yes | نعم |
 | `ppfPackages.partial-front.specs[2].label` | Top coat | الطبقة العلوية |
@@ -598,7 +603,7 @@
 | `ppfPackages.partial-front.specs[4].value` | Typically 10 years | 10 سنوات عادةً |
 | `ppfPackages.full-front.name` | Full Front | واجهة كاملة |
 | `ppfPackages.full-front.specs[0].label` | Thickness | السماكة |
-| `ppfPackages.full-front.specs[0].value` | 7.5–8.5 mil | 7.5–8.5 ميل |
+| `ppfPackages.full-front.specs[0].value` | 7.5–8.5 mil | 190–215 ميكرون |
 | `ppfPackages.full-front.specs[1].label` | Self-healing | إصلاح ذاتي للخدوش |
 | `ppfPackages.full-front.specs[1].value` | Yes | نعم |
 | `ppfPackages.full-front.specs[2].label` | Top coat | الطبقة العلوية |
@@ -607,9 +612,9 @@
 | `ppfPackages.full-front.specs[3].value` | Yes | نعم |
 | `ppfPackages.full-front.specs[4].label` | Warranty | الضمان |
 | `ppfPackages.full-front.specs[4].value` | Typically 10 years | 10 سنوات عادةً |
-| `ppfPackages.track.name` | Track Pack | باقة الحلبة |
+| `ppfPackages.track.name` | Track Pack | باقة الحلبة (Track) |
 | `ppfPackages.track.specs[0].label` | Thickness | السماكة |
-| `ppfPackages.track.specs[0].value` | 7.5–8.5 mil | 7.5–8.5 ميل |
+| `ppfPackages.track.specs[0].value` | 7.5–8.5 mil | 190–215 ميكرون |
 | `ppfPackages.track.specs[1].label` | Self-healing | إصلاح ذاتي للخدوش |
 | `ppfPackages.track.specs[1].value` | Yes | نعم |
 | `ppfPackages.track.specs[2].label` | Top coat | الطبقة العلوية |
@@ -620,7 +625,7 @@
 | `ppfPackages.track.specs[4].value` | Typically 10 years | 10 سنوات عادةً |
 | `ppfPackages.full-body.name` | Full Body | السيارة كاملة |
 | `ppfPackages.full-body.specs[0].label` | Thickness | السماكة |
-| `ppfPackages.full-body.specs[0].value` | 7.5–8.5 mil | 7.5–8.5 ميل |
+| `ppfPackages.full-body.specs[0].value` | 7.5–8.5 mil | 190–215 ميكرون |
 | `ppfPackages.full-body.specs[1].label` | Self-healing | إصلاح ذاتي للخدوش |
 | `ppfPackages.full-body.specs[1].value` | Yes | نعم |
 | `ppfPackages.full-body.specs[2].label` | Top coat | الطبقة العلوية |
@@ -637,28 +642,28 @@
 | `ppfAddons.taillights` | Taillights | المصابيح الخلفية |
 | `ppfAddons.luggage-area` | Luggage area | منطقة التحميل |
 | `tintProducts.dyed.name` | Standard (Dyed) | عادي (مصبوغ) |
-| `tintProducts.dyed.specs[0].label` | Heat rejection (TSER) | رفض الحرارة (TSER) |
+| `tintProducts.dyed.specs[0].label` | Heat rejection (TSER) | عزل الحرارة الكلي (TSER) |
 | `tintProducts.dyed.specs[0].value` | ~30–40% | ~30–40% |
 | `tintProducts.dyed.specs[1].label` | IR rejection | حجب الأشعة تحت الحمراء |
 | `tintProducts.dyed.specs[1].value` | Low | منخفض |
 | `tintProducts.dyed.specs[2].label` | UV rejection | حجب الأشعة فوق البنفسجية |
 | `tintProducts.dyed.specs[2].value` | ≥ 99% | ≥ 99% |
 | `tintProducts.carbon.name` | Carbon | كربون |
-| `tintProducts.carbon.specs[0].label` | Heat rejection (TSER) | رفض الحرارة (TSER) |
+| `tintProducts.carbon.specs[0].label` | Heat rejection (TSER) | عزل الحرارة الكلي (TSER) |
 | `tintProducts.carbon.specs[0].value` | ~40–50% | ~40–50% |
 | `tintProducts.carbon.specs[1].label` | IR rejection | حجب الأشعة تحت الحمراء |
 | `tintProducts.carbon.specs[1].value` | ~40–60% | ~40–60% |
 | `tintProducts.carbon.specs[2].label` | UV rejection | حجب الأشعة فوق البنفسجية |
 | `tintProducts.carbon.specs[2].value` | ≥ 99% | ≥ 99% |
 | `tintProducts.ceramic.name` | Ceramic | سيراميك |
-| `tintProducts.ceramic.specs[0].label` | Heat rejection (TSER) | رفض الحرارة (TSER) |
+| `tintProducts.ceramic.specs[0].label` | Heat rejection (TSER) | عزل الحرارة الكلي (TSER) |
 | `tintProducts.ceramic.specs[0].value` | ~50–60% | ~50–60% |
 | `tintProducts.ceramic.specs[1].label` | IR rejection | حجب الأشعة تحت الحمراء |
 | `tintProducts.ceramic.specs[1].value` | ~80–90% | ~80–90% |
 | `tintProducts.ceramic.specs[2].label` | UV rejection | حجب الأشعة فوق البنفسجية |
 | `tintProducts.ceramic.specs[2].value` | ≥ 99% | ≥ 99% |
-| `tintProducts.ir-ceramic.name` | IR Ceramic | سيراميك عازل للأشعة تحت الحمراء |
-| `tintProducts.ir-ceramic.specs[0].label` | Heat rejection (TSER) | رفض الحرارة (TSER) |
+| `tintProducts.ir-ceramic.name` | IR Ceramic | سيراميك IR |
+| `tintProducts.ir-ceramic.specs[0].label` | Heat rejection (TSER) | عزل الحرارة الكلي (TSER) |
 | `tintProducts.ir-ceramic.specs[0].value` | ~60–70% | ~60–70% |
 | `tintProducts.ir-ceramic.specs[1].label` | IR rejection | حجب الأشعة تحت الحمراء |
 | `tintProducts.ir-ceramic.specs[1].value` | ~90–99% | ~90–99% |
@@ -666,5 +671,16 @@
 | `tintProducts.ir-ceramic.specs[2].value` | ≥ 99% | ≥ 99% |
 | `services.ceramic-coating` | Ceramic Coating | طلاء السيراميك |
 | `services.windshield-protection` | Windshield Protection Film | فيلم حماية الزجاج الأمامي |
-| `services.chrome-delete` | Chrome Delete | تغطية الكروم |
-| `services.vinyl-wrap` | Vinyl Wrap | تغليف الفينيل |
+| `services.chrome-delete` | Chrome Delete | تسويد الكروم |
+| `services.vinyl-wrap` | Vinyl Wrap | تغليف الفينيل (Wrap) |
+
+## Service tiers (by id)
+
+| Key | English | Arabic |
+|---|---|---|
+| `1y` | 1 year | سنة |
+| `2y` | 2 years | سنتان |
+| `3y` | 3 years | 3 سنوات |
+| `5y` | 5 years | 5 سنوات |
+| `10y` | 10 years | 10 سنوات |
+| `11y` | 11 years | 11 سنة |

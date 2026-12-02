@@ -9,6 +9,7 @@ export const ar: EmailMessages = {
       name: 'الاسم',
       email: 'البريد الإلكتروني',
       phone: 'الهاتف',
+      city: 'المدينة / المنطقة',
       zip: 'الرمز البريدي',
       vehicle: 'سيارة العميل',
     },

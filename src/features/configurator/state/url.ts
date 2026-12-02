@@ -3,6 +3,7 @@ import {
   ppfAddonSchema,
   ppfFinishSchema,
   ppfPackageSchema,
+  normalizeServiceTier,
   serviceIdSchema,
   vehicleIdSchema,
   vltSchema,
@@ -180,8 +181,9 @@ export function configurationFromParams(
         const id = parse(serviceIdSchema)(rawId);
         const offered = services.find((s) => s.id === id);
         if (!id || !offered) return undefined;
-        const tier = tierParts.join(':');
-        return offered.tiers?.includes(tier) ? { id, tier } : { id };
+        // Links from before Phase 4 carry the label ("3 years"); it maps to the id.
+        const tier = normalizeServiceTier(tierParts.join(':'));
+        return tier && offered.tiers?.includes(tier) ? { id, tier } : { id };
       })?.filter((s, i, all) => all.findIndex((x) => x.id === s.id) === i) ?? defaults.services,
   };
 }

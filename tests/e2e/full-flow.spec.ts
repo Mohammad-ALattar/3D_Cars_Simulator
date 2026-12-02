@@ -33,6 +33,7 @@ test('visit → configure → submit → lead in the dashboard → status → br
   await visitor.getByLabel('Full name').fill(customer);
   await visitor.getByLabel('Email').fill(`flow-${suffix}@example.com`);
   await visitor.getByLabel('Phone').fill('+1 555 0188');
+  await visitor.getByLabel('City / area').fill('Amman');
   await visitor.getByLabel('ZIP / postal code').fill('10001');
   await visitor.getByTestId('submit-lead').click();
   await expect(visitor.getByRole('heading', { name: 'Request sent' })).toBeVisible({

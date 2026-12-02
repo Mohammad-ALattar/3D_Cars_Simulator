@@ -30,7 +30,11 @@ function renderFn(fn: (...args: unknown[]) => unknown): string {
     .filter((p): p is string => Boolean(p));
   // Numbers render as placeholders too; numeric formatting (e.g. %) is applied on top.
   return String(
-    fn(...names.map((n) => (/^(vlt|progress|n|max|total|done)$/.test(n) ? 35 : `{${n}}`))),
+    fn(
+      ...names.map((n) =>
+        /^(vlt|progress|n|max|total|done)$/.test(n) ? 35 : n === 'id' ? '3y' : `{${n}}`,
+      ),
+    ),
   );
 }
 
@@ -83,6 +87,14 @@ const catalogText = (c: typeof enCatalog) => ({
   services: Object.fromEntries(c.services.map((s) => [s.id, s.name])),
 });
 
+const tierLabels = (locale: 'en' | 'ar') =>
+  Object.fromEntries(
+    ['1y', '2y', '3y', '5y', '10y', '11y'].map((id) => [
+      id,
+      configuratorMessages[locale].serviceTier(id),
+    ]),
+  );
+
 const md = [
   '# Arabic copy review',
   '',
@@ -90,11 +102,12 @@ const md = [
   '> (`src/features/catalog/defaults-text.ts`). Edit the source files, not this one. Interpolations',
   '> show their parameters as `{name}`; numbers are shown as 35.',
   '>',
-  '> Not translated on purpose: the super-admin (English only), service tiers (`1 year`, …: the',
-  '> configuration stores the label; they need stable ids first), brand-free product codes.',
+  '> Not translated on purpose: the super-admin (English only) and brand-free product codes.',
+  '> Service tier labels come from their ids (`3y`); see the table at the end.',
   '',
   ...areas.map(([title, m]) => table(title, m.en, m.ar)),
   table('Catalog defaults (platform)', catalogText(enCatalog), catalogText(arCatalog)),
+  table('Service tiers (by id)', tierLabels('en'), tierLabels('ar')),
 ].join('\n');
 
 mkdirSync(new URL('../../docs/i18n/', import.meta.url), { recursive: true });

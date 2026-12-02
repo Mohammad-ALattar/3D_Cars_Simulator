@@ -5,7 +5,13 @@ import { renderCustomerLeadEmail, renderTenantLeadEmail } from '@/lib/email/temp
 
 /** Emails per language (PLAN D6): shop → its default language, customer → the lead's. */
 const summary = [{ key: 'vehicle', label: 'السيارة', value: 'كوبيه' }];
-const customer = { fullName: 'Sara', email: 'sara@example.test', phone: '+966 5', zip: '12345' };
+const customer = {
+  fullName: 'Sara',
+  email: 'sara@example.test',
+  phone: '+966 5',
+  city: 'Riyadh',
+  zip: '12345',
+};
 
 describe('localized emails', () => {
   it('the shop email in Arabic: lang/dir, Arabic subject and labels', async () => {

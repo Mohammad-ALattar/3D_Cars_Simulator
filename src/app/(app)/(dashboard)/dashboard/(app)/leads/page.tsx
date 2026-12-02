@@ -133,6 +133,9 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
                   {copy.columns.customer}
                 </th>
                 <th scope="col" className="px-4 py-2 font-medium">
+                  {copy.columns.city}
+                </th>
+                <th scope="col" className="px-4 py-2 font-medium">
                   {copy.columns.vehicle}
                 </th>
                 <th scope="col" className="px-4 py-2 font-medium">
@@ -154,6 +157,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
                       {lead.customer.fullName}
                     </Link>
                   </td>
+                  <td className="px-4 py-2">{lead.customer.city ?? '—'}</td>
                   <td className="px-4 py-2">
                     {lead.vehicle
                       ? (vehicleNames[lead.vehicle] ?? VEHICLES[lead.vehicle].label)

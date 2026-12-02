@@ -4,6 +4,7 @@ import { VEHICLES } from '@/features/vehicles';
 
 import { configuratorMessages } from '@/i18n/messages/configurator';
 import { useMessages } from '@/i18n/client';
+import { isolateRanges } from '@/components/bidi';
 import { useConfigurator } from '../../state/context';
 import { useCatalog } from '../catalog-context';
 import { OptionCard, SectionTitle } from '../OptionCard';
@@ -46,7 +47,12 @@ export function TintStep() {
             checked={tint.productId === p.id}
             onChange={() => setProduct(p.id)}
             title={p.name}
-            description={p.specs.map((s) => `${s.label}: ${s.value}`).join(' · ')}
+            description={p.specs.map((s, i) => (
+              <span key={s.label}>
+                {i > 0 && ' · '}
+                {s.label}: {isolateRanges(s.value)}
+              </span>
+            ))}
           />
         ))}
       </fieldset>

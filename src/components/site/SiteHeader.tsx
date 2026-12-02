@@ -49,9 +49,10 @@ export async function SiteHeader({
       )}
     >
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4 sm:px-12 lg:max-w-none">
+        {/* Phones: a long brand wraps to two lines instead of being cut off. */}
         <Link
           href={href(brandHref)}
-          className="min-w-0 truncate font-display text-base tracking-wide whitespace-nowrap sm:text-lg"
+          className="line-clamp-2 min-w-0 font-display text-sm leading-tight tracking-wide sm:line-clamp-none sm:truncate sm:text-lg sm:whitespace-nowrap"
         >
           {brand}
         </Link>
@@ -70,7 +71,11 @@ export async function SiteHeader({
         )}
         <div className="flex shrink-0 items-center gap-2">
           {others.length > 0 && (
-            <nav aria-label={commonCopy.language}>
+            // With a menu, phones get the language links inside it: the brand needs the room.
+            <nav
+              aria-label={commonCopy.language}
+              className={links.length > 0 ? 'hidden sm:block' : undefined}
+            >
               {others.map((l) => (
                 <a
                   key={l}
@@ -117,6 +122,23 @@ export async function SiteHeader({
                     </li>
                   ))}
                 </ul>
+                {others.length > 0 && (
+                  <ul className="mt-1 grid border-t border-studio-line pt-1 sm:hidden">
+                    {others.map((l) => (
+                      <li key={l}>
+                        <a
+                          href={localeHref(l, publicPath)}
+                          hrefLang={l}
+                          lang={l}
+                          className="block rounded-lg px-3 py-2.5 text-sm hover:bg-studio-surface"
+                          data-testid="locale-switch-menu"
+                        >
+                          {LOCALE_NAMES[l]}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </nav>
             </details>
           )}

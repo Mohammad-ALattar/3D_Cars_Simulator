@@ -61,7 +61,7 @@
 | **Logical CSS only:** `ms/me/ps/pe`, `start-/end-`, `text-start/end`, `border-s/e`, `rounded-s/e`. A physical class needs `// rtl-ok: <reason>` on the line (e.g. an off-screen honeypot). | `tests/unit/logical-css.test.ts` |
 | Icons that imply direction use `<DirectionalIcon>` (flips in RTL). The 3D scene, orbit and camera paths never mirror. | Review + RTL e2e |
 | **Numbers, dates, percentages, units and plurals** go through `src/i18n/format.ts` (`Intl`, Arabic with Western digits `ar-u-nu-latn`). No `toFixed` or string-concatenated units in UI. | Review |
-| Phone numbers, emails, VLT values and product codes inside text are isolated with `<bdi>` or `dir="ltr"` (links and the email/tel inputs). | Review |
+| Phone numbers, emails, VLT values and product codes inside text are isolated with `<bdi>` or `dir="ltr"` (links and the email/tel inputs). Numeric ranges in specs and summaries ("7.5–8.5", "~30–40%") render through `isolateRanges` (`src/components/bidi.tsx`), so RTL never shows them reversed. | Review; unit `bidi` |
 | Tenant content is `LocalizedText` and is read only through `localized(text, locale, tenantDefault)`. | Types |
 
 ## 6. SEO

@@ -9,7 +9,7 @@ export const ar: SiteMessages = {
   nav: { services: 'الخدمات', gallery: 'المعرض', contact: 'تواصل معنا' },
   heroHeadline: 'حماية الطلاء وتظليل النوافذ، بتصميمك أنت',
   homeDescription: (name: string) =>
-    `${name}: صمّم فيلم حماية الطلاء وتظليل النوافذ على سيارة ثلاثية الأبعاد تفاعلية، ثم اطلب عرض سعر.`,
+    `${name}: صمّم فيلم حماية الطلاء وتظليل النوافذ (العازل الحراري) على سيارة ثلاثية الأبعاد تفاعلية، ثم اطلب عرض سعر.`,
   tryEyebrow: 'جرّبها',
   tryTitle: 'سيارتك، لونك، درجة تظليلك',
   tryIntro: 'اختر اللون والتظليل هنا، ثم أكمل تصميمك في أداة التصميم.',
@@ -29,7 +29,7 @@ export const ar: SiteMessages = {
   },
   openInMaps: 'افتح في الخرائط',
   noContactBody: 'صمّم سيارتك عبر الإنترنت وسيتواصل معك المركز.',
-  poweredBy: (platform: string) => `مدعوم من ${platform}`,
+  poweredBy: (platform: string) => `بواسطة ${platform}`,
   ppfTitle: 'فيلم حماية الطلاء',
   ppfAddonsTitle: 'الإضافات',
   tintTitle: 'أفلام النوافذ',
@@ -38,7 +38,7 @@ export const ar: SiteMessages = {
   servicesPage: {
     title: 'الخدمات',
     description: (name: string) =>
-      `باقات فيلم حماية الطلاء وأفلام تظليل النوافذ التي يركّبها ${name}، مع المواصفات.`,
+      `باقات فيلم حماية الطلاء وأفلام تظليل النوافذ (العازل الحراري) التي يركّبها ${name}، مع المواصفات.`,
   },
   galleryPage: {
     title: 'المعرض',

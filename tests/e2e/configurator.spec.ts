@@ -55,6 +55,7 @@ test('configure → summary → contact → submit sends the lead', async ({ pag
   await page.getByLabel('Full name').fill('Test Buyer');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Phone').fill('+1 555 0199');
+  await page.getByLabel('City / area').fill('Amman');
   await page.getByLabel('ZIP / postal code').fill('90210');
   await page.getByTestId('submit-lead').click();
 
@@ -85,6 +86,7 @@ test('blocked verification shows a retry and keeps the form data', async ({ page
   await page.getByLabel('Full name').fill('Blocked Buyer');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Phone').fill('+1 555 0123');
+  await page.getByLabel('City / area').fill('Amman');
   await page.getByLabel('ZIP / postal code').fill('73301');
 
   await expect(page.getByRole('alert').filter({ hasText: 'not a robot' })).toBeVisible({

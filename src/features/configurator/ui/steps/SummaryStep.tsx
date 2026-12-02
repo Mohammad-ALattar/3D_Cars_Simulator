@@ -4,6 +4,7 @@ import { enabledServices } from '@/features/catalog/selectors';
 
 import { configuratorMessages } from '@/i18n/messages/configurator';
 import { useMessages } from '@/i18n/client';
+import { isolateRanges } from '@/components/bidi';
 import { useConfigurator } from '../../state/context';
 import { type Step } from '../../state/store';
 import { describeConfiguration } from '../../summary';
@@ -44,7 +45,7 @@ export function SummaryStep() {
             <div key={l.key} className="flex items-start gap-3 px-3 py-2">
               <dt className="w-32 shrink-0 text-xs text-neutral-500">{l.label}</dt>
               <dd className="min-w-0 flex-1 text-sm text-neutral-900">
-                {l.value}
+                {isolateRanges(l.value)}
                 {l.notRendered && (
                   <span className="block text-[11px] text-neutral-500">{copy.notRendered}</span>
                 )}
@@ -96,7 +97,7 @@ export function SummaryStep() {
                       >
                         {s.tiers.map((t) => (
                           <option key={t} value={t}>
-                            {t}
+                            {configuratorCopy.serviceTier(t)}
                           </option>
                         ))}
                       </select>

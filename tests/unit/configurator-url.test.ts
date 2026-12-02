@@ -26,7 +26,7 @@ const full: Configuration = {
     rearWindshield: 20,
     sunroof: 'follow-rear',
   },
-  services: [{ id: 'ceramic-coating', tier: '3 years' }, { id: 'chrome-delete' }],
+  services: [{ id: 'ceramic-coating', tier: '3y' }, { id: 'chrome-delete' }],
 };
 
 describe('defaultConfiguration', () => {
@@ -75,9 +75,17 @@ describe('configurator URL state', () => {
       rs: '20',
       rw: '20',
       sr: 'follow',
-      svc: 'ceramic-coating:3 years,chrome-delete',
+      svc: 'ceramic-coating:3y,chrome-delete',
     });
     expect(configurationFromParams(params, defaults, catalog)).toEqual(full);
+  });
+
+  it('reads tier labels from links made before tier ids', () => {
+    const params = new URLSearchParams('svc=ceramic-coating:3 years,vinyl-wrap');
+    expect(configurationFromParams(params, defaults, catalog).services).toEqual([
+      { id: 'ceramic-coating', tier: '3y' },
+      { id: 'vinyl-wrap' },
+    ]);
   });
 
   it('round-trips a custom paint and untinted zones', () => {

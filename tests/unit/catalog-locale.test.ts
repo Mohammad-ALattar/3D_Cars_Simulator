@@ -14,12 +14,8 @@ describe('catalog text per locale', () => {
     expect(c.paints.find((p) => p.id === 'red-solid')?.name).toBe('أحمر سباق');
     expect(c.ppf.packages.find((p) => p.id === 'full-front')?.specs[0]?.label).toBe('السماكة');
     expect(c.tint.products.find((p) => p.id === 'ceramic')?.name).toBe('سيراميك');
-    // Tiers stay as stored (they are part of the configuration).
-    expect(c.services.find((s) => s.id === 'ceramic-coating')?.tiers).toEqual([
-      '1 year',
-      '3 years',
-      '5 years',
-    ]);
+    // Tiers are ids in every locale (labels come from the messages).
+    expect(c.services.find((s) => s.id === 'ceramic-coating')?.tiers).toEqual(['1y', '3y', '5y']);
     // Same ids, order and flags in every locale.
     expect(c.paints.map((p) => [p.id, p.enabled])).toEqual(
       defaultCatalog('en').paints.map((p) => [p.id, p.enabled]),

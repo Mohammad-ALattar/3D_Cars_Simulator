@@ -116,7 +116,13 @@ async function makeLead(tenantId: string) {
     .insert(leads)
     .values({
       tenantId,
-      customer: { fullName: 'B Buyer', email: 'b@example.test', phone: '+1', zip: '1' },
+      customer: {
+        fullName: 'B Buyer',
+        email: 'b@example.test',
+        phone: '+1',
+        city: 'Amman',
+        zip: '',
+      },
       configuration: { vehicle: 'coupe' } as never,
       source: 'configurator',
     })

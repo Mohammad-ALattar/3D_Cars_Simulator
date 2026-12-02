@@ -12,6 +12,7 @@ import {
 } from '@/features/catalog/selectors';
 import { type Spec, type TenantCatalog } from '@/features/catalog/types';
 import { posterUrl } from '@/features/configurator';
+import { isolateRanges } from '@/components/bidi';
 
 import { mapsUrl, type Site } from './data';
 
@@ -114,7 +115,7 @@ function SpecList({ specs, limit }: { specs: Spec[]; limit?: number }) {
       {shown.map((s) => (
         <div key={s.label} className="contents">
           <dt className="text-studio-muted">{s.label}</dt>
-          <dd>{s.value}</dd>
+          <dd>{isolateRanges(s.value)}</dd>
         </div>
       ))}
     </dl>

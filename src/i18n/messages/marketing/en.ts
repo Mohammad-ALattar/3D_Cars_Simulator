@@ -58,7 +58,7 @@ export const en = {
     },
     {
       title: 'Your site, ready in a day',
-      body: 'Branded pages for services, gallery and contact. Your catalog, your prices.',
+      body: 'Branded pages for services, gallery and contact. Your catalog, your specs.',
     },
   ],
   leadPreview: {

@@ -15,7 +15,7 @@ import { SectionTitle } from '../OptionCard';
 import { Turnstile, type TurnstileHandle, type Verification } from '@/components/turnstile';
 
 const EMPTY: LeadFormValues = {
-  customer: { fullName: '', email: '', phone: '', zip: '' },
+  customer: { fullName: '', email: '', phone: '', city: '', zip: '' },
   vehicleInfo: { year: '', make: '', model: '' },
   website: '',
 };
@@ -110,6 +110,14 @@ export function ContactStep() {
           error={fieldError(errors.customer?.phone?.message)}
           {...register('customer.phone')}
         />
+        <FormField
+          label={copy.city}
+          autoComplete="address-level2"
+          error={fieldError(errors.customer?.city?.message)}
+          {...register('customer.city')}
+        />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
         <FormField
           label={copy.zip}
           autoComplete="postal-code"

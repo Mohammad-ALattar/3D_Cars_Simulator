@@ -12,7 +12,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['tests/unit/**/*.test.ts', 'src/**/*.test.ts'],
+    include: ['tests/unit/**/*.test.{ts,tsx}', 'src/**/*.test.ts'],
     // legacy/ is read-only reference and must never be tested.
     exclude: [...configDefaults.exclude, 'legacy/**', 'tests/e2e/**'],
   },

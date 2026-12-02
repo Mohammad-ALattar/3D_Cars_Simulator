@@ -41,7 +41,13 @@ async function makeLead(tenantId: string, vehicle: VehicleId = 'coupe', createdA
     .insert(leads)
     .values({
       tenantId,
-      customer: { fullName: 'Test Buyer', email: 'buyer@example.test', phone: '+1', zip: '1' },
+      customer: {
+        fullName: 'Test Buyer',
+        email: 'buyer@example.test',
+        phone: '+1',
+        city: 'Amman',
+        zip: '',
+      },
       configuration: { vehicle } as never,
       source: 'configurator',
       createdAt,

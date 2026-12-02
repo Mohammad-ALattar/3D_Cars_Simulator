@@ -40,12 +40,12 @@ describe('configurator store', () => {
     s.toggleAddon('door-edges');
     s.toggleAddon('headlights');
     s.setService('ceramic-coating', '1 year');
-    s.setService('ceramic-coating', '5 years');
+    s.setService('ceramic-coating', '5y');
     s.setService('chrome-delete', undefined);
     s.setService('chrome-delete', null);
     const { config } = store.getState();
     expect(config.ppf.addons).toEqual(['door-edges']);
-    expect(config.services).toEqual([{ id: 'ceramic-coating', tier: '5 years' }]);
+    expect(config.services).toEqual([{ id: 'ceramic-coating', tier: '5y' }]);
   });
 
   it('notifies selector subscribers only when their slice changes', () => {

@@ -123,7 +123,7 @@ export const DEFAULT_CATALOG: TenantCatalog = {
       id: 'ceramic-coating',
       name: 'Ceramic Coating',
       enabled: true,
-      tiers: ['1 year', '3 years', '5 years'],
+      tiers: ['1y', '3y', '5y'],
     },
     { id: 'windshield-protection', name: 'Windshield Protection Film', enabled: true },
     { id: 'chrome-delete', name: 'Chrome Delete', enabled: true },

@@ -44,6 +44,26 @@ export const tintClassSchema = z.enum(TINT_CLASSES);
 export const vltSchema = z.union(VLT_VALUES.map((v) => z.literal(v)));
 export const serviceIdSchema = z.enum(SERVICE_IDS);
 
+/**
+ * Service tier: a duration in whole years, stored as a stable id ("3y"). Labels come from the
+ * messages of each language. Labels stored before Phase 4 ("3 years") normalize to the id.
+ */
+const SERVICE_TIER_ID = /^[1-9]\d?y$/;
+export function normalizeServiceTier(raw: string): string | null {
+  const t = raw.trim().toLowerCase();
+  if (SERVICE_TIER_ID.test(t)) return t;
+  const legacy = /^([1-9]\d?)\s*years?$/.exec(t);
+  return legacy ? `${legacy[1]}y` : null;
+}
+/** Years of a tier id ("3y" → 3). */
+export const tierYears = (id: string) => Number.parseInt(id, 10);
+export const serviceTierSchema = z.string().transform((raw, ctx) => {
+  const id = normalizeServiceTier(raw);
+  if (id) return id;
+  ctx.addIssue({ code: 'custom', message: 'tier_invalid' });
+  return z.NEVER;
+});
+
 export type VehicleId = z.infer<typeof vehicleIdSchema>;
 export type PaintFinish = z.infer<typeof paintFinishSchema>;
 export type PpfPackage = z.infer<typeof ppfPackageSchema>;
@@ -84,7 +104,7 @@ export const configurationSchema = z.object({
     rearWindshield: vltSchema.nullable(),
     sunroof: z.union([vltSchema, z.null(), z.literal('follow-rear')]),
   }),
-  services: z.array(z.object({ id: serviceIdSchema, tier: z.string().min(1).optional() })),
+  services: z.array(z.object({ id: serviceIdSchema, tier: serviceTierSchema.optional() })),
 });
 export type Configuration = z.infer<typeof configurationSchema>;
 

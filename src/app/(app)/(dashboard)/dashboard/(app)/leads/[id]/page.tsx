@@ -12,6 +12,7 @@ import { formatDateTime } from '@/features/dashboard/leads/format';
 import { NoteForm, StatusControl } from '@/features/dashboard/leads/LeadControls';
 import { requireTenant } from '@/lib/guards';
 import { getLead } from '@/lib/leads/dashboard';
+import { isolateRanges } from '@/components/bidi';
 
 export async function generateMetadata(): Promise<Metadata> {
   const dashboardCopy = await getMessages(dashboardMessages);
@@ -72,8 +73,18 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                     {customer.phone}
                   </a>
                 </dd>
-                <dt className="text-muted-foreground">{copy.fields.zip}</dt>
-                <dd>{customer.zip}</dd>
+                {customer.city && (
+                  <>
+                    <dt className="text-muted-foreground">{copy.fields.city}</dt>
+                    <dd>{customer.city}</dd>
+                  </>
+                )}
+                {customer.zip && (
+                  <>
+                    <dt className="text-muted-foreground">{copy.fields.zip}</dt>
+                    <dd dir="ltr">{customer.zip}</dd>
+                  </>
+                )}
                 {vehicleText && (
                   <>
                     <dt className="text-muted-foreground">{copy.vehicleInfo}</dt>
@@ -98,7 +109,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
                     <div key={line.key} className="contents">
                       <dt className="text-muted-foreground">{line.label}</dt>
                       <dd>
-                        {line.value}
+                        {isolateRanges(line.value)}
                         {line.notRendered && (
                           <span className="ms-2 text-xs text-muted-foreground">
                             ({copy.notRendered})

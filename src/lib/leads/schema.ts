@@ -12,7 +12,9 @@ export const leadCustomerSchema = z.object({
     .min(6, 'phone_invalid')
     .max(30)
     .regex(/^[+0-9 ().-]+$/, 'phone_invalid'),
-  zip: z.string().trim().min(3, 'zip_required').max(12),
+  city: z.string().trim().min(2, 'city_required').max(80),
+  /** Optional: empty when not given. */
+  zip: z.string().trim().max(12),
 });
 
 export const leadVehicleInfoSchema = z.object({

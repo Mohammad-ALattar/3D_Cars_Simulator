@@ -5,8 +5,8 @@ import { type Spec, type TenantCatalog } from './types';
 
 /**
  * The platform default catalog's text in other locales (DEFAULT_CATALOG holds English). Keyed by
- * item id; anything missing falls back to English. Service tiers are not translated yet: the
- * configuration stores the tier label itself (URL, leads), so it needs stable tier ids first.
+ * item id; anything missing falls back to English. Service tiers are ids ("3y"); their labels come
+ * from the configurator messages (`serviceTier`).
  */
 interface CatalogText {
   paints: Record<string, string>;
@@ -17,14 +17,14 @@ interface CatalogText {
 }
 
 const PPF_SPECS_AR: Spec[] = [
-  { label: 'السماكة', value: '7.5–8.5 ميل' },
+  { label: 'السماكة', value: '190–215 ميكرون' },
   { label: 'إصلاح ذاتي للخدوش', value: 'نعم' },
   { label: 'الطبقة العلوية', value: 'طاردة للماء' },
   { label: 'مقاومة الأشعة فوق البنفسجية والاصفرار', value: 'نعم' },
   { label: 'الضمان', value: '10 سنوات عادةً' },
 ];
 const UV_AR: Spec = { label: 'حجب الأشعة فوق البنفسجية', value: '≥ 99%' };
-const heat = (value: string): Spec => ({ label: 'رفض الحرارة (TSER)', value });
+const heat = (value: string): Spec => ({ label: 'عزل الحرارة الكلي (TSER)', value });
 const ir = (value: string): Spec => ({ label: 'حجب الأشعة تحت الحمراء', value });
 
 const AR: CatalogText = {
@@ -32,7 +32,7 @@ const AR: CatalogText = {
     'white-solid': 'أبيض جليدي',
     'white-pearl': 'أبيض لؤلؤي',
     'black-solid': 'أسود فاحم',
-    'black-metallic': 'أسود سبجي',
+    'black-metallic': 'أسود أوبسيديان',
     'gray-solid': 'رمادي إسمنتي',
     'gray-metallic': 'رمادي معدني داكن',
     'silver-metallic': 'فضي',
@@ -40,10 +40,10 @@ const AR: CatalogText = {
     'blue-bright': 'أزرق ساطع',
     'red-solid': 'أحمر سباق',
     'red-metallic': 'أحمر قرمزي',
-    'green-metallic': 'أخضر غابي',
+    'green-metallic': 'أخضر الغابة',
     'bronze-metallic': 'برونزي',
     'beige-metallic': 'شمبانيا',
-    'orange-solid': 'برتقالي غروب',
+    'orange-solid': 'برتقالي الغروب',
     'yellow-solid': 'أصفر',
     'matte-black': 'أسود ساتان',
     'matte-gray': 'رمادي ساتان',
@@ -52,7 +52,7 @@ const AR: CatalogText = {
     none: { name: 'بدون فيلم حماية' },
     'partial-front': { name: 'واجهة جزئية', specs: PPF_SPECS_AR },
     'full-front': { name: 'واجهة كاملة', specs: PPF_SPECS_AR },
-    track: { name: 'باقة الحلبة', specs: PPF_SPECS_AR },
+    track: { name: 'باقة الحلبة (Track)', specs: PPF_SPECS_AR },
     'full-body': { name: 'السيارة كاملة', specs: PPF_SPECS_AR },
   },
   ppfAddons: {
@@ -69,15 +69,15 @@ const AR: CatalogText = {
     carbon: { name: 'كربون', specs: [heat('~40–50%'), ir('~40–60%'), UV_AR] },
     ceramic: { name: 'سيراميك', specs: [heat('~50–60%'), ir('~80–90%'), UV_AR] },
     'ir-ceramic': {
-      name: 'سيراميك عازل للأشعة تحت الحمراء',
+      name: 'سيراميك IR',
       specs: [heat('~60–70%'), ir('~90–99%'), UV_AR],
     },
   },
   services: {
     'ceramic-coating': 'طلاء السيراميك',
     'windshield-protection': 'فيلم حماية الزجاج الأمامي',
-    'chrome-delete': 'تغطية الكروم',
-    'vinyl-wrap': 'تغليف الفينيل',
+    'chrome-delete': 'تسويد الكروم',
+    'vinyl-wrap': 'تغليف الفينيل (Wrap)',
   },
 };
 

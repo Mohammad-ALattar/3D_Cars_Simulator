@@ -8,6 +8,7 @@ export const en = {
       name: 'Name',
       email: 'Email',
       phone: 'Phone',
+      city: 'City / area',
       zip: 'ZIP / postal code',
       vehicle: 'Their vehicle',
     },

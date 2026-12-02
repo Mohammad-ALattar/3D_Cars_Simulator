@@ -4,6 +4,7 @@ import {
   hexColorSchema,
   paintFinishSchema,
   ppfAddonSchema,
+  normalizeServiceTier,
   ppfFinishSchema,
   ppfPackageSchema,
   serviceIdSchema,
@@ -110,7 +111,14 @@ export const catalogOverridesSchema = z.object({
         id: serviceIdSchema,
         name: name.optional(),
         enabled: z.boolean().optional(),
-        tiers: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
+        /** Tier ids ("3y"); legacy labels normalize, anything else is dropped. */
+        tiers: z
+          .array(z.string().max(80))
+          .max(10)
+          .transform((tiers) =>
+            tiers.map(normalizeServiceTier).filter((t): t is string => t !== null),
+          )
+          .optional(),
       }),
     )
     .optional(),

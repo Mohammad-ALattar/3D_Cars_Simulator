@@ -43,6 +43,7 @@ const form = {
     fullName: 'Ada Lovelace',
     email: 'ada@example.test',
     phone: '+1 555 0100',
+    city: 'Amman',
     zip: '12345',
   },
   vehicleInfo: { year: '2022', make: 'Generic', model: 'Model' },
@@ -61,7 +62,7 @@ const config: Configuration = {
     rearWindshield: 20,
     sunroof: 'follow-rear',
   },
-  services: [{ id: 'ceramic-coating', tier: '3 years' }],
+  services: [{ id: 'ceramic-coating', tier: '3y' }],
 };
 
 describe('createLead', () => {
@@ -138,6 +139,23 @@ describe('createLead', () => {
       .from(leads)
       .where(inArray(leads.tenantId, [tenant.id, other.id]));
     expect(rows).toHaveLength(0);
+  });
+
+  it('stores the city; an empty ZIP is optional and not stored', async () => {
+    const tenant = await makeTenant();
+    const result = await createLead(
+      tenant.slug,
+      { ...form, customer: { ...form.customer, zip: '' } },
+      config,
+    );
+    expect(result.ok).toBe(true);
+    const [row] = await db.select().from(leads).where(eq(leads.tenantId, tenant.id));
+    expect(row?.customer).toEqual({
+      fullName: 'Ada Lovelace',
+      email: 'ada@example.test',
+      phone: '+1 555 0100',
+      city: 'Amman',
+    });
   });
 
   it('refuses suspended and unknown tenants', async () => {
