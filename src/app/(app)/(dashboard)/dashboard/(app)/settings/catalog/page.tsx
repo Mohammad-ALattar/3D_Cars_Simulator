@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 import { type Metadata } from 'next';
 import Link from 'next/link';
 
+import { configuratorMessages } from '@/i18n/messages/configurator';
 import { settingsMessages } from '@/i18n/messages/settings';
 import { DEFAULT_LOCALE, isLocale, LOCALE_NAMES, LOCALES, type Locale } from '@/i18n/locales';
 import { getMessages } from '@/i18n/server';
@@ -31,10 +32,14 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: settingsCopy.catalog.title };
 }
 
-function items(c: TenantCatalog, section: CatalogSection) {
+/** Items of one section; vehicle names in the language being edited (`lang`). */
+function items(c: TenantCatalog, section: CatalogSection, lang: Locale) {
   switch (section) {
     case 'vehicles':
-      return c.vehicles.map((v) => ({ ...v, name: VEHICLES[v.id].label }));
+      return c.vehicles.map((v) => ({
+        ...v,
+        name: configuratorMessages[lang].vehicleNames[v.id] ?? VEHICLES[v.id].label,
+      }));
     case 'paints':
       return c.paints;
     case 'ppfPackages':
@@ -106,7 +111,7 @@ export default async function CatalogPage({
             {copy.sections[section]}
           </h2>
           <ul className="grid gap-3 md:grid-cols-2">
-            {items(catalog, section).map((item) => {
+            {items(catalog, section, lang).map((item) => {
               const view: CatalogItemView = {
                 section,
                 id: item.id,

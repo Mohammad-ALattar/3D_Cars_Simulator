@@ -31,9 +31,9 @@ import {
  *
  * Every response also carries this request's Content-Security-Policy with a fresh nonce; Next.js
  * reads it from the request header and applies the nonce to its scripts (src/lib/security/csp.ts).
- * Report-only until Phase 4 step 8 switches it to enforcing.
+ * Enforcing since Phase 4 step 8 (report-only before); violations are still reported.
  */
-const CSP_HEADER = 'Content-Security-Policy-Report-Only';
+const CSP_HEADER = 'Content-Security-Policy';
 const ONE_YEAR = 60 * 60 * 24 * 365;
 
 export async function proxy(request: NextRequest) {

@@ -64,6 +64,7 @@ export default async function PlatformHome() {
               : { href: localizeHref(locale, '/request-access'), label: nav.requestAccess }
           }
           skipLabel={hero.skip}
+          frames={hero.frames}
         />
         <Section id="why" eyebrow={home.whyEyebrow} title={home.whyTitle} tone="dark">
           <ValueProps />

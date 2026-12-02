@@ -9,10 +9,20 @@
  *   needs 'unsafe-inline' (which a nonce would cancel, hence no nonce there).
  * - style-src-attr 'unsafe-inline': React `style={…}` attributes (brand CSS variables, the hero)
  *   can't carry a nonce. Attribute styles can't run script; this is a documented trade-off.
+ * - 'wasm-unsafe-eval': the 3D loaders' WebAssembly decoders (meshopt). It allows compiling
+ *   WebAssembly only, not JavaScript eval.
+ * - style-src hashes: the stylesheet vaul (mobile sheet) injects at load, which can't carry a nonce.
+ *   tests/unit/csp.test.ts recomputes it from the installed vaul, so an upgrade can't break it
+ *   silently.
  * - img/connect: R2 public URL (images) and the R2 S3 endpoint (presigned browser uploads).
  * - worker-src blob: three.js loaders decode in blob workers.
  */
 export const CSP_REPORT_PATH = '/api/csp-report';
+/** vaul's injected <style>: its CSS, and the empty element it appends first. */
+export const VAUL_STYLE_HASHES = [
+  'sha256-YIjArHm2rkb5J7hX9lUM1bnQ3Kp61MTfluMGkuyKwDw=',
+  'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=',
+];
 const TURNSTILE = 'https://challenges.cloudflare.com';
 
 export interface CspOptions {
@@ -43,9 +53,21 @@ export function buildCsp(o: CspOptions): string {
     ['default-src', "'self'"],
     [
       'script-src',
-      list("'self'", `'nonce-${o.nonce}'`, "'strict-dynamic'", TURNSTILE, o.dev && "'unsafe-eval'"),
+      list(
+        "'self'",
+        `'nonce-${o.nonce}'`,
+        "'strict-dynamic'",
+        "'wasm-unsafe-eval'",
+        TURNSTILE,
+        o.dev && "'unsafe-eval'",
+      ),
     ],
-    ['style-src', o.dev ? "'self' 'unsafe-inline'" : list("'self'", `'nonce-${o.nonce}'`)],
+    [
+      'style-src',
+      o.dev
+        ? "'self' 'unsafe-inline'"
+        : list("'self'", `'nonce-${o.nonce}'`, ...VAUL_STYLE_HASHES.map((h) => `'${h}'`)),
+    ],
     ['style-src-attr', "'unsafe-inline'"],
     ['img-src', list("'self'", 'data:', 'blob:', uploads)],
     ['font-src', "'self'"],
