@@ -41,5 +41,10 @@ export const submitLeadInputSchema = leadFormSchema.extend({
 export type SubmitLeadInput = z.infer<typeof submitLeadInputSchema>;
 
 export type SubmitLeadResult =
-  | { ok: true; leadId: string | null }
+  | {
+      ok: true;
+      leadId: string | null;
+      /** The shop's wa.me link with the build prefilled (PLAN D14); absent without a number. */
+      whatsAppUrl?: string;
+    }
   | { ok: false; code: 'invalid' | 'bot' | 'unavailable' | 'rate_limited' | 'server' };

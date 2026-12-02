@@ -16,6 +16,7 @@ import { useMessages } from '@/i18n/client';
 import { toLocalizedText } from '@/i18n/localized';
 import { dirOf, LOCALE_NAMES, LOCALES, type Locale } from '@/i18n/locales';
 import { ACCEPTED_MIME_TYPES } from '@/lib/storage/limits';
+import { normalizeWhatsAppNumber } from '@/lib/whatsapp';
 import {
   accentTextOnDark,
   brandToCssVars,
@@ -58,6 +59,10 @@ export function BrandingForm({ initial }: { initial: BrandingValues }) {
     address: toLocalizedText(initial.contact.address ?? {}, initial.defaultLocale),
     hours: toLocalizedText(initial.contact.hours ?? {}, initial.defaultLocale),
   });
+  // As typed; stored normalized (E.164). Empty = no WhatsApp button.
+  const [whatsApp, setWhatsApp] = useState(initial.contact.whatsapp ?? '');
+  const whatsAppNumber = whatsApp.trim() === '' ? null : normalizeWhatsAppNumber(whatsApp);
+  const whatsAppInvalid = whatsApp.trim() !== '' && whatsAppNumber === null;
   const [defaultLocale, setDefaultLocale] = useState(initial.defaultLocale);
   const [enabledLocales, setEnabledLocales] = useState(initial.enabledLocales);
   const [logoUrl, setLogoUrl] = useState(initial.logoUrl);
@@ -92,11 +97,12 @@ export function BrandingForm({ initial }: { initial: BrandingValues }) {
 
   const save = () => {
     setStatus(null);
+    if (whatsAppInvalid) return; // the field shows why
     startSave(async () => {
       const result = await updateBrandingAction({
         accent: validAccent,
         radius,
-        contact,
+        contact: { ...contact, whatsapp: whatsAppNumber },
         defaultLocale,
         enabledLocales,
       });
@@ -250,6 +256,19 @@ export function BrandingForm({ initial }: { initial: BrandingValues }) {
             value={contact.phone ?? ''}
             maxLength={40}
             onChange={(e) => setField('phone', e.target.value)}
+          />
+          <FormField
+            label={copy.whatsapp}
+            type="tel"
+            dir="ltr"
+            inputMode="tel"
+            autoComplete="off"
+            maxLength={24}
+            value={whatsApp}
+            hint={copy.whatsappHint}
+            error={whatsAppInvalid ? copy.whatsappInvalid : undefined}
+            onChange={(e) => setWhatsApp(e.target.value)}
+            data-testid="branding-whatsapp"
           />
           {(['address', 'hours'] as const).flatMap((key) =>
             enabledLocales.map((locale) => {

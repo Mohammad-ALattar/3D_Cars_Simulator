@@ -74,6 +74,14 @@ export const en = {
     vltHelp: 'VLT = visible light let through. Lower is darker.',
     legalWarning: 'May not be street-legal in your area.',
   },
+  /** WhatsApp handoff after a lead (PLAN D14). */
+  whatsapp: {
+    cta: 'Continue on WhatsApp',
+    hint: 'Send the shop your build on WhatsApp for a faster reply.',
+    greeting: (shop: string, name: string) => `Hi ${shop}, this is ${name}.`,
+    request: (vehicle: string) => `I just sent a quote request (${vehicle}):`,
+    design: 'My design:',
+  },
   contact: {
     intro: 'Leave your details and the shop will send you a quote for this build.',
     fullName: 'Full name',

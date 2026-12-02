@@ -80,6 +80,13 @@ export const ar: ConfiguratorMessages = {
     vltHelp: 'نسبة نفاذ الضوء: كلما قلّت كان التظليل أغمق.',
     legalWarning: 'قد لا يكون مسموحًا به نظامًا في منطقتك.',
   },
+  whatsapp: {
+    cta: 'تابع عبر واتساب',
+    hint: 'أرسل تصميمك إلى المركز عبر واتساب لرد أسرع.',
+    greeting: (shop: string, name: string) => `مرحبًا ${shop}، معك ${name}.`,
+    request: (vehicle: string) => `أرسلت للتو طلب عرض سعر (${vehicle}):`,
+    design: 'تصميمي:',
+  },
   contact: {
     intro: 'اترك بياناتك وسيرسل لك المركز عرض سعر لهذا التصميم.',
     fullName: 'الاسم الكامل',

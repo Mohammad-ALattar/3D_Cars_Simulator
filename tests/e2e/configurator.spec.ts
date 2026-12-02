@@ -62,6 +62,8 @@ test('configure → summary → contact → submit sends the lead', async ({ pag
   await expect(page.getByRole('heading', { name: 'Request sent' })).toBeVisible({
     timeout: 30_000,
   });
+  // The demo shop has no WhatsApp number: no handoff button (whatsapp.spec.ts covers one with).
+  await expect(page.getByTestId('whatsapp-handoff')).toHaveCount(0);
 
   const customerMail = await waitForEmail(email, startedAt);
   expect(customerMail.subject).toContain('We received your request');

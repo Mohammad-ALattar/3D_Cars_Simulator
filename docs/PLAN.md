@@ -426,6 +426,7 @@ One feature branch per step, committed and pushed per step. Review checkpoints c
   - vaul (mobile sheet) injects a stylesheet that can't carry a nonce: allowed by its exact hash; a unit test recomputes it from the installed vaul.
   - zod probes `new Function` on first parse (a violation report on every page): jitless mode, set from the root client provider. Cost: ≈ 21–30 KB decoded JS per page (zod core); routes stay within the JS budget (baseline updated).
   - Every 404 renders per request (public catch-all, app-tree catch-alls). Next's static `/_not-found` is only reached by asset-like URLs that skip the proxy; it shows without its scripts.
+- Step 9 (WhatsApp): the shop's number is `contact.whatsapp` (E.164, normalized from what the owner types; no DDL, `contact` is jsonb). The server builds the wa.me link when it accepts a lead: the message in the lead's language (first name, vehicle, summary lines, then the design link), summary lines dropped from the end to keep the link under 2,000 characters. The design link is the configurator URL on the shop's canonical origin until step 10 replaces it with the share page.
 - ✅ `prefers-reduced-motion` respected in both locales. Snapshot attached to the lead email. Arabic pages are fully RTL, and keyboard order follows the visual order.
 
 ## 12. Open questions

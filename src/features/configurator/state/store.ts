@@ -28,6 +28,9 @@ export interface ConfiguratorState {
   /** Contact form values while the visitor moves between steps. Memory only, never in the URL. */
   contactDraft: LeadFormValues | null;
   setContactDraft(values: LeadFormValues | null): void;
+  /** After a lead: the shop's WhatsApp link with the build prefilled (PLAN D14), if it has one. */
+  whatsAppUrl: string | null;
+  setWhatsAppUrl(url: string | null): void;
   setVehicle(vehicle: VehicleId): void;
   setPaint(id: string): void;
   setCustomPaint(hex: string, finish: PaintFinish): void;
@@ -75,6 +78,8 @@ export function createConfiguratorStore(initial: Configuration, step: Step = 've
         setViewerReady: () => set({ viewerReady: true }),
         contactDraft: null,
         setContactDraft: (values) => set({ contactDraft: values }),
+        whatsAppUrl: null,
+        setWhatsAppUrl: (url) => set({ whatsAppUrl: url }),
         setVehicle: (vehicle) => patch((c) => ({ ...c, vehicle })),
         setPaint: (id) => patch((c) => ({ ...c, paint: { id } })),
         setCustomPaint: (hex, finish) =>

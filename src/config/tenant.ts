@@ -44,10 +44,15 @@ export const brandSchema = z.object({
 });
 export type Brand = z.infer<typeof brandSchema>;
 
+/** E.164: "+", country code, subscriber number; 8 to 15 digits in all. */
+export const E164 = /^\+[1-9]\d{7,14}$/;
+
 /** Address and hours are per locale (PLAN D6); a legacy string reads as the default locale. */
 export const contactSchema = z.object({
   email: z.email().nullable(),
   phone: z.string().max(40).nullable(),
+  /** WhatsApp number, E.164 (PLAN D14). Absent on contacts saved before Phase 4. */
+  whatsapp: z.string().regex(E164).nullable().optional(),
   address: storedTextSchema(z.string().max(300)).nullable(),
   hours: storedTextSchema(z.string().max(300)).nullable(),
 });
@@ -61,4 +66,10 @@ export const DEFAULT_BRAND: Brand = {
   radius: 0.75,
 };
 
-export const EMPTY_CONTACT: Contact = { email: null, phone: null, address: null, hours: null };
+export const EMPTY_CONTACT: Contact = {
+  email: null,
+  phone: null,
+  whatsapp: null,
+  address: null,
+  hours: null,
+};

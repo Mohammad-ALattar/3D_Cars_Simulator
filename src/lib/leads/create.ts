@@ -36,6 +36,8 @@ export type CreateLeadResult =
   | {
       ok: true;
       leadId: string;
+      /** The customer's language (one the shop offers). */
+      locale: Locale;
       tenant: {
         id: string;
         name: string;
@@ -107,6 +109,7 @@ export async function createLead(
   return {
     ok: true,
     leadId: lead.id,
+    locale: leadLocale,
     tenant: {
       id: tenant.id,
       name: tenant.name,

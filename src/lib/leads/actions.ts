@@ -2,14 +2,20 @@
 
 import { headers } from 'next/headers';
 
+import { type Configuration } from '@/config/domain';
+import { configurationToParams } from '@/features/configurator';
+import { localeHref } from '@/i18n/locales';
 import { getLocale } from '@/i18n/server';
 import { sendEmail } from '@/lib/email';
 import { renderCustomerLeadEmail, renderTenantLeadEmail } from '@/lib/email/templates/lead-emails';
 import { limitRequest, requestClientIp, trustedIp } from '@/lib/rate-limit';
 import { TENANT_HEADER } from '@/lib/tenancy/routing';
 import { verifyTurnstile } from '@/lib/turnstile';
+import { urlOn } from '@/lib/seo/canonical';
+import { getTenantCanonicalOrigin } from '@/lib/seo/tenant';
+import { whatsAppLeadLink } from '@/lib/whatsapp';
 
-import { createLead } from './create';
+import { createLead, type CreateLeadResult } from './create';
 import { submitLeadInputSchema, type SubmitLeadResult } from './schema';
 
 /**
@@ -71,9 +77,43 @@ export async function submitLead(raw: unknown): Promise<SubmitLeadResult> {
     ]);
     for (const s of sent) if (!s.ok) console.error('[lead] email failed', result.leadId, s.error);
 
-    return { ok: true, leadId: result.leadId };
+    const whatsAppUrl = await leadWhatsAppUrl(
+      tenantSlug,
+      result,
+      input.customer.fullName,
+      input.configuration,
+    );
+    return { ok: true, leadId: result.leadId, ...(whatsAppUrl ? { whatsAppUrl } : {}) };
   } catch (error) {
     console.error('[lead] submission failed', error);
     return { ok: false, code: 'server' };
   }
+}
+
+/**
+ * The shop's WhatsApp link with the build in the customer's language and a link to the saved design
+ * (the configurator URL on the shop's canonical origin). Null when the shop has no number.
+ */
+async function leadWhatsAppUrl(
+  tenantSlug: string,
+  lead: Extract<CreateLeadResult, { ok: true }>,
+  customerName: string,
+  configuration: Configuration,
+): Promise<string | null> {
+  const number = lead.tenant.contact.whatsapp;
+  if (!number) return null;
+  const lines = lead.summaryByLocale[lead.locale] ?? lead.summary;
+  const origin = await getTenantCanonicalOrigin({ id: lead.tenant.id, slug: tenantSlug });
+  return whatsAppLeadLink({
+    number,
+    locale: lead.locale,
+    shopName: lead.tenant.name,
+    customerName,
+    vehicle: lines.find((l) => l.key === 'vehicle')?.value ?? '',
+    lines: lines.filter((l) => l.key !== 'vehicle'),
+    designUrl: urlOn(
+      origin,
+      `${localeHref(lead.locale, '/configure')}?${configurationToParams(configuration)}`,
+    ),
+  });
 }

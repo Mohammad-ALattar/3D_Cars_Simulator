@@ -63,6 +63,7 @@ export function ContactStep() {
     }
     if (result.ok) {
       store.getState().setContactDraft(null);
+      store.getState().setWhatsAppUrl(result.whatsAppUrl ?? null);
       setStep('success');
       return;
     }

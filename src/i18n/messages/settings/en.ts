@@ -20,6 +20,10 @@ export const en = {
     contact: 'Contact details',
     email: 'Email',
     phone: 'Phone',
+    whatsapp: 'WhatsApp number',
+    whatsappHint:
+      'With the country code, e.g. +962 79 000 0000. Customers get a "Continue on WhatsApp" button after sending a request.',
+    whatsappInvalid: 'Enter the full number with the country code, starting with + or 00.',
     address: 'Address',
     hours: 'Opening hours',
     contactHint: 'Leave a field empty to hide it on your site.',

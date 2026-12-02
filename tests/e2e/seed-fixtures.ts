@@ -8,6 +8,7 @@
  * - "e2e-flow": an owner (E2E_FLOW_OWNER), default branding each run (Phase 3 acceptance).
  */
 import { type VehicleId } from '@/config/domain';
+import { EMPTY_CONTACT } from '@/config/tenant';
 import { and, eq, inArray } from 'drizzle-orm';
 
 import { db, pool } from '@/db';
@@ -16,7 +17,7 @@ import { catalog, galleryImages, leads, memberships, tenants, user } from '@/db/
 import { createCredentialUserInTx, hashPassword } from '@/lib/invitations/credential-user';
 import { createTenant } from '@/lib/tenants/service';
 
-import { E2E_FLOW_OWNER, E2E_OWNER } from './fixtures';
+import { E2E_FLOW_OWNER, E2E_OWNER, E2E_WHATSAPP } from './fixtures';
 
 async function ensureTenant(input: Parameters<typeof createTenant>[0]): Promise<string> {
   const [existing] = await db
@@ -178,8 +179,23 @@ async function main() {
     .set({ locale: null })
     .where(inArray(user.email, [E2E_OWNER.email, E2E_FLOW_OWNER.email]));
 
+  // WhatsApp handoff (PLAN D14): a shop with a number; Arabic first.
+  const waId = await ensureTenant({
+    name: 'مركز واتساب للتظليل',
+    slug: 'e2e-wa',
+    notificationEmail: 'wa@example.com',
+  });
+  await db
+    .update(tenants)
+    .set({
+      enabledLocales: ['ar', 'en'],
+      defaultLocale: 'ar',
+      contact: { ...EMPTY_CONTACT, whatsapp: E2E_WHATSAPP },
+    })
+    .where(eq(tenants.id, waId));
+
   console.info(
-    'E2E fixture tenants ready (e2e-fresh, e2e-gallery, e2e-leads, e2e-suspend, e2e-flow).',
+    'E2E fixture tenants ready (e2e-fresh, e2e-gallery, e2e-leads, e2e-suspend, e2e-flow, e2e-wa).',
   );
 }
 
