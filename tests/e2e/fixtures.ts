@@ -3,6 +3,9 @@ import path from 'node:path';
 
 import { expect, type Page } from '@playwright/test';
 
+import { isLocale } from '@/i18n/locales';
+import { authMessages } from '@/i18n/messages/auth';
+
 export const E2E_ADMIN = { email: 'e2e-admin@example.com', password: 'e2e-admin-password-1' };
 /** Owner of the "e2e-leads" fixture tenant (tests/e2e/seed-fixtures.ts). */
 export const E2E_OWNER = { email: 'e2e-owner@example.com', password: 'e2e-owner-password-1' };
@@ -58,11 +61,14 @@ export function extractInviteLink(mail: StoredMail): string {
   return match[0];
 }
 
+/** Signs in through the form, in whatever language the sign-in page is shown. */
 export async function login(page: Page, email: string, password: string) {
   await page.goto('/login');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  const lang = await page.evaluate(() => document.documentElement.lang);
+  const copy = authMessages[isLocale(lang) ? lang : 'en'];
+  await page.getByLabel(copy.email).fill(email);
+  await page.getByLabel(copy.password).fill(password);
+  await page.getByRole('button', { name: copy.submit }).click();
 }
 
 export async function expectNotFound(page: Page, url: string) {

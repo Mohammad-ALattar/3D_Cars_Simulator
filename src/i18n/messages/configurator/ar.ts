@@ -18,12 +18,14 @@ export const ar: ConfiguratorMessages = {
     contact: { title: 'التواصل', heading: 'احصل على عرض السعر' },
     success: { title: 'تم', heading: 'تم إرسال الطلب' },
   },
+  stepsNav: 'خطوات التصميم',
   stepOf: (n: number, total: number) => `الخطوة ${n} من ${total}`,
   back: 'السابق',
   next: 'التالي',
   toSummary: 'عرض الملخص',
   toContact: 'اطلب عرض سعر',
 
+  vehicleNames: { coupe: 'كوبيه', suv: 'دفع رباعي', pickup: 'بيك أب' },
   vehicles: {
     coupe: 'كوبيه رياضية ببابين',
     suv: 'سيارة دفع رباعي بأربعة أبواب',
@@ -31,6 +33,7 @@ export const ar: ConfiguratorMessages = {
   },
   paint: {
     finish: { solid: 'سادة', metallic: 'ميتاليك', pearl: 'لؤلؤي', matte: 'مطفي' },
+    legend: 'لون الطلاء',
     custom: 'طابِق لون سيارتي',
     customHint: 'اختر أقرب لون إلى لون سيارتك.',
     customColor: 'لون مخصص',
@@ -107,6 +110,19 @@ export const ar: ConfiguratorMessages = {
     collapse: 'طي لوحة الخيارات',
   },
   summary: {
+    lines: {
+      vehicle: 'السيارة',
+      paint: 'اللون',
+      ppf: 'فيلم حماية الطلاء',
+      ppfAddons: 'إضافات فيلم الحماية',
+      tintFilm: 'فيلم التظليل',
+      service: 'خدمة',
+    },
+    customPaint: (hex: string, finish: string) => `لون مخصص ${hex} (${finish})`,
+    noPpf: 'بدون فيلم حماية',
+    shadeVlt: (vlt: number | null) =>
+      vlt === null ? 'بدون تظليل' : `نفاذ الضوء ${formatPercent('ar', vlt)}`,
+    sameAsRear: (shade: string) => `${shade} (مثل النوافذ الخلفية)`,
     services: 'أضف خدمات',
     servicesHint: 'اختياري. تُدرج في عرض السعر.',
     tier: 'المدة',

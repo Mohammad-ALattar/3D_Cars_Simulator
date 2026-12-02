@@ -62,6 +62,8 @@ const branding = {
   accent: '#14b8a6',
   radius: 0.5,
   contact: { email: null, phone: '+1 555', address: null, hours: null },
+  defaultLocale: 'en',
+  enabledLocales: ['en', 'ar'],
 };
 
 describe('staff', () => {

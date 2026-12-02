@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { FormError, FormField } from '@/components/form-field';
+import { Label } from '@/components/ui/label';
+import { LOCALE_NAMES, LOCALES } from '@/i18n/locales';
 import { Button } from '@/components/ui/button';
 import { adminCopy, commonCopy } from '@/content/admin-copy';
 import { createTenantSchema, type CreateTenantInput } from '@/lib/tenants/schemas';
@@ -33,7 +35,7 @@ export function CreateTenantForm({
     formState: { errors, isSubmitting },
   } = useForm<CreateTenantInput>({
     resolver: zodResolver(createTenantSchema),
-    defaultValues: defaults,
+    defaultValues: { defaultLocale: 'en', ...defaults },
   });
 
   const onSubmit = handleSubmit(async (values) => {
@@ -75,6 +77,21 @@ export function CreateTenantForm({
         error={errors.notificationEmail?.message}
         {...register('notificationEmail')}
       />
+      <div className="grid gap-1.5">
+        <Label htmlFor="tenant-default-locale">{adminCopy.defaultLanguage}</Label>
+        <select
+          id="tenant-default-locale"
+          className="h-9 w-fit rounded-md border border-input bg-transparent px-3 text-sm"
+          {...register('defaultLocale')}
+        >
+          {LOCALES.map((l) => (
+            <option key={l} value={l}>
+              {LOCALE_NAMES[l]}
+            </option>
+          ))}
+        </select>
+        <p className="text-xs text-muted-foreground">{adminCopy.defaultLanguageHint}</p>
+      </div>
       <Button type="submit" disabled={isSubmitting}>
         {isSubmitting ? adminCopy.creating : adminCopy.createTenant}
       </Button>

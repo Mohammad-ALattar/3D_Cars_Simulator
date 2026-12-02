@@ -1,5 +1,7 @@
 import { z } from 'zod';
 
+import { storedTextSchema } from '@/i18n/localized';
+
 import { hexColorSchema } from './domain';
 
 /** Subdomains a tenant can never claim. */
@@ -42,11 +44,12 @@ export const brandSchema = z.object({
 });
 export type Brand = z.infer<typeof brandSchema>;
 
+/** Address and hours are per locale (PLAN D6); a legacy string reads as the default locale. */
 export const contactSchema = z.object({
   email: z.email().nullable(),
   phone: z.string().max(40).nullable(),
-  address: z.string().max(300).nullable(),
-  hours: z.string().max(300).nullable(),
+  address: storedTextSchema(z.string().max(300)).nullable(),
+  hours: storedTextSchema(z.string().max(300)).nullable(),
 });
 export type Contact = z.infer<typeof contactSchema>;
 

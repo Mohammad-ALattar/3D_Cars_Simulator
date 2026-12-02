@@ -95,9 +95,9 @@ test('gallery: upload, caption, reorder and delete', async ({ page }) => {
 
   const items = page.getByTestId('gallery-list').getByRole('listitem');
   for (const [i, name] of ['First photo', 'Second photo'].entries()) {
-    await items.nth(i).getByLabel('Caption').fill(name);
+    await items.nth(i).getByLabel('Caption (English)').fill(name);
     await items.nth(i).getByRole('button', { name: 'Save' }).click();
-    await expect(items.nth(i).getByLabel('Caption')).toHaveValue(name);
+    await expect(items.nth(i).getByLabel('Caption (English)')).toHaveValue(name);
   }
 
   await page.goto(tenantUrl(SITE, '/gallery'));
@@ -107,7 +107,7 @@ test('gallery: upload, caption, reorder and delete', async ({ page }) => {
 
   await page.goto('/dashboard/settings/gallery');
   await items.first().getByRole('button', { name: 'Move down' }).click();
-  await expect(items.first().getByLabel('Caption')).toHaveValue('Second photo');
+  await expect(items.first().getByLabel('Caption (English)')).toHaveValue('Second photo');
   await page.goto(tenantUrl(SITE, '/gallery'));
   await expect(photos.first()).toHaveAccessibleName('Second photo');
 

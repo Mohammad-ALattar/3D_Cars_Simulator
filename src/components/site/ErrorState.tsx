@@ -3,10 +3,9 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { localizeHref } from '@/i18n/locales';
-import { useLocale } from '@/i18n/client';
+import { useLocale, useMessages } from '@/i18n/client';
 
 import { commonMessages } from '@/i18n/messages/common';
-import { useMessages } from '@/i18n/client';
 import { cn } from '@/lib/utils';
 
 /** Body of every error.tsx: message, retry, link home. `studio` = dark public surfaces. */

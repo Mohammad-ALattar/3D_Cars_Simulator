@@ -1,4 +1,10 @@
+import { plural } from '@/i18n/format';
+
 import { type SettingsMessages } from './en';
+
+/** "Photo" after a number: Arabic picks the form by count (2: dual, 3–10: plural, else singular). */
+const photos = (n: number) =>
+  plural('ar', n, { one: 'صورة', two: 'صورتين', few: 'صور', many: 'صورة', other: 'صورة' });
 
 export const ar: SettingsMessages = {
   nav: { branding: 'الهوية', catalog: 'الكتالوج', gallery: 'المعرض' },
@@ -31,6 +37,12 @@ export const ar: SettingsMessages = {
     lowContrast: (ratio: string) =>
       `تباين هذا اللون ${ratio}:1 فقط على الخلفية الداكنة. تبقى نصوص الأزرار مقروءة، وتستخدم النصوص بلونك الدرجة الأفتح الظاهرة هنا.`,
     textShade: 'درجة النص',
+    inLanguage: (field: string, language: string) => `${field} (${language})`,
+    languages: 'لغات الموقع',
+    languagesHint:
+      'اللغات التي يُعرض بها موقعك. يرى الزائر لغة متصفحه إذا كانت مفعّلة، وإلا فاللغة الافتراضية.',
+    defaultLanguage: 'اللغة الافتراضية',
+    offered: 'مفعّلة',
   },
   ownerOnly: 'يمكن لمالك المتجر فقط تغيير الهوية والكتالوج. اطلب التغييرات من المالك.',
   catalog: {
@@ -63,8 +75,8 @@ export const ar: SettingsMessages = {
   gallery: {
     title: 'المعرض',
     intro: (max: number) =>
-      `صور أعمالك تظهر على موقعك. حتى ${max} صورة، بحد أقصى 8 ميغابايت لكل صورة.`,
-    count: (n: number, max: number) => `${n} من ${max} صورة`,
+      `صور أعمالك تظهر على موقعك. حتى ${max} ${photos(max)}، بحد أقصى 8 ميغابايت لكل صورة.`,
+    count: (n: number, max: number) => `${n} من ${max} ${photos(max)}`,
     add: 'إضافة صور',
     uploading: (done: number, total: number) => `جارٍ رفع ${done} من ${total}…`,
     empty: 'لا توجد صور بعد. يخفي موقعك المعرض حتى تضيف صورة.',

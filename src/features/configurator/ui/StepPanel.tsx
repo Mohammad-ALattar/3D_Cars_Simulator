@@ -35,7 +35,7 @@ export function Progress() {
   const setStep = useConfigurator((s) => s.setStep);
   const current = PROGRESS_STEPS.indexOf(step as (typeof PROGRESS_STEPS)[number]);
   return (
-    <nav aria-label="Configurator steps">
+    <nav aria-label={configuratorCopy.stepsNav}>
       <ol className="flex gap-1">
         {PROGRESS_STEPS.map((s, i) => {
           const done = current === -1 || i < current;

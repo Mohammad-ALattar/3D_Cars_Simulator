@@ -292,7 +292,10 @@ domains        + verification jsonb (Vercel's records), lastCheckedAt
 
 - `localized(text, locale, tenantDefault)`: the requested locale, else the tenant default, else the first non-empty value.
 - Stored plain strings are migrated to `{ [tenantDefault]: value }`, and the schemas accept them during the transition.
-- Platform catalog defaults (`src/features/catalog/defaults.ts`) ship English and Arabic.
+- Platform catalog defaults ship English (`src/features/catalog/defaults.ts`) and Arabic (`defaults-text.ts`); untranslated items fall back to English.
+- Catalog specs are a list per locale (`{ en: [...], ar: [...] }`); the dashboard edits one language at a time and doesn't store a list equal to that language's default.
+- Service tiers (`1 year`, …) are not translated yet: the configuration stores the tier label itself (URL, leads). Translating them needs stable tier ids first (open item).
+- The proxy reads a tenant's languages through a bounded cache (60 s; unknown slugs 5 min; a miss budget per second), so a language change shows on the site within a minute.
 
 - `configuration` is validated with the same zod schema as the client before insert.
 - Every dashboard query is scoped by the session's `tenantId` (one helper `requireTenant()`; no raw queries without it). Admin routes use `requireSuperAdmin()`. Suspended tenants: the site shows an "unavailable" page and the lead action rejects.
@@ -418,6 +421,11 @@ One feature branch per step, committed and pushed per step. Review checkpoints c
 | 14 | Custom domains | Vercel client tests; bounded cache + unknown-host rate limit tests; unverified domains never route |
 | 15 | Acceptance: budgets re-measured in both locales (median of 5) and recorded here | All checks above pass |
 
+- Step 8 (CSP enforcing), found by checking a production build (the dev policy allows inline styles and `eval`, so e2e can't see these):
+  - The 3D mesh decoder compiles WebAssembly: `'wasm-unsafe-eval'` (WebAssembly only, not `eval`). Without it the models don't load.
+  - vaul (mobile sheet) injects a stylesheet that can't carry a nonce: allowed by its exact hash; a unit test recomputes it from the installed vaul.
+  - zod probes `new Function` on first parse (a violation report on every page): jitless mode, set from the root client provider. Cost: ≈ 21–30 KB decoded JS per page (zod core); routes stay within the JS budget (baseline updated).
+  - Every 404 renders per request (public catch-all, app-tree catch-alls). Next's static `/_not-found` is only reached by asset-like URLs that skip the proxy; it shows without its scripts.
 - ✅ `prefers-reduced-motion` respected in both locales. Snapshot attached to the lead email. Arabic pages are fully RTL, and keyboard order follows the visual order.
 
 ## 12. Open questions

@@ -29,6 +29,12 @@ export const en = {
     lowContrast: (ratio: string) =>
       `This colour has only ${ratio}:1 contrast on the dark background. Buttons keep readable labels, and text in your colour uses the lighter shade shown here.`,
     textShade: 'Text shade',
+    inLanguage: (field: string, language: string) => `${field} (${language})`,
+    languages: 'Site languages',
+    languagesHint:
+      'The languages your site is offered in. Visitors get their browser language when it is on, otherwise the default.',
+    defaultLanguage: 'Default language',
+    offered: 'Offered',
   },
   ownerOnly: 'Only the shop owner can change branding and the catalog. Ask your owner for changes.',
   catalog: {

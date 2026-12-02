@@ -130,14 +130,14 @@ describe('finalize', () => {
     const tenantId = await makeTenant();
     const key = await upload(tenantId, await photo());
     const result = await finalizeGalleryUpload(tenantId, key, {
-      caption: ' Red coupe ',
+      caption: { en: ' Red coupe ' },
       vehicle: 'coupe',
     });
     if (!result.ok) throw new Error(result.code);
     expect(result.image).toMatchObject({
       width: 1600,
       height: 800,
-      caption: 'Red coupe',
+      caption: { en: 'Red coupe' },
       sortOrder: 0,
     });
     expect(await storage.get(key)).toBeNull();

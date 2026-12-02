@@ -17,12 +17,14 @@ export const en = {
     contact: { title: 'Contact', heading: 'Get your quote' },
     success: { title: 'Done', heading: 'Request sent' },
   },
+  stepsNav: 'Configurator steps',
   stepOf: (n: number, total: number) => `Step ${n} of ${total}`,
   back: 'Back',
   next: 'Next',
   toSummary: 'See summary',
   toContact: 'Get a quote',
 
+  vehicleNames: { coupe: 'Coupe', suv: 'SUV', pickup: 'Pickup' } as Record<string, string>,
   vehicles: {
     coupe: 'Two-door sports coupe',
     suv: 'Four-door off-road SUV',
@@ -30,6 +32,7 @@ export const en = {
   } as Record<string, string>,
   paint: {
     finish: { solid: 'Solid', metallic: 'Metallic', pearl: 'Pearl', matte: 'Matte' },
+    legend: 'Paint colour',
     custom: 'Match my car',
     customHint: 'Pick the closest colour to your car.',
     customColor: 'Custom colour',
@@ -107,6 +110,19 @@ export const en = {
     collapse: 'Collapse options panel',
   },
   summary: {
+    lines: {
+      vehicle: 'Vehicle',
+      paint: 'Paint',
+      ppf: 'Paint protection film',
+      ppfAddons: 'PPF add-ons',
+      tintFilm: 'Window film',
+      service: 'Service',
+    },
+    customPaint: (hex: string, finish: string) => `Custom ${hex} (${finish})`,
+    noPpf: 'No PPF',
+    shadeVlt: (vlt: number | null) =>
+      vlt === null ? 'No tint' : `${formatPercent('en', vlt)} VLT`,
+    sameAsRear: (shade: string) => `${shade} (same as rear)`,
     services: 'Add services',
     servicesHint: 'Optional. Listed in your quote.',
     tier: 'Duration',

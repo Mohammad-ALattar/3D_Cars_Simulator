@@ -1,5 +1,13 @@
-import { DEFAULT_CATALOG } from './defaults';
-import { catalogOverridesSchema, mergeCatalog, type CatalogOverrides } from './overrides';
+import { DEFAULT_LOCALE, type Locale } from '@/i18n/locales';
+
+import { defaultCatalog } from './defaults-text';
+import {
+  catalogOverridesSchema,
+  mergeCatalog,
+  type CatalogLocale,
+  type CatalogOverrides,
+  type StoredSpecs,
+} from './overrides';
 import { type Spec, type TenantCatalog } from './types';
 
 /**
@@ -44,7 +52,7 @@ function itemsOf(c: TenantCatalog, section: CatalogSection): Item[] {
   }
 }
 
-type Entry = { id: string; enabled?: boolean; specs?: Spec[]; [k: string]: unknown };
+type Entry = { id: string; enabled?: boolean; specs?: StoredSpecs; [k: string]: unknown };
 
 function entriesOf(o: CatalogOverrides, section: CatalogSection): Entry[] {
   switch (section) {
@@ -107,15 +115,17 @@ export type EditResult =
 /**
  * Sets an item's enabled flag and/or specs (`patch`), or resets it to the platform default
  * (`patch = null`). Values equal to the default are not stored. Other override fields of the
- * item (e.g. a renamed paint) are kept.
+ * item (e.g. a renamed paint) are kept. Specs are edited in one locale (`at.locale`); the other
+ * locales' lists are kept, and a legacy single list becomes the tenant default's.
  */
 export function editCatalogItem(
   overrides: CatalogOverrides,
   section: CatalogSection,
   id: string,
   patch: ItemPatch | null,
+  at: CatalogLocale = { locale: DEFAULT_LOCALE, fallback: DEFAULT_LOCALE },
 ): EditResult {
-  const defaults = itemsOf(DEFAULT_CATALOG, section).find((d) => d.id === id);
+  const defaults = itemsOf(defaultCatalog(at.locale), section).find((d) => d.id === id);
   const existing = entriesOf(overrides, section);
   const current = existing.find((e) => e.id === id);
   if (!defaults && !current) return { ok: false, code: 'unknown_item' };
@@ -131,8 +141,13 @@ export function editCatalogItem(
       else entry.enabled = patch.enabled;
     }
     if (patch.specs !== undefined) {
-      if (defaults && sameSpecs(patch.specs, defaults.specs)) delete entry.specs;
-      else entry.specs = patch.specs;
+      const perLocale: Partial<Record<Locale, Spec[]>> = Array.isArray(entry.specs)
+        ? { [at.fallback]: entry.specs }
+        : { ...(entry.specs ?? {}) };
+      if (defaults && sameSpecs(patch.specs, defaults.specs)) delete perLocale[at.locale];
+      else perLocale[at.locale] = patch.specs;
+      if (Object.keys(perLocale).length > 0) entry.specs = perLocale;
+      else delete entry.specs;
     }
     if (defaults && Object.keys(entry).length === 1) entry = null; // only the id left
   }
@@ -141,7 +156,7 @@ export function editCatalogItem(
   const next = withEntries(overrides, section, entry ? [...others, entry] : others);
   const parsed = catalogOverridesSchema.safeParse(next);
   if (!parsed.success) return { ok: false, code: 'invalid' };
-  const catalog = mergeCatalog(parsed.data);
+  const catalog = mergeCatalog(parsed.data, at);
 
   // The configurator needs at least one vehicle and one paint.
   if (section === 'vehicles' && !catalog.vehicles.some((v) => v.enabled)) {

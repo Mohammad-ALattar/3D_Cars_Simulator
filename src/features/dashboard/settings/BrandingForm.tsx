@@ -13,6 +13,8 @@ import { Label } from '@/components/ui/label';
 import { type Contact } from '@/config/tenant';
 import { settingsMessages } from '@/i18n/messages/settings';
 import { useMessages } from '@/i18n/client';
+import { toLocalizedText } from '@/i18n/localized';
+import { dirOf, LOCALE_NAMES, LOCALES, type Locale } from '@/i18n/locales';
 import { ACCEPTED_MIME_TYPES } from '@/lib/storage/limits';
 import {
   accentTextOnDark,
@@ -34,6 +36,8 @@ export interface BrandingValues {
   accent: string;
   radius: number;
   contact: Contact;
+  defaultLocale: Locale;
+  enabledLocales: Locale[];
 }
 
 /** Settings → Branding with a live preview themed exactly like the tenant site. */
@@ -44,12 +48,18 @@ export function BrandingForm({ initial }: { initial: BrandingValues }) {
     accent: useId(),
     accentHex: useId(),
     radius: useId(),
-    address: useId(),
-    hours: useId(),
+    contact: useId(),
+    defaultLocale: useId(),
   };
   const [accent, setAccent] = useState(initial.accent);
   const [radius, setRadius] = useState(initial.radius);
-  const [contact, setContact] = useState(initial.contact);
+  const [contact, setContact] = useState<Contact>({
+    ...initial.contact,
+    address: toLocalizedText(initial.contact.address ?? {}, initial.defaultLocale),
+    hours: toLocalizedText(initial.contact.hours ?? {}, initial.defaultLocale),
+  });
+  const [defaultLocale, setDefaultLocale] = useState(initial.defaultLocale);
+  const [enabledLocales, setEnabledLocales] = useState(initial.enabledLocales);
   const [logoUrl, setLogoUrl] = useState(initial.logoUrl);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
   const [saving, startSave] = useTransition();
@@ -66,13 +76,30 @@ export function BrandingForm({ initial }: { initial: BrandingValues }) {
   const uiRatio = contrastRatio(validAccent, DARK_TEXT_SURFACE);
   const textShade = accentTextOnDark(validAccent);
 
-  const setField = (key: keyof Contact, value: string) =>
+  const setField = (key: 'email' | 'phone', value: string) =>
     setContact((c) => ({ ...c, [key]: value.trim() === '' ? null : value }));
+  const setText = (key: 'address' | 'hours', locale: Locale, value: string) =>
+    setContact((c) => ({
+      ...c,
+      [key]: { ...toLocalizedText(c[key] ?? {}, defaultLocale), [locale]: value },
+    }));
+  const toggleLocale = (locale: Locale, on: boolean) => {
+    const next = LOCALES.filter((l) => (l === locale ? on : enabledLocales.includes(l)));
+    if (next.length === 0) return; // at least one language
+    setEnabledLocales(next);
+    if (!next.includes(defaultLocale) && next[0]) setDefaultLocale(next[0]);
+  };
 
   const save = () => {
     setStatus(null);
     startSave(async () => {
-      const result = await updateBrandingAction({ accent: validAccent, radius, contact });
+      const result = await updateBrandingAction({
+        accent: validAccent,
+        radius,
+        contact,
+        defaultLocale,
+        enabledLocales,
+      });
       setStatus(
         result.ok
           ? { kind: 'ok', text: settingsCopy.saved }
@@ -224,29 +251,60 @@ export function BrandingForm({ initial }: { initial: BrandingValues }) {
             maxLength={40}
             onChange={(e) => setField('phone', e.target.value)}
           />
-          <div className="grid gap-1.5">
-            <Label htmlFor={ids.address}>{copy.address}</Label>
-            <textarea
-              id={ids.address}
-              rows={2}
-              maxLength={300}
-              value={contact.address ?? ''}
-              onChange={(e) => setField('address', e.target.value)}
-              className="rounded-md border border-input px-3 py-2 text-sm"
-            />
-          </div>
-          <div className="grid gap-1.5">
-            <Label htmlFor={ids.hours}>{copy.hours}</Label>
-            <textarea
-              id={ids.hours}
-              rows={2}
-              maxLength={300}
-              value={contact.hours ?? ''}
-              onChange={(e) => setField('hours', e.target.value)}
-              className="rounded-md border border-input px-3 py-2 text-sm"
-            />
-          </div>
+          {(['address', 'hours'] as const).flatMap((key) =>
+            enabledLocales.map((locale) => {
+              const id = `${ids.contact}-${key}-${locale}`;
+              const value = contact[key];
+              return (
+                <div key={id} className="grid gap-1.5">
+                  <Label htmlFor={id}>{copy.inLanguage(copy[key], LOCALE_NAMES[locale])}</Label>
+                  <textarea
+                    id={id}
+                    rows={2}
+                    maxLength={300}
+                    lang={locale}
+                    dir={dirOf(locale)}
+                    value={typeof value === 'string' ? value : (value?.[locale] ?? '')}
+                    onChange={(e) => setText(key, locale, e.target.value)}
+                    className="rounded-md border border-input px-3 py-2 text-sm"
+                  />
+                </div>
+              );
+            }),
+          )}
           <p className="text-xs text-muted-foreground">{copy.contactHint}</p>
+        </fieldset>
+
+        <fieldset className="grid gap-3" data-testid="site-languages">
+          <legend className="text-sm font-medium">{copy.languages}</legend>
+          <p className="text-xs text-muted-foreground">{copy.languagesHint}</p>
+          <div className="flex flex-wrap gap-4">
+            {LOCALES.map((locale) => (
+              <label key={locale} className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={enabledLocales.includes(locale)}
+                  onChange={(e) => toggleLocale(locale, e.target.checked)}
+                />
+                <span lang={locale}>{LOCALE_NAMES[locale]}</span>
+              </label>
+            ))}
+          </div>
+          <div className="grid w-fit gap-1.5">
+            <Label htmlFor={ids.defaultLocale}>{copy.defaultLanguage}</Label>
+            <select
+              id={ids.defaultLocale}
+              value={defaultLocale}
+              onChange={(e) => setDefaultLocale(e.target.value as Locale)}
+              className="h-9 rounded-md border border-input bg-transparent px-3 text-sm"
+            >
+              {enabledLocales.map((locale) => (
+                <option key={locale} value={locale}>
+                  {LOCALE_NAMES[locale]}
+                </option>
+              ))}
+            </select>
+          </div>
         </fieldset>
 
         {status && (
