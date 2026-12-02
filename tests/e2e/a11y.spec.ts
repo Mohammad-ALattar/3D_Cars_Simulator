@@ -1,14 +1,16 @@
-import { expect, test } from '@playwright/test';
-
 import { tenantUrl } from './fixtures';
+import { expect, test } from './i18n-fixture';
 
-/** Keyboard paths on the public sites (PLAN §7: full keyboard support, visible focus). */
+/**
+ * Keyboard paths on the public sites (PLAN §7: full keyboard support, visible focus). Runs in
+ * both locales (playwright.config.ts projects).
+ */
 test.describe('keyboard', () => {
-  test('the skip link is the first stop and moves focus past the header', async ({ page }) => {
+  test('the skip link is the first stop and moves focus past the header', async ({ page, m }) => {
     for (const url of ['/', tenantUrl('demo')]) {
       await page.goto(url);
       await page.keyboard.press('Tab');
-      const skip = page.getByRole('link', { name: 'Skip to content' });
+      const skip = page.getByRole('link', { name: m.common.skipToContent });
       await expect(skip).toBeFocused();
       await expect(skip).toBeVisible();
       await page.keyboard.press('Enter');
@@ -29,31 +31,44 @@ test.describe('keyboard', () => {
 
   test('mini configurator: paint and tint are radio groups driven by arrow keys', async ({
     page,
+    m,
+    nextKey,
   }) => {
     await page.goto(tenantUrl('demo'));
-    const paints = page.getByRole('group', { name: 'Paint' }).getByRole('radio');
+    const paints = page
+      .getByRole('group', { name: m.marketing.miniConfigurator.paint })
+      .getByRole('radio');
     await paints.first().focus();
     await expect(paints.first()).toBeChecked();
-    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press(nextKey);
     await expect(paints.nth(1)).toBeChecked();
     await expect(paints.nth(1)).toBeFocused();
-    const tint = page.getByRole('group', { name: 'Window tint' }).getByRole('radio');
+    const tint = page
+      .getByRole('group', { name: m.marketing.miniConfigurator.tint })
+      .getByRole('radio');
     await tint.first().focus();
-    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press(nextKey);
     await expect(tint.nth(1)).toBeChecked();
     await expect(page.getByTestId('mini-continue')).toHaveAttribute('href', /paint=/);
   });
 
-  test('mobile menu opens and closes from the keyboard', async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  test('mobile menu opens and closes from the keyboard', async ({ browser, m, lang }) => {
+    const context = await browser.newContext({
+      viewport: { width: 390, height: 844 },
+      locale: lang === 'ar' ? 'ar-SA' : 'en-US',
+    });
     const page = await context.newPage();
     await page.goto(tenantUrl('demo'));
     const menu = page.getByRole('banner').locator('summary');
     await menu.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Services' })).toBeVisible();
+    await expect(
+      page.getByRole('banner').getByRole('link', { name: m.site.nav.services }),
+    ).toBeVisible();
     await page.keyboard.press('Enter');
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Services' })).toBeHidden();
+    await expect(
+      page.getByRole('banner').getByRole('link', { name: m.site.nav.services }),
+    ).toBeHidden();
     await context.close();
   });
 });

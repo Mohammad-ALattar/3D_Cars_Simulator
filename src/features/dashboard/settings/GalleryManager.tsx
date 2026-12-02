@@ -7,10 +7,13 @@ import {
   finalizeGalleryAction,
   reorderGalleryAction,
   updateGalleryImageAction,
-} from '@/app/(dashboard)/dashboard/(app)/settings/actions';
+} from '@/app/(app)/(dashboard)/dashboard/(app)/settings/actions';
 import { Button } from '@/components/ui/button';
 import { VEHICLE_IDS, type VehicleId } from '@/config/domain';
-import { settingsCopy } from '@/content/copy';
+import { settingsMessages } from '@/i18n/messages/settings';
+import { useMessages } from '@/i18n/client';
+import { toLocalizedText, type LocalizedText } from '@/i18n/localized';
+import { dirOf, LOCALE_NAMES, type Locale } from '@/i18n/locales';
 import { VEHICLES } from '@/features/vehicles';
 import { ACCEPTED_MIME_TYPES } from '@/lib/storage/limits';
 
@@ -19,7 +22,7 @@ import { uploadToStorage } from './upload';
 export interface GalleryRow {
   id: string;
   thumbUrl: string;
-  caption: string | null;
+  caption: LocalizedText | null;
   vehicle: VehicleId | null;
 }
 
@@ -27,7 +30,20 @@ export interface GalleryRow {
  * Settings → Gallery: upload (presigned PUT + finalize, one file at a time), caption and vehicle
  * tag, reorder with buttons (keyboard-accessible), delete with confirmation.
  */
-export function GalleryManager({ images, max }: { images: GalleryRow[]; max: number }) {
+export function GalleryManager({
+  images,
+  max,
+  locales,
+  vehicleNames,
+}: {
+  images: GalleryRow[];
+  max: number;
+  /** The site's languages: one caption field each. */
+  locales: readonly Locale[];
+  /** Vehicle names in the dashboard language. */
+  vehicleNames: Record<string, string>;
+}) {
+  const settingsCopy = useMessages(settingsMessages);
   const copy = settingsCopy.gallery;
   const fileInput = useRef<HTMLInputElement>(null);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
@@ -99,6 +115,8 @@ export function GalleryManager({ images, max }: { images: GalleryRow[]; max: num
         <ol className="grid gap-3" data-testid="gallery-list">
           {images.map((img, i) => (
             <GalleryItem
+              locales={locales}
+              vehicleNames={vehicleNames}
               key={img.id}
               image={img}
               first={i === 0}
@@ -115,22 +133,30 @@ export function GalleryManager({ images, max }: { images: GalleryRow[]; max: num
 
 function GalleryItem({
   image,
+  locales,
+  vehicleNames,
   first,
   last,
   busy,
   onMove,
 }: {
   image: GalleryRow;
+  locales: readonly Locale[];
+  vehicleNames: Record<string, string>;
   first: boolean;
   last: boolean;
   busy: boolean;
   onMove: (delta: number) => void;
 }) {
+  const settingsCopy = useMessages(settingsMessages);
   const copy = settingsCopy.gallery;
-  const [caption, setCaption] = useState(image.caption ?? '');
+  const [caption, setCaption] = useState<LocalizedText>(image.caption ?? {});
   const [vehicle, setVehicle] = useState<VehicleId | ''>(image.vehicle ?? '');
   const [pending, startTransition] = useTransition();
-  const dirty = caption !== (image.caption ?? '') || vehicle !== (image.vehicle ?? '');
+  const cleaned = toLocalizedText(caption, locales[0] ?? 'en');
+  const dirty =
+    JSON.stringify(cleaned) !== JSON.stringify(toLocalizedText(image.caption ?? {}, 'en')) ||
+    vehicle !== (image.vehicle ?? '');
 
   return (
     <li className="grid gap-3 rounded-lg border p-3 sm:grid-cols-[8rem_1fr_auto] sm:items-center">
@@ -143,21 +169,27 @@ function GalleryItem({
           startTransition(async () => {
             await updateGalleryImageAction({
               id: image.id,
-              caption: caption || null,
+              caption: Object.keys(cleaned).length > 0 ? cleaned : null,
               vehicle: vehicle || null,
             });
           });
         }}
       >
-        <label className="grid gap-1 text-xs">
-          {copy.caption}
-          <input
-            value={caption}
-            maxLength={140}
-            onChange={(e) => setCaption(e.target.value)}
-            className="h-9 w-56 rounded-md border border-input px-2 text-sm"
-          />
-        </label>
+        {locales.map((locale) => (
+          <label key={locale} className="grid gap-1 text-xs">
+            {locales.length > 1
+              ? settingsCopy.branding.inLanguage(copy.caption, LOCALE_NAMES[locale])
+              : copy.caption}
+            <input
+              value={caption[locale] ?? ''}
+              maxLength={140}
+              lang={locale}
+              dir={dirOf(locale)}
+              onChange={(e) => setCaption((c) => ({ ...c, [locale]: e.target.value }))}
+              className="h-9 w-56 rounded-md border border-input px-2 text-sm"
+            />
+          </label>
+        ))}
         <label className="grid gap-1 text-xs">
           {copy.vehicle}
           <select
@@ -168,7 +200,7 @@ function GalleryItem({
             <option value="">{copy.noVehicle}</option>
             {VEHICLE_IDS.map((v) => (
               <option key={v} value={v}>
-                {VEHICLES[v].label}
+                {vehicleNames[v] ?? VEHICLES[v].label}
               </option>
             ))}
           </select>

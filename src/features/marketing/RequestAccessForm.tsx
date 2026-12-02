@@ -6,7 +6,8 @@ import { useForm } from 'react-hook-form';
 
 import { FormField } from '@/components/form-field';
 import { Label } from '@/components/ui/label';
-import { marketingCopy } from '@/content/copy';
+import { marketingMessages } from '@/i18n/messages/marketing';
+import { useMessages } from '@/i18n/client';
 import { Turnstile, type TurnstileHandle, type Verification } from '@/components/turnstile';
 import { requestAccess } from '@/lib/platform-leads/actions';
 import { useNearViewport } from '@/lib/webgl-slot';
@@ -18,7 +19,9 @@ import {
 
 /** "Request access" (platform): validated client-side and again in the server action. */
 export function RequestAccessForm({ turnstileSiteKey }: { turnstileSiteKey: string }) {
+  const marketingCopy = useMessages(marketingMessages);
   const copy = marketingCopy.requestAccess;
+  const fieldError = (m?: string) => (m ? (copy.validation[m] ?? copy.errors.invalid) : undefined);
   const messageId = useId();
   const turnstile = useRef<TurnstileHandle>(null);
   const [verification, setVerification] = useState<Verification>({
@@ -83,21 +86,22 @@ export function RequestAccessForm({ turnstileSiteKey }: { turnstileSiteKey: stri
       <FormField
         label={copy.company}
         autoComplete="organization"
-        error={errors.company?.message}
+        error={fieldError(errors.company?.message)}
         {...register('company')}
       />
       <FormField
         label={copy.name}
         autoComplete="name"
-        error={errors.name?.message}
+        error={fieldError(errors.name?.message)}
         {...register('name')}
       />
       <div className="sm:col-span-2">
         <FormField
           label={copy.email}
           type="email"
+          dir="ltr"
           autoComplete="email"
-          error={errors.email?.message}
+          error={fieldError(errors.email?.message)}
           {...register('email')}
         />
       </div>
@@ -111,7 +115,7 @@ export function RequestAccessForm({ turnstileSiteKey }: { turnstileSiteKey: stri
         />
       </div>
       {/* Honeypot: hidden from people and assistive tech. */}
-      <div aria-hidden className="absolute -left-[9999px]">
+      <div aria-hidden className="absolute -start-[9999px]">
         <input type="text" tabIndex={-1} autoComplete="off" {...register('website')} />
       </div>
       <div className="sm:col-span-2">

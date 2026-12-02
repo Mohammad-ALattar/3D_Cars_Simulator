@@ -9,7 +9,9 @@
 
 @theme inline {
   --font-heading: var(--font-sans);
-  --font-display: var(--font-orbitron), var(--font-sans);
+  --font-display:
+    var(--font-orbitron), var(--font-arabic-display), var(--font-geist), var(--font-arabic),
+    ui-sans-serif, system-ui, sans-serif;
   --font-sans: var(--font-sans);
   /* Night Studio (PLAN §7): the car is the only bright object. */
   --color-studio: var(--studio-bg);
@@ -219,6 +221,15 @@
     @apply bg-background text-foreground;
   }
   html {
+    /* Latin faces first: Arabic glyphs fall through to the Arabic faces (src/app/[locale]/layout.tsx). */
+    --font-sans: var(--font-geist), var(--font-arabic), ui-sans-serif, system-ui, sans-serif;
     @apply font-sans;
+  }
+  /* Arabic is cursive: letter-spacing breaks its joins. Taller lines for its stacked marks. */
+  :lang(ar) [class*='tracking-'] {
+    letter-spacing: normal;
+  }
+  html:lang(ar) body {
+    line-height: 1.7;
   }
 }

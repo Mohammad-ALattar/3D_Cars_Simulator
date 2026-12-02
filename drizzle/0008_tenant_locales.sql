@@ -1,0 +1,3 @@
+ALTER TABLE "tenants" ADD COLUMN "default_locale" text DEFAULT 'en' NOT NULL;--> statement-breakpoint
+ALTER TABLE "tenants" ADD COLUMN "enabled_locales" text[] DEFAULT '{en,ar}'::text[] NOT NULL;--> statement-breakpoint
+ALTER TABLE "tenants" ADD CONSTRAINT "tenants_locales_valid" CHECK ("tenants"."enabled_locales" <@ '{en,ar}'::text[] and cardinality("tenants"."enabled_locales") > 0 and "tenants"."default_locale" = any("tenants"."enabled_locales"));

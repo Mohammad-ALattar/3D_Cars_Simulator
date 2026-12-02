@@ -4,7 +4,8 @@ import { cache } from 'react';
 
 import { env } from '@/env';
 import { getTenantBySlug } from '@/lib/tenancy/queries';
-import { tenantSiteUrl } from '@/lib/urls';
+import { type Locale } from '@/i18n/locales';
+import { tenantPageUrl } from '@/lib/urls';
 
 /** The demo tenant (DEMO_TENANT_SLUG), only when it exists and is active. */
 export const getDemoTenant = cache(async () => {
@@ -14,7 +15,7 @@ export const getDemoTenant = cache(async () => {
 });
 
 /** Absolute /configure URL on the demo tenant, or null when there is no usable demo. */
-export async function demoConfigureUrl(): Promise<string | null> {
+export async function demoConfigureUrl(locale: Locale): Promise<string | null> {
   const tenant = await getDemoTenant();
-  return tenant ? `${tenantSiteUrl(tenant.slug)}/configure` : null;
+  return tenant ? tenantPageUrl(tenant.slug, locale, '/configure') : null;
 }

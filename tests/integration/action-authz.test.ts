@@ -78,13 +78,14 @@ vi.mock('@/lib/turnstile', () => ({
 }));
 vi.mock('@/lib/email', () => ({ sendEmail: async () => ({ ok: true }) }));
 
-const admin = await import('@/app/(admin)/admin/tenants/actions');
-const leadActions = await import('@/app/(dashboard)/dashboard/(app)/leads/actions');
-const settings = await import('@/app/(dashboard)/dashboard/(app)/settings/actions');
-const selectTenant = await import('@/app/(dashboard)/dashboard/select-tenant/actions');
-const invite = await import('@/app/invite/[token]/actions');
+const admin = await import('@/app/(app)/(admin)/admin/tenants/actions');
+const leadActions = await import('@/app/(app)/(dashboard)/dashboard/(app)/leads/actions');
+const settings = await import('@/app/(app)/(dashboard)/dashboard/(app)/settings/actions');
+const selectTenant = await import('@/app/(app)/(dashboard)/dashboard/select-tenant/actions');
+const invite = await import('@/app/(app)/invite/[token]/actions');
 const publicLeads = await import('@/lib/leads/actions');
 const access = await import('@/lib/platform-leads/actions');
+const appLocale = await import('@/lib/app-locale/actions');
 
 // ---------------------------------------------------------------------------------------------
 // Fixtures: tenants A (the session's) and B (another shop), each with a lead and a gallery image.
@@ -203,6 +204,8 @@ const branding = {
   accent: '#14b8a6',
   radius: 0.5,
   contact: { email: null, phone: '+1 555', address: null, hours: null },
+  defaultLocale: 'en',
+  enabledLocales: ['en', 'ar'],
 };
 
 const MATRIX: Record<string, Entry> = {
@@ -308,6 +311,15 @@ const MATRIX: Record<string, Entry> = {
     },
     call: () => publicLeads.submitLead({}),
   },
+  // Dashboard language (any signed-in user; only their own row)
+  'lib/app-locale#setAppLocaleAction': {
+    access: { kind: 'signedIn' },
+    call: () => appLocale.setAppLocaleAction('ar'),
+  },
+  'lib/app-locale#syncAppLocaleAction': {
+    access: { kind: 'signedIn' },
+    call: () => appLocale.syncAppLocaleAction(),
+  },
   'lib/platform-leads#requestAccess': {
     access: { kind: 'public', why: 'request-access form; rate-limited' },
     call: () => access.requestAccess({}),
@@ -318,13 +330,14 @@ const MATRIX: Record<string, Entry> = {
 
 const ROOT = join(__dirname, '..', '..');
 const ACTION_FILES: Record<string, string> = {
-  'src/app/(admin)/admin/tenants/actions.ts': 'admin/tenants',
-  'src/app/(dashboard)/dashboard/(app)/leads/actions.ts': 'dashboard/leads',
-  'src/app/(dashboard)/dashboard/(app)/settings/actions.ts': 'dashboard/settings',
-  'src/app/(dashboard)/dashboard/select-tenant/actions.ts': 'dashboard/select-tenant',
-  'src/app/invite/[token]/actions.ts': 'invite',
+  'src/app/(app)/(admin)/admin/tenants/actions.ts': 'admin/tenants',
+  'src/app/(app)/(dashboard)/dashboard/(app)/leads/actions.ts': 'dashboard/leads',
+  'src/app/(app)/(dashboard)/dashboard/(app)/settings/actions.ts': 'dashboard/settings',
+  'src/app/(app)/(dashboard)/dashboard/select-tenant/actions.ts': 'dashboard/select-tenant',
+  'src/app/(app)/invite/[token]/actions.ts': 'invite',
   'src/lib/leads/actions.ts': 'lib/leads',
   'src/lib/platform-leads/actions.ts': 'lib/platform-leads',
+  'src/lib/app-locale/actions.ts': 'lib/app-locale',
 };
 
 function* files(dir: string): Generator<string> {

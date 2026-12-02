@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildCsp, createNonce, CSP_REPORT_PATH, securityHeaders } from '@/lib/security/csp';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+
+import {
+  buildCsp,
+  createNonce,
+  CSP_REPORT_PATH,
+  securityHeaders,
+  VAUL_STYLE_HASHES,
+} from '@/lib/security/csp';
 
 const directives = (csp: string) =>
   Object.fromEntries(
@@ -16,9 +26,11 @@ describe('buildCsp', () => {
   it('production: nonce + strict-dynamic scripts, nonce styles, no eval, locked-down defaults', () => {
     const d = directives(buildCsp(base));
     expect(d['script-src']).toBe(
-      "'self' 'nonce-abc123' 'strict-dynamic' https://challenges.cloudflare.com",
+      "'self' 'nonce-abc123' 'strict-dynamic' 'wasm-unsafe-eval' https://challenges.cloudflare.com",
     );
-    expect(d['style-src']).toBe("'self' 'nonce-abc123'");
+    expect(d['style-src']).toBe(
+      `'self' 'nonce-abc123' ${VAUL_STYLE_HASHES.map((h) => `'${h}'`).join(' ')}`,
+    );
     expect(d['style-src-attr']).toBe("'unsafe-inline'");
     expect(d['object-src']).toBe("'none'");
     expect(d['base-uri']).toBe("'self'");
@@ -27,7 +39,7 @@ describe('buildCsp', () => {
     expect(d['worker-src']).toBe("'self' blob:");
     expect(d['report-uri']).toBe(CSP_REPORT_PATH);
     expect('upgrade-insecure-requests' in d).toBe(true);
-    expect(buildCsp(base)).not.toContain('unsafe-eval');
+    expect(buildCsp(base)).not.toContain("'unsafe-eval'");
   });
 
   it("development: 'unsafe-eval' for React tooling, inline styles without a nonce, websockets", () => {
@@ -78,5 +90,20 @@ describe('securityHeaders', () => {
     expect(h['Referrer-Policy']).toBe('strict-origin-when-cross-origin');
     expect(h['Permissions-Policy']).toContain('camera=()');
     expect(h['X-Frame-Options']).toBe('DENY');
+  });
+});
+
+describe('vaul stylesheet hash', () => {
+  it('matches the stylesheet the installed vaul injects (update VAUL_STYLE_HASHES on upgrades)', () => {
+    const file = createRequire(import.meta.url).resolve('vaul');
+    const line = readFileSync(file, 'utf8')
+      .split(String.fromCharCode(10))
+      .find((l) => l.startsWith('__insertCSS("'));
+    expect(line, 'vaul no longer injects its CSS this way: re-check the CSP').toBeDefined();
+    const css = JSON.parse(
+      line?.slice('__insertCSS('.length, line.lastIndexOf(')')) ?? '""',
+    ) as string;
+    const hash = `sha256-${createHash('sha256').update(css, 'utf8').digest('base64')}`;
+    expect(VAUL_STYLE_HASHES).toContain(hash);
   });
 });

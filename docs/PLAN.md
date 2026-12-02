@@ -71,14 +71,14 @@ That backend **is not available** and will not be used. The legacy code is a ref
 - **Locale (Phase 4, D6).** The proxy decides the locale in the same pure `decideRoute` step:
   - Public URLs always start with `/en` or `/ar`.
   - An unprefixed path gets a **307** to `/{locale}{path}?{query}`. The locale comes from the `locale` cookie, then `Accept-Language`, then the tenant's default (platform: `en`), and is limited to the tenant's enabled locales. A prefix the tenant hasn't enabled gets a **307** to its default. Both responses send `Vary: Accept-Language, Cookie`. They are negotiated, so they are never 308; 308 stays for permanent moves such as `www` → apex.
-  - Internal rewrites: tenant `/{locale}/sites/{slug}/…`; platform `/{locale}/…`. The root layout is `app/[locale]/layout.tsx` and sets `<html lang dir>` from the route param.
-  - `/dashboard/**` has no locale in the URL. It is rewritten to the user's locale: the cookie written from `users.locale`, else the tenant's default. `/admin`, `/login` and `/invite` are rewritten to `/en`.
+  - Internal rewrites: tenant `/{locale}/sites/{slug}/…`; platform `/{locale}/…`. Public pages have their root layout in `app/[locale]/layout.tsx`, which sets `<html lang dir>` from the route param.
+  - App pages (`/dashboard`, `/admin`, `/login`, `/invite`) have no locale in the URL and their own root layout, `app/(app)/layout.tsx`. They aren't rewritten (a form action's relative redirect is rendered inside Next, without the proxy, so `/dashboard` must exist as a route). The proxy sends their locale in a header: English for now; the dashboard follows `users.locale` from step 7; the admin stays English. A prefixed app URL (`/ar/dashboard`) 307s to the unprefixed one.
 - **Custom domains (Phase 4).** A host that is neither the platform nor `{slug}.{root}` is looked up in `domains` (verified only):
   - Hosts that fail syntax checks never reach the DB.
   - Unknown-host lookups are rate-limited.
   - Results are cached in a bounded LRU (positive and negative entries, max size and TTLs set in code).
 
-The tree below is the Phase 3 layout. In Phase 4 every surface moves under `app/[locale]/` (`robots.ts`, `sitemap.ts` and `api/` stay at the root), and the tenant site gains `d/[shareId]/` (shared design) and `quiz/`. The dashboard settings gain `packages/`, `team/` and `domains/`.
+The tree below is the Phase 3 layout. In Phase 4 (step 5) the public pages move under `app/[locale]/` (platform site, tenant sites, a catch-all 404) and the app pages under `app/(app)/` (admin, dashboard, login, invite), each with its own root layout; `robots.ts`, `sitemap.ts` and `api/` stay at the root. Later steps add `d/[shareId]/` (shared design) and `quiz/` to the tenant site, and `packages/`, `team/` and `domains/` to the dashboard settings.
 
 ```
 app/
@@ -292,7 +292,10 @@ domains        + verification jsonb (Vercel's records), lastCheckedAt
 
 - `localized(text, locale, tenantDefault)`: the requested locale, else the tenant default, else the first non-empty value.
 - Stored plain strings are migrated to `{ [tenantDefault]: value }`, and the schemas accept them during the transition.
-- Platform catalog defaults (`src/features/catalog/defaults.ts`) ship English and Arabic.
+- Platform catalog defaults ship English (`src/features/catalog/defaults.ts`) and Arabic (`defaults-text.ts`); untranslated items fall back to English.
+- Catalog specs are a list per locale (`{ en: [...], ar: [...] }`); the dashboard edits one language at a time and doesn't store a list equal to that language's default.
+- Service tiers (`1 year`, …) are not translated yet: the configuration stores the tier label itself (URL, leads). Translating them needs stable tier ids first (open item).
+- The proxy reads a tenant's languages through a bounded cache (60 s; unknown slugs 5 min; a miss budget per second), so a language change shows on the site within a minute.
 
 - `configuration` is validated with the same zod schema as the client before insert.
 - Every dashboard query is scoped by the session's `tenantId` (one helper `requireTenant()`; no raw queries without it). Admin routes use `requireSuperAdmin()`. Suspended tenants: the site shows an "unavailable" page and the lead action rejects.
@@ -418,6 +421,11 @@ One feature branch per step, committed and pushed per step. Review checkpoints c
 | 14 | Custom domains | Vercel client tests; bounded cache + unknown-host rate limit tests; unverified domains never route |
 | 15 | Acceptance: budgets re-measured in both locales (median of 5) and recorded here | All checks above pass |
 
+- Step 8 (CSP enforcing), found by checking a production build (the dev policy allows inline styles and `eval`, so e2e can't see these):
+  - The 3D mesh decoder compiles WebAssembly: `'wasm-unsafe-eval'` (WebAssembly only, not `eval`). Without it the models don't load.
+  - vaul (mobile sheet) injects a stylesheet that can't carry a nonce: allowed by its exact hash; a unit test recomputes it from the installed vaul.
+  - zod probes `new Function` on first parse (a violation report on every page): jitless mode, set from the root client provider. Cost: ≈ 21–30 KB decoded JS per page (zod core); routes stay within the JS budget (baseline updated).
+  - Every 404 renders per request (public catch-all, app-tree catch-alls). Next's static `/_not-found` is only reached by asset-like URLs that skip the proxy; it shows without its scripts.
 - ✅ `prefers-reduced-motion` respected in both locales. Snapshot attached to the lead email. Arabic pages are fully RTL, and keyboard order follows the visual order.
 
 ## 12. Open questions

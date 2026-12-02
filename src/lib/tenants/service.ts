@@ -29,6 +29,7 @@ export async function createTenant(
           name: input.name,
           slug: input.slug,
           notificationEmail: input.notificationEmail,
+          ...(input.defaultLocale ? { defaultLocale: input.defaultLocale } : {}),
           brand: input.brand ?? DEFAULT_BRAND,
           contact: input.contact ?? EMPTY_CONTACT,
         })

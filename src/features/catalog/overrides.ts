@@ -12,22 +12,31 @@ import {
   vltSchema,
 } from '@/config/domain';
 
-import { DEFAULT_CATALOG } from './defaults';
-import { type TenantCatalog } from './types';
+import { localized, storedTextSchema, type StoredText } from '@/i18n/localized';
+import { DEFAULT_LOCALE, LOCALES, type Locale } from '@/i18n/locales';
+
+import { defaultCatalog } from './defaults-text';
+import { type Spec, type TenantCatalog } from './types';
 
 /**
  * Tenant overrides (stored in `catalog.overrides`): only what differs from the platform defaults.
  * Items are matched by id. A known id patches the default item; an unknown id is a tenant-added item
  * and is kept only if it carries every required field. Fixed-enum lists (packages, add-ons,
  * services) can be renamed/disabled but not extended.
+ *
+ * Text is per locale (PLAN D6): names and notes are `{ en, ar }` objects, specs are a list per
+ * locale. Values written before Phase 4 are plain strings / one list: they read as the tenant's
+ * default locale (src/i18n/localized.ts).
  */
 const id = z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/);
-const name = z.string().trim().min(1).max(80);
-const specs = z
+const name = storedTextSchema(z.string().trim().min(1).max(80));
+const specList = z
   .array(
     z.object({ label: z.string().trim().min(1).max(60), value: z.string().trim().min(1).max(200) }),
   )
   .max(20);
+const specs = z.union([specList, z.partialRecord(z.enum(LOCALES), specList)]);
+export type StoredSpecs = z.infer<typeof specs>;
 
 export const catalogOverridesSchema = z.object({
   vehicles: z.array(z.object({ id: vehicleIdSchema, enabled: z.boolean() })).optional(),
@@ -90,7 +99,7 @@ export const catalogOverridesSchema = z.object({
             z.enum(['windshield', 'frontSide', 'rearSide', 'rearWindshield']),
             vltSchema,
           ),
-          note: z.string().trim().max(300).optional(),
+          note: storedTextSchema(z.string().trim().max(300)).optional(),
         })
         .optional(),
     })
@@ -101,7 +110,7 @@ export const catalogOverridesSchema = z.object({
         id: serviceIdSchema,
         name: name.optional(),
         enabled: z.boolean().optional(),
-        tiers: z.array(name).max(10).optional(),
+        tiers: z.array(z.string().trim().min(1).max(80)).max(10).optional(),
       }),
     )
     .optional(),
@@ -109,6 +118,40 @@ export const catalogOverridesSchema = z.object({
 export type CatalogOverrides = z.infer<typeof catalogOverridesSchema>;
 
 type Patch<T> = { [K in keyof T]?: T[K] | undefined };
+
+/** Which locale to resolve text in, and the tenant's default (the fallback). */
+export interface CatalogLocale {
+  locale: Locale;
+  fallback: Locale;
+}
+const EN: CatalogLocale = { locale: DEFAULT_LOCALE, fallback: DEFAULT_LOCALE };
+
+/** Specs for `locale`: that list, else the tenant default's; a legacy single list is the default's. */
+export function localizedSpecs(
+  stored: StoredSpecs | undefined,
+  at: CatalogLocale,
+): Spec[] | undefined {
+  if (stored === undefined) return undefined;
+  if (Array.isArray(stored)) return stored;
+  return stored[at.locale] ?? stored[at.fallback] ?? LOCALES.map((l) => stored[l]).find(Boolean);
+}
+
+/** Override text → resolved text (undefined when the override has none). */
+const text = (t: StoredText | undefined, at: CatalogLocale) =>
+  t === undefined ? undefined : localized(t, at.locale, at.fallback);
+
+/** An override entry with its text resolved for one locale (the shape mergeById patches with). */
+function resolveEntry<E extends { name?: StoredText; specs?: StoredSpecs }>(
+  e: E,
+  at: CatalogLocale,
+) {
+  const { name: n, specs: sp, ...rest } = e;
+  return {
+    ...rest,
+    ...(n !== undefined ? { name: text(n, at) } : {}),
+    ...(sp !== undefined ? { specs: localizedSpecs(sp, at) } : {}),
+  };
+}
 
 /** Patch defaults by id; append complete unknown items when `create` allows it. */
 function mergeById<T extends { id: string }>(
@@ -134,11 +177,11 @@ function mergeById<T extends { id: string }>(
 
 const unique = <T>(values: readonly T[]) => [...new Set(values)];
 
-export function mergeCatalog(
-  overrides: CatalogOverrides,
-  base: TenantCatalog = DEFAULT_CATALOG,
-): TenantCatalog {
-  const paints = mergeById(base.paints, overrides.paints, (o, index) =>
+export function mergeCatalog(overrides: CatalogOverrides, at: CatalogLocale = EN): TenantCatalog {
+  const base = defaultCatalog(at.locale);
+  const r = <E extends { name?: StoredText; specs?: StoredSpecs }>(list: E[] | undefined) =>
+    list?.map((e) => resolveEntry(e, at));
+  const paints = mergeById(base.paints, r(overrides.paints), (o, index) =>
     o.id && o.name && o.hex && o.finish
       ? {
           id: o.id,
@@ -168,7 +211,7 @@ export function mergeCatalog(
     ? requestedDefault
     : (enabledPaints[0]?.id ?? base.defaultPaintId);
 
-  const products = mergeById(base.tint.products, overrides.tint?.products, (o) =>
+  const products = mergeById(base.tint.products, r(overrides.tint?.products), (o) =>
     o.id && o.name && o.class
       ? {
           id: o.id,
@@ -186,8 +229,8 @@ export function mergeCatalog(
     allowCustomPaint: overrides.allowCustomPaint ?? base.allowCustomPaint,
     defaultPaintId,
     ppf: {
-      packages: mergeById(base.ppf.packages, overrides.ppf?.packages),
-      addons: mergeById(base.ppf.addons, overrides.ppf?.addons),
+      packages: mergeById(base.ppf.packages, r(overrides.ppf?.packages)),
+      addons: mergeById(base.ppf.addons, r(overrides.ppf?.addons)),
       finishes: unique(overrides.ppf?.finishes ?? base.ppf.finishes),
     },
     tint: {
@@ -198,9 +241,16 @@ export function mergeCatalog(
       ),
       visorStrip: overrides.tint?.visorStrip ?? base.tint.visorStrip,
       visorStripVlt: overrides.tint?.visorStripVlt ?? base.tint.visorStripVlt,
-      legal: overrides.tint?.legal ?? base.tint.legal,
+      legal: overrides.tint?.legal
+        ? {
+            minVlt: overrides.tint.legal.minVlt,
+            ...(text(overrides.tint.legal.note, at)
+              ? { note: text(overrides.tint.legal.note, at) }
+              : {}),
+          }
+        : base.tint.legal,
     },
-    services: mergeById(base.services, overrides.services),
+    services: mergeById(base.services, r(overrides.services)),
   };
 }
 
@@ -208,14 +258,14 @@ export function mergeCatalog(
  * Stored overrides → resolved catalog. Invalid overrides are logged and ignored (the tenant falls back
  * to platform defaults rather than a broken configurator).
  */
-export function resolveCatalog(raw: unknown): TenantCatalog {
+export function resolveCatalog(raw: unknown, at: CatalogLocale = EN): TenantCatalog {
   const parsed = catalogOverridesSchema.safeParse(raw ?? {});
   if (!parsed.success) {
     console.error(
       '[catalog] invalid tenant overrides, using defaults',
       parsed.error.issues.slice(0, 3),
     );
-    return mergeCatalog({});
+    return mergeCatalog({}, at);
   }
-  return mergeCatalog(parsed.data);
+  return mergeCatalog(parsed.data, at);
 }

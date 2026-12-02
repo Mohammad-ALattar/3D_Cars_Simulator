@@ -7,13 +7,13 @@ import { Button } from '@/components/ui/button';
 import { submitLead } from '@/lib/leads/actions';
 import { leadFormSchema, type LeadFormValues, type SubmitLeadResult } from '@/lib/leads/schema';
 
-import { configuratorCopy } from '../../copy';
+import { configuratorMessages } from '@/i18n/messages/configurator';
+import { useMessages } from '@/i18n/client';
 import { useConfigurator, useConfiguratorStore } from '../../state/context';
 import { useTurnstileSiteKey } from '../catalog-context';
 import { SectionTitle } from '../OptionCard';
 import { Turnstile, type TurnstileHandle, type Verification } from '@/components/turnstile';
 
-const copy = configuratorCopy.contact;
 const EMPTY: LeadFormValues = {
   customer: { fullName: '', email: '', phone: '', zip: '' },
   vehicleInfo: { year: '', make: '', model: '' },
@@ -21,6 +21,10 @@ const EMPTY: LeadFormValues = {
 };
 
 export function ContactStep() {
+  const copy = useMessages(configuratorMessages).contact;
+  const configuratorCopy = useMessages(configuratorMessages);
+  /** Schema messages are keys (src/lib/leads/schema.ts); anything else gets the generic text. */
+  const fieldError = (m?: string) => (m ? (copy.validation[m] ?? copy.errors.invalid) : undefined);
   const store = useConfiguratorStore();
   const setStep = useConfigurator((s) => s.setStep);
   const siteKey = useTurnstileSiteKey();
@@ -86,28 +90,30 @@ export function ContactStep() {
       <FormField
         label={copy.fullName}
         autoComplete="name"
-        error={errors.customer?.fullName?.message}
+        error={fieldError(errors.customer?.fullName?.message)}
         {...register('customer.fullName')}
       />
       <FormField
         label={copy.email}
         type="email"
+        dir="ltr"
         autoComplete="email"
-        error={errors.customer?.email?.message}
+        error={fieldError(errors.customer?.email?.message)}
         {...register('customer.email')}
       />
       <div className="grid grid-cols-2 gap-3">
         <FormField
           label={copy.phone}
           type="tel"
+          dir="ltr"
           autoComplete="tel"
-          error={errors.customer?.phone?.message}
+          error={fieldError(errors.customer?.phone?.message)}
           {...register('customer.phone')}
         />
         <FormField
           label={copy.zip}
           autoComplete="postal-code"
-          error={errors.customer?.zip?.message}
+          error={fieldError(errors.customer?.zip?.message)}
           {...register('customer.zip')}
         />
       </div>
@@ -118,23 +124,23 @@ export function ContactStep() {
           label={copy.year}
           inputMode="numeric"
           maxLength={4}
-          error={errors.vehicleInfo?.year?.message}
+          error={fieldError(errors.vehicleInfo?.year?.message)}
           {...register('vehicleInfo.year')}
         />
         <FormField
           label={copy.make}
-          error={errors.vehicleInfo?.make?.message}
+          error={fieldError(errors.vehicleInfo?.make?.message)}
           {...register('vehicleInfo.make')}
         />
         <FormField
           label={copy.model}
-          error={errors.vehicleInfo?.model?.message}
+          error={fieldError(errors.vehicleInfo?.model?.message)}
           {...register('vehicleInfo.model')}
         />
       </div>
 
       {/* Honeypot: off-screen and skipped by keyboard/AT; bots fill it. */}
-      <div aria-hidden className="absolute -left-[9999px] h-0 overflow-hidden">
+      <div aria-hidden className="absolute -start-[9999px] h-0 overflow-hidden">
         <label>
           {copy.honeypot}
           <input type="text" tabIndex={-1} autoComplete="off" {...register('website')} />

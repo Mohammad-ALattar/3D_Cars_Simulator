@@ -13,10 +13,11 @@ const RED = '#b3121b';
 const TINT_STEPS: (Vlt | null)[] = [null, 70, 50, 35, 20, 5];
 
 /** Hero storyboard (PLAN §7): rotate → paint → PPF → tint → CTA. Ranges are scroll progress 0–1. */
+export type StoryFrameId = 'rotate' | 'paint' | 'ppf' | 'tint' | 'cta';
+
+/** Captions live in the marketing messages (`hero.frames`), per locale. */
 export interface StoryFrameSpec {
-  id: string;
-  title: string;
-  body: string;
+  id: StoryFrameId;
   range: [number, number];
   motion: string;
   /** Scroll progress the static frame (storyboard, reduced motion) is taken at. */
@@ -26,16 +27,12 @@ export interface StoryFrameSpec {
 export const STORY: StoryFrameSpec[] = [
   {
     id: 'rotate',
-    title: 'Every angle',
-    body: 'A real-time 3D model in a night studio. Scroll turns the car.',
     range: [0, 0.2],
     motion: 'Camera orbits from the front three-quarter view to the side profile.',
     still: 0,
   },
   {
     id: 'paint',
-    title: 'Their colour',
-    body: 'Customers match their own paint before choosing film.',
     range: [0.2, 0.4],
     motion:
       'A light line sweeps nose to tail and leaves the new colour behind it (no colour blend).',
@@ -43,8 +40,6 @@ export const STORY: StoryFrameSpec[] = [
   },
   {
     id: 'ppf',
-    title: 'Protection, visible',
-    body: 'Paint protection film shown on the exact panels it covers.',
     range: [0.4, 0.6],
     motion:
       'Full-front film: the covered panels glow in the accent, a sheen sweeps across them, then it settles to clear gloss.',
@@ -52,8 +47,6 @@ export const STORY: StoryFrameSpec[] = [
   },
   {
     id: 'tint',
-    title: 'Shade by shade',
-    body: 'Window tint darkens step by step, with legal limits flagged.',
     range: [0.6, 0.8],
     motion:
       'Rear three-quarter view on the glass; a lit cabin behind it; 70 → 50 → 35 → 20 → 5% VLT.',
@@ -61,8 +54,6 @@ export const STORY: StoryFrameSpec[] = [
   },
   {
     id: 'cta',
-    title: 'Ready to quote',
-    body: 'The finished build, one tap from a quote request.',
     range: [0.8, 1],
     motion: 'Camera settles on the front three-quarter view; the call to action fades in.',
     still: 1,

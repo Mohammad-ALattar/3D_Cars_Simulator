@@ -4,14 +4,14 @@ import { PAINT_FINISHES, type PaintFinish } from '@/config/domain';
 import { enabledPaints } from '@/features/catalog/selectors';
 import { cn } from '@/lib/utils';
 
-import { configuratorCopy } from '../../copy';
+import { configuratorMessages } from '@/i18n/messages/configurator';
+import { useMessages } from '@/i18n/client';
 import { useConfigurator } from '../../state/context';
 import { useCatalog } from '../catalog-context';
 import { SectionTitle } from '../OptionCard';
 
-const copy = configuratorCopy.paint;
-
 export function PaintStep() {
+  const copy = useMessages(configuratorMessages).paint;
   const catalog = useCatalog();
   const paint = useConfigurator((s) => s.config.paint);
   const setPaint = useConfigurator((s) => s.setPaint);
@@ -28,7 +28,7 @@ export function PaintStep() {
   return (
     <div>
       <fieldset>
-        <legend className="sr-only">Paint colour</legend>
+        <legend className="sr-only">{copy.legend}</legend>
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-4">
           {paints.map((p) => {
             const checked = !isCustom && paint.id === p.id;

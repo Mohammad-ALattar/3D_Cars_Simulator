@@ -3,7 +3,8 @@ import { memo, useDeferredValue, useEffect, useRef, type ComponentType } from 'r
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-import { configuratorCopy } from '../copy';
+import { configuratorMessages } from '@/i18n/messages/configurator';
+import { useMessages } from '@/i18n/client';
 import { useConfigurator } from '../state/context';
 import { STEPS, type Step } from '../state/store';
 import { ContactStep } from './steps/ContactStep';
@@ -29,11 +30,12 @@ const CONTENT: Record<Step, ComponentType> = {
 };
 
 export function Progress() {
+  const configuratorCopy = useMessages(configuratorMessages);
   const step = useConfigurator((s) => s.step);
   const setStep = useConfigurator((s) => s.setStep);
   const current = PROGRESS_STEPS.indexOf(step as (typeof PROGRESS_STEPS)[number]);
   return (
-    <nav aria-label="Configurator steps">
+    <nav aria-label={configuratorCopy.stepsNav}>
       <ol className="flex gap-1">
         {PROGRESS_STEPS.map((s, i) => {
           const done = current === -1 || i < current;
@@ -45,7 +47,7 @@ export function Progress() {
                 disabled={!done || step === 'success'}
                 onClick={() => setStep(s)}
                 aria-current={active ? 'step' : undefined}
-                className="group block w-full text-left focus-visible:outline-none"
+                className="group block w-full text-start focus-visible:outline-none"
               >
                 <span
                   className={cn(
@@ -71,6 +73,7 @@ export function Progress() {
 }
 
 function Footer() {
+  const configuratorCopy = useMessages(configuratorMessages);
   const step = useConfigurator((s) => s.step);
   const setStep = useConfigurator((s) => s.setStep);
   const i = STEPS.indexOf(step);
@@ -101,6 +104,7 @@ function Footer() {
 
 /** Step header + scrollable content + footer. Used inside the desktop panel and the mobile sheet. */
 export function StepPanel({ scrollable = true }: { scrollable?: boolean }) {
+  const configuratorCopy = useMessages(configuratorMessages);
   // The step comes from an external store, whose updates React always renders synchronously (a
   // startTransition around setStep would not help). Deferring it gives transition semantics: the
   // click paints at once (progress bar, footer), and the new step's heading and content render in

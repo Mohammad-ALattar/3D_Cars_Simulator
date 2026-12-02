@@ -49,10 +49,22 @@ describe('robotsFor', () => {
 });
 
 describe('sitemapEntries', () => {
-  it('builds absolute URLs without double slashes', () => {
-    expect(sitemapEntries('https://example.com/', ['/', '/features'])).toEqual([
-      { url: 'https://example.com/' },
-      { url: 'https://example.com/features' },
+  it('builds one absolute URL per page and locale, without double slashes', () => {
+    const entries = sitemapEntries('https://example.com/', ['/', '/features']);
+    expect(entries.map((e) => e.url)).toEqual([
+      'https://example.com/en',
+      'https://example.com/en/features',
+      'https://example.com/ar',
+      'https://example.com/ar/features',
+    ]);
+    // Each entry lists its translations and the negotiating (x-default) URL.
+    expect(entries[1]?.alternates?.languages).toEqual({
+      en: 'https://example.com/en/features',
+      ar: 'https://example.com/ar/features',
+      'x-default': 'https://example.com/features',
+    });
+    expect(sitemapEntries('https://shop.test', ['/'], ['ar']).map((e) => e.url)).toEqual([
+      'https://shop.test/ar',
     ]);
   });
 });

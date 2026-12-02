@@ -10,6 +10,11 @@ import { CSP_REPORT_FILE, E2E_HOST, E2E_PORT } from './tests/e2e/fixtures';
 const PORT = E2E_PORT;
 const isCI = Boolean(process.env.CI);
 
+/** The e2e root domain and its tenant subdomains resolve to loopback on every OS/CI runner. */
+const LAUNCH = {
+  args: [`--host-resolver-rules=MAP ${E2E_HOST} 127.0.0.1, MAP *.${E2E_HOST} 127.0.0.1`],
+};
+
 export default defineConfig({
   testDir: './tests/e2e',
   globalSetup: './tests/e2e/global-setup.ts',
@@ -28,13 +33,14 @@ export default defineConfig({
   projects: [
     {
       name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        // The e2e root domain and its tenant subdomains resolve to loopback on every OS/CI runner.
-        launchOptions: {
-          args: [`--host-resolver-rules=MAP ${E2E_HOST} 127.0.0.1, MAP *.${E2E_HOST} 127.0.0.1`],
-        },
-      },
+      // English browser: every spec. i18n.spec.ts sets its own (Arabic) browser locale.
+      use: { ...devices['Desktop Chrome'], locale: 'en-US', launchOptions: LAUNCH },
+    },
+    {
+      // Arabic browser: unprefixed URLs land on /ar. Locale-aware specs only (tests/e2e/i18n-fixture.ts).
+      name: 'chromium-ar',
+      testMatch: ['a11y.spec.ts'],
+      use: { ...devices['Desktop Chrome'], locale: 'ar-SA', launchOptions: LAUNCH },
     },
   ],
   webServer: {

@@ -4,10 +4,12 @@ import { useRouter } from 'next/navigation';
 import { useTransition } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { commonCopy } from '@/content/copy';
+import { commonMessages } from '@/i18n/messages/common';
+import { useMessages } from '@/i18n/client';
 import { authClient } from '@/lib/auth-client';
 
 export function SignOutButton() {
+  const commonCopy = useMessages(commonMessages);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 

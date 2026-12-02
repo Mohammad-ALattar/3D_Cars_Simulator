@@ -1,6 +1,7 @@
 import { type Configuration, type Vlt } from '@/config/domain';
 import { type TenantCatalog } from '@/features/catalog/types';
 import { VEHICLES } from '@/features/vehicles';
+import { configuratorMessages, type ConfiguratorMessages } from '@/i18n/messages/configurator';
 
 /**
  * Human-readable configuration (summary step, lead record, emails). Display names are resolved at
@@ -17,51 +18,56 @@ export interface SummaryLine {
   legalWarning?: boolean;
 }
 
-const FINISH_LABEL = {
-  solid: 'Solid',
-  metallic: 'Metallic',
-  pearl: 'Pearl',
-  matte: 'Matte',
-} as const;
-const PPF_FINISH_LABEL = { gloss: 'Gloss', matte: 'Matte (satin)' } as const;
-
-export const shadeLabel = (vlt: Vlt | null) => (vlt === null ? 'No tint' : `${vlt}% VLT`);
-
-export function describeConfiguration(c: Configuration, catalog: TenantCatalog): SummaryLine[] {
+/**
+ * `copy`: the configurator messages of the language the summary is for (labels, vehicle names,
+ * finishes, shades). Catalog names come from `catalog`, resolved in the same language.
+ */
+export function describeConfiguration(
+  c: Configuration,
+  catalog: TenantCatalog,
+  copy: ConfiguratorMessages = configuratorMessages.en,
+): SummaryLine[] {
+  const L = copy.summary.lines;
+  const finish = (f: keyof typeof copy.paint.finish) => copy.paint.finish[f];
+  const shadeLabel = (vlt: Vlt | null) => copy.summary.shadeVlt(vlt);
   const lines: SummaryLine[] = [
-    { key: 'vehicle', label: 'Vehicle', value: VEHICLES[c.vehicle].label },
+    {
+      key: 'vehicle',
+      label: L.vehicle,
+      value: copy.vehicleNames[c.vehicle] ?? VEHICLES[c.vehicle].label,
+    },
   ];
 
   if ('custom' in c.paint) {
     lines.push({
       key: 'paint',
-      label: 'Paint',
-      value: `Custom ${c.paint.hex.toUpperCase()} (${FINISH_LABEL[c.paint.finish]})`,
+      label: L.paint,
+      value: copy.summary.customPaint(c.paint.hex.toUpperCase(), finish(c.paint.finish)),
     });
   } else {
     const paintId = c.paint.id;
     const paint = catalog.paints.find((p) => p.id === paintId);
     lines.push({
       key: 'paint',
-      label: 'Paint',
-      value: paint ? `${paint.name} (${FINISH_LABEL[paint.finish]})` : paintId,
+      label: L.paint,
+      value: paint ? `${paint.name} (${finish(paint.finish)})` : paintId,
     });
   }
 
   const pkg = catalog.ppf.packages.find((p) => p.id === c.ppf.package);
   lines.push({
     key: 'ppf',
-    label: 'Paint protection film',
+    label: L.ppf,
     value:
       c.ppf.package === 'none'
-        ? (pkg?.name ?? 'No PPF')
-        : `${pkg?.name ?? c.ppf.package}, ${PPF_FINISH_LABEL[c.ppf.finish]}`,
+        ? (pkg?.name ?? copy.summary.noPpf)
+        : `${pkg?.name ?? c.ppf.package}, ${copy.ppf.finishes[c.ppf.finish]}`,
     notRendered: c.ppf.package === 'track',
   });
   if (c.ppf.addons.length) {
     lines.push({
       key: 'ppf-addons',
-      label: 'PPF add-ons',
+      label: L.ppfAddons,
       value: c.ppf.addons
         .map((id) => catalog.ppf.addons.find((a) => a.id === id)?.name ?? id)
         .join(', '),
@@ -73,8 +79,7 @@ export function describeConfiguration(c: Configuration, catalog: TenantCatalog):
     (v) => v !== null,
   );
   const product = catalog.tint.products.find((p) => p.id === c.tint.productId);
-  if (tinted && product)
-    lines.push({ key: 'tint-film', label: 'Window film', value: product.name });
+  if (tinted && product) lines.push({ key: 'tint-film', label: L.tintFilm, value: product.name });
 
   const legal = catalog.tint.legal.minVlt;
   const zone = (key: 'windshield' | 'frontSide' | 'rearSide' | 'rearWindshield', label: string) => {
@@ -87,23 +92,23 @@ export function describeConfiguration(c: Configuration, catalog: TenantCatalog):
       legalWarning: vlt !== null && min !== undefined && vlt < min,
     });
   };
-  zone('windshield', 'Windshield');
+  zone('windshield', copy.tint.windshield);
   if (c.tint.visorStrip)
     lines.push({
       key: 'tint-visor',
-      label: 'Windshield visor strip',
+      label: copy.tint.visorStrip,
       value: shadeLabel(catalog.tint.visorStripVlt),
     });
-  zone('frontSide', 'Front side windows');
-  zone('rearSide', 'Rear side windows');
-  zone('rearWindshield', 'Rear windshield');
+  zone('frontSide', copy.tint.frontSide);
+  zone('rearSide', copy.tint.rearSide);
+  zone('rearWindshield', copy.tint.rearWindshield);
   if (VEHICLES[c.vehicle].zones.glass.sunroof.length) {
     lines.push({
       key: 'tint-sunroof',
-      label: 'Sunroof',
+      label: copy.tint.sunroof,
       value:
         c.tint.sunroof === 'follow-rear'
-          ? `${shadeLabel(c.tint.rearSide)} (same as rear)`
+          ? copy.summary.sameAsRear(shadeLabel(c.tint.rearSide))
           : shadeLabel(c.tint.sunroof),
     });
   }
@@ -112,7 +117,7 @@ export function describeConfiguration(c: Configuration, catalog: TenantCatalog):
     const service = catalog.services.find((x) => x.id === s.id);
     lines.push({
       key: `service-${s.id}`,
-      label: 'Service',
+      label: L.service,
       value: `${service?.name ?? s.id}${s.tier ? ` (${s.tier})` : ''}`,
       notRendered: true,
     });

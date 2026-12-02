@@ -2,19 +2,16 @@ import { useEffect } from 'react';
 
 import { enabledVehicles } from '@/features/catalog/selectors';
 import { VEHICLES } from '@/features/vehicles';
+import { useMessages } from '@/i18n/client';
+import { configuratorMessages } from '@/i18n/messages/configurator';
 
 import { prefetchModel, whenIdle } from '../../prefetch';
 import { useConfigurator } from '../../state/context';
 import { useCatalog } from '../catalog-context';
 import { OptionCard } from '../OptionCard';
 
-const DESCRIPTIONS = {
-  coupe: 'Two-door sports coupe',
-  suv: 'Four-door off-road SUV',
-  pickup: 'Full-size crew-cab pickup',
-} as const;
-
 export function VehicleStep() {
+  const copy = useMessages(configuratorMessages);
   const catalog = useCatalog();
   const vehicle = useConfigurator((s) => s.config.vehicle);
   const setVehicle = useConfigurator((s) => s.setVehicle);
@@ -33,7 +30,7 @@ export function VehicleStep() {
 
   return (
     <fieldset className="grid gap-2">
-      <legend className="sr-only">Vehicle</legend>
+      <legend className="sr-only">{copy.steps.vehicle.title}</legend>
       {ids.map((id) => (
         <OptionCard
           key={id}
@@ -42,8 +39,8 @@ export function VehicleStep() {
           value={id}
           checked={vehicle === id}
           onChange={() => setVehicle(id)}
-          title={VEHICLES[id].label}
-          description={DESCRIPTIONS[id]}
+          title={copy.vehicleNames[id] ?? VEHICLES[id].label}
+          description={copy.vehicles[id]}
           onIntent={() => prefetchModel(VEHICLES[id].modelUrl)}
         />
       ))}

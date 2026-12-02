@@ -9,7 +9,7 @@ test.describe('SEO (platform)', () => {
     await expect(page.locator('meta[name="description"]')).toHaveAttribute('content', /3D/);
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
-      `http://${ROOT}/features`,
+      `http://${ROOT}/en/features`,
     );
     const og = await page.locator('meta[property="og:image"]').getAttribute('content');
     expect(og).toBeTruthy();
@@ -23,7 +23,8 @@ test.describe('SEO (platform)', () => {
     expect(robots).toContain('Disallow: /dashboard');
     expect(robots).toContain(`Sitemap: http://${ROOT}/sitemap.xml`);
     const sitemap = await (await page.goto('/sitemap.xml'))!.text();
-    expect(sitemap).toContain(`<loc>http://${ROOT}/features</loc>`);
+    expect(sitemap).toContain(`<loc>http://${ROOT}/en/features</loc>`);
+    expect(sitemap).toContain(`<loc>http://${ROOT}/ar/features</loc>`);
     expect(sitemap).not.toContain('/dashboard');
   });
 });
@@ -34,10 +35,10 @@ test.describe('SEO (tenant)', () => {
     await expect(page).toHaveTitle('Services · Demo Tint Studio');
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute(
       'href',
-      tenantUrl('demo', '/services'),
+      tenantUrl('demo', '/en/services'),
     );
     const og = await page.locator('meta[property="og:image"]').getAttribute('content');
-    expect(og).toBe(tenantUrl('demo', '/og-image'));
+    expect(og).toBe(tenantUrl('demo', '/en/og-image'));
     const res = await page.goto(og!);
     expect(res?.status()).toBe(200);
     expect(res?.headers()['content-type']).toContain('image/png');
@@ -49,10 +50,11 @@ test.describe('SEO (tenant)', () => {
     expect(robots).toContain(`Sitemap: ${tenantUrl('demo', '/sitemap.xml')}`);
     expect(robots).not.toContain('Disallow: /dashboard');
     const demo = await (await page.goto(tenantUrl('demo', '/sitemap.xml')))!.text();
-    expect(demo).toContain(`<loc>${tenantUrl('demo', '/services')}</loc>`);
+    expect(demo).toContain(`<loc>${tenantUrl('demo', '/en/services')}</loc>`);
+    expect(demo).toContain(`<loc>${tenantUrl('demo', '/ar/services')}</loc>`);
     expect(demo).not.toContain('/gallery');
     const gallery = await (await page.goto(tenantUrl('e2e-gallery', '/sitemap.xml')))!.text();
-    expect(gallery).toContain(`<loc>${tenantUrl('e2e-gallery', '/gallery')}</loc>`);
+    expect(gallery).toContain(`<loc>${tenantUrl('e2e-gallery', '/en/gallery')}</loc>`);
   });
 
   test('unknown hosts are not indexed', async ({ page }) => {

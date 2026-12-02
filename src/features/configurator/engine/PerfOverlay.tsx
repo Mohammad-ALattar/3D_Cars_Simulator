@@ -112,7 +112,7 @@ export function PerfHud({ recorder }: { recorder: PerfRecorder }) {
   return (
     <dl
       aria-label="Performance"
-      className="pointer-events-none absolute top-2 left-2 z-10 grid grid-cols-[auto_auto] gap-x-3 rounded-md bg-black/75 px-3 py-2 font-mono text-[11px] leading-4 text-white tabular-nums"
+      className="pointer-events-none absolute start-2 top-2 z-10 grid grid-cols-[auto_auto] gap-x-3 rounded-md bg-black/75 px-3 py-2 font-mono text-[11px] leading-4 text-white tabular-nums"
     >
       <dt className="text-neutral-400">fps 1s</dt>
       <dd>{fmt(s.fps1s)}</dd>

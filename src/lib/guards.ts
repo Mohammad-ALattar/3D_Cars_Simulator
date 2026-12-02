@@ -1,9 +1,10 @@
 import 'server-only';
 
 import { cookies, headers } from 'next/headers';
-import { notFound, redirect } from 'next/navigation';
+import { notFound } from 'next/navigation';
 import { cache } from 'react';
 
+import { appRedirect } from '@/lib/app-redirect';
 import { auth, type Session } from '@/lib/auth';
 import { ACTIVE_TENANT_COOKIE, decideActiveTenant } from '@/lib/tenancy/active-tenant';
 import { listMembershipsForUser, type MembershipSummary } from '@/lib/tenancy/queries';
@@ -22,7 +23,7 @@ export const isSuperAdmin = (session: Session | null) =>
 
 export async function requireUser(): Promise<Session> {
   const session = await getSession();
-  if (!session) redirect('/login');
+  if (!session) appRedirect('/login');
   return session;
 }
 
@@ -46,12 +47,12 @@ export interface TenantContext {
 export const requireTenant = cache(async (): Promise<TenantContext> => {
   const session = await requireUser();
   // Super admins are not tenant members and use /admin.
-  if (isSuperAdmin(session)) redirect('/admin');
+  if (isSuperAdmin(session)) appRedirect('/admin');
 
   const memberships = await listMembershipsForUser(session.user.id);
   const cookieTenantId = (await cookies()).get(ACTIVE_TENANT_COOKIE)?.value;
   const decision = decideActiveTenant(memberships, cookieTenantId);
 
-  if (decision.kind !== 'selected') redirect('/dashboard/select-tenant');
+  if (decision.kind !== 'selected') appRedirect('/dashboard/select-tenant');
   return { session, tenant: decision.membership };
 });

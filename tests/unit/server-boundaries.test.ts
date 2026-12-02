@@ -186,9 +186,11 @@ describe('server/client boundaries', () => {
   });
 
   it("modules that touch the DB, email or storage import 'server-only' (unless a CLI script needs them)", () => {
-    const usedByScripts = new Set(
-      walk(join(ROOT, 'scripts')).flatMap((script) => [...reachable(script)]),
-    );
+    // `server-only` throws outside React's server build: CLI scripts and the proxy can't use it.
+    const usedByScripts = new Set([
+      ...walk(join(ROOT, 'scripts')).flatMap((script) => [...reachable(script)]),
+      ...reachable(join(SRC, 'proxy.ts')),
+    ]);
     const offenders = srcFiles.filter((file) => {
       // pages, layouts, routes and instrumentation: server by nature
       if (file.startsWith(join(SRC, 'app')) || file === join(SRC, 'instrumentation.ts'))

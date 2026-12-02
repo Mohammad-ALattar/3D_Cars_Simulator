@@ -28,13 +28,21 @@ const BASELINE = new URL('../../perf/bundle-baseline.json', import.meta.url);
 
 /** Key routes. `mark`: wait for this performance mark (the first 3D frame) before counting. */
 const ROUTES: { name: string; url: string; mark?: string }[] = [
-  { name: 'platform /', url: `${platform}/`, mark: HERO_INTERACTIVE_MARK },
-  { name: 'platform /features', url: `${platform}/features` },
-  { name: 'platform /request-access', url: `${platform}/request-access` },
+  { name: 'platform /', url: `${platform}/en`, mark: HERO_INTERACTIVE_MARK },
+  { name: 'platform /features', url: `${platform}/en/features` },
+  { name: 'platform /request-access', url: `${platform}/en/request-access` },
   { name: 'platform /login', url: `${platform}/login` },
-  { name: 'tenant /', url: `${tenant}/` },
-  { name: 'tenant /services', url: `${tenant}/services` },
-  { name: 'tenant /configure', url: `${tenant}/configure`, mark: 'configurator:3d-interactive' },
+  { name: 'tenant /', url: `${tenant}/en` },
+  { name: 'tenant /services', url: `${tenant}/en/services` },
+  { name: 'tenant /configure', url: `${tenant}/en/configure`, mark: 'configurator:3d-interactive' },
+  // Arabic (PLAN D6): the same budget per locale.
+  { name: 'platform /ar', url: `${platform}/ar`, mark: HERO_INTERACTIVE_MARK },
+  { name: 'tenant /ar', url: `${tenant}/ar` },
+  {
+    name: 'tenant /ar/configure',
+    url: `${tenant}/ar/configure`,
+    mark: 'configurator:3d-interactive',
+  },
 ];
 
 interface Measured {
