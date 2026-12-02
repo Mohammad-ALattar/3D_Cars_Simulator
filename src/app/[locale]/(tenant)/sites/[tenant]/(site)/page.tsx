@@ -1,19 +1,20 @@
 import { type Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { localizeHref } from '@/i18n/locales';
-import { getLocale } from '@/i18n/server';
 
+import { JsonLd } from '@/components/json-ld';
 import { Section } from '@/components/site/Section';
-import { siteMessages } from '@/i18n/messages/site';
-import { getMessages } from '@/i18n/server';
 import { defaultConfiguration } from '@/features/configurator';
 import { MiniConfigurator } from '@/features/mini-configurator/MiniConfigurator';
 import { getSite } from '@/features/site/data';
 import { GalleryGrid } from '@/features/site/GalleryGrid';
 import { ContactDetails, PpfPackages, TenantHero } from '@/features/site/sections';
+import { localeHref, localizeHref } from '@/i18n/locales';
+import { siteMessages } from '@/i18n/messages/site';
+import { getLocale, getMessages } from '@/i18n/server';
 import { getTenantCatalog } from '@/lib/catalog/queries';
-import { tenantPageMetadata } from '@/lib/seo/tenant';
+import { urlOn } from '@/lib/seo/canonical';
+import { getTenantCanonicalOrigin, tenantPageMetadata } from '@/lib/seo/tenant';
 
 type Props = { params: Promise<{ tenant: string }> };
 
@@ -38,9 +39,25 @@ export default async function TenantHomePage({ params }: Props) {
   if (!site) notFound();
   const catalog = await getTenantCatalog(site.tenant.id);
   const initial = defaultConfiguration(catalog);
+  const origin = await getTenantCanonicalOrigin(site.tenant);
+  const field = (key: string) => site.contact.find((c) => c.key === key)?.value;
+  const address = field('address');
 
   return (
     <main id="main">
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'AutomotiveBusiness',
+          name: site.tenant.name,
+          url: urlOn(origin, localeHref(locale, '/')),
+          ...(site.tenant.brand.logoUrl ? { logo: site.tenant.brand.logoUrl } : {}),
+          ...(field('phone') ? { telephone: field('phone') } : {}),
+          ...(field('email') ? { email: field('email') } : {}),
+          ...(address ? { address: { '@type': 'PostalAddress', streetAddress: address } } : {}),
+          inLanguage: locale,
+        }}
+      />
       <TenantHero site={site} />
       {initial && (
         <Section

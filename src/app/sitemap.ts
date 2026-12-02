@@ -23,7 +23,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   if (surface.kind === 'tenant') {
     const site = await getSite(surface.slug);
     if (!site || site.tenant.status !== 'active') return [];
-    return sitemapEntries(await getTenantCanonicalOrigin(site.tenant), tenantSitemapPaths(site));
+    return sitemapEntries(
+      await getTenantCanonicalOrigin(site.tenant),
+      tenantSitemapPaths(site),
+      site.tenant.enabledLocales,
+    );
   }
   return [];
 }

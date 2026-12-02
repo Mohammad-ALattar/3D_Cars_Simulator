@@ -27,8 +27,11 @@ export function SummaryStep() {
   const setStep = useConfigurator((s) => s.setStep);
   const setService = useConfigurator((s) => s.setService);
   const lines = useMemo(
-    () => describeConfiguration(config, catalog).filter((l) => !l.key.startsWith('service-')),
-    [config, catalog],
+    () =>
+      describeConfiguration(config, catalog, configuratorCopy).filter(
+        (l) => !l.key.startsWith('service-'),
+      ),
+    [config, catalog, configuratorCopy],
   );
   const services = enabledServices(catalog);
 

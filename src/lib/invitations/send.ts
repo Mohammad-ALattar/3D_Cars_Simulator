@@ -27,7 +27,7 @@ export async function inviteAndEmail(input: {
   if (!created.ok) return created;
 
   const [tenant] = await db
-    .select({ name: tenants.name })
+    .select({ name: tenants.name, defaultLocale: tenants.defaultLocale })
     .from(tenants)
     .where(eq(tenants.id, input.tenantId));
   if (!tenant) return { ok: false, code: 'tenant_not_found' };
@@ -38,6 +38,7 @@ export async function inviteAndEmail(input: {
     role: input.role,
     acceptUrl: platformUrl(`/invite/${created.token}`),
     expiresAt: created.expiresAt,
+    locale: tenant.defaultLocale,
   });
   const sent = await sendEmail({ to: input.email, ...email });
   return sent.ok ? { ok: true, email: input.email } : { ok: false, code: 'email_failed' };

@@ -3,6 +3,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { nextCookies } from 'better-auth/next-js';
 
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/config/auth';
+import { LOCALES } from '@/i18n/locales';
 import { PLATFORM_ROLES } from '@/config/domain';
 import { db } from '@/db';
 import * as authSchema from '@/db/schema/auth';
@@ -31,6 +32,12 @@ export const authOptions = {
         type: [...PLATFORM_ROLES],
         required: false,
         // Never settable through the client or the HTTP API. Only `pnpm admin:create` sets it.
+        input: false,
+      },
+      /** Dashboard language (PLAN D6); null = the shop's default. Set by our own action only. */
+      locale: {
+        type: [...LOCALES],
+        required: false,
         input: false,
       },
     },

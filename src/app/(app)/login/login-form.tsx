@@ -11,6 +11,7 @@ import { FormError, FormField } from '@/components/form-field';
 import { Button } from '@/components/ui/button';
 import { authMessages } from '@/i18n/messages/auth';
 import { useMessages } from '@/i18n/client';
+import { syncAppLocaleAction } from '@/lib/app-locale/actions';
 import { authClient } from '@/lib/auth-client';
 
 const loginSchema = z.object({
@@ -41,6 +42,8 @@ export function LoginForm({ nextPath }: { nextPath: string | null }) {
       return;
     }
     const isAdmin = data.user.platformRole === 'super_admin';
+    // The dashboard in this user's language on this browser (cookie read by the proxy).
+    if (!isAdmin) await syncAppLocaleAction();
     router.replace((nextPath ?? (isAdmin ? '/admin' : '/dashboard')) as Route);
     router.refresh();
   });

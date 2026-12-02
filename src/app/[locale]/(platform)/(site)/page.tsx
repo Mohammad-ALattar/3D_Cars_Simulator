@@ -1,7 +1,7 @@
 import { type Metadata } from 'next';
 
 import { marketingMessages } from '@/i18n/messages/marketing';
-import { localizeHref } from '@/i18n/locales';
+import { localeHref, localizeHref } from '@/i18n/locales';
 import { getLocale, getMessages } from '@/i18n/server';
 import { defaultCatalog } from '@/features/catalog/defaults-text';
 import { DEFAULT_CONFIGURATION, defaultConfiguration } from '@/features/configurator';
@@ -19,6 +19,9 @@ import { getTenantCatalog } from '@/lib/catalog/queries';
 import { demoConfigureUrl, getDemoTenant } from '@/lib/marketing/demo';
 import { platformPageMetadata } from '@/lib/seo/metadata';
 import { turnstileSiteKey } from '@/lib/turnstile';
+import { platformUrl } from '@/lib/urls';
+import { JsonLd } from '@/components/json-ld';
+import { env } from '@/env';
 
 export async function generateMetadata(): Promise<Metadata> {
   const { home } = await getMessages(marketingMessages);
@@ -44,6 +47,14 @@ export default async function PlatformHome() {
   return (
     <>
       <PlatformHeader overlay />
+      <JsonLd
+        data={{
+          '@context': 'https://schema.org',
+          '@type': 'Organization',
+          name: env.PLATFORM_NAME,
+          url: platformUrl(localeHref(locale, '/')),
+        }}
+      />
       <main id="main">
         <ScrollHero
           headline={hero.headline}
@@ -53,6 +64,7 @@ export default async function PlatformHome() {
               : { href: localizeHref(locale, '/request-access'), label: nav.requestAccess }
           }
           skipLabel={hero.skip}
+          frames={hero.frames}
         />
         <Section id="why" eyebrow={home.whyEyebrow} title={home.whyTitle} tone="dark">
           <ValueProps />

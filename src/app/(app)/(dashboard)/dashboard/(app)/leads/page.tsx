@@ -3,6 +3,7 @@ import Link from 'next/link';
 
 import { Button } from '@/components/ui/button';
 import { LEAD_STATUSES, VEHICLE_IDS, type LeadStatus, type VehicleId } from '@/config/domain';
+import { configuratorMessages } from '@/i18n/messages/configurator';
 import { dashboardMessages } from '@/i18n/messages/dashboard';
 import { getLocale, getMessages } from '@/i18n/server';
 import { formatDateTime } from '@/features/dashboard/leads/format';
@@ -48,6 +49,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
   const { rows, nextCursor } = await listLeads(tenant.tenantId, filters, one(q.cursor));
   const filtered = Object.keys(filters).length > 0;
   const copy = dashboardCopy;
+  const { vehicleNames } = await getMessages(configuratorMessages);
   const nextHref = nextCursor
     ? `/dashboard/leads?${new URLSearchParams({ ...(filters as Record<string, string>), cursor: nextCursor }).toString()}`
     : null;
@@ -83,7 +85,7 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
             <option value="">{copy.filters.any}</option>
             {VEHICLE_IDS.map((v) => (
               <option key={v} value={v}>
-                {VEHICLES[v].label}
+                {vehicleNames[v] ?? VEHICLES[v].label}
               </option>
             ))}
           </select>
@@ -152,7 +154,11 @@ export default async function LeadsPage({ searchParams }: { searchParams: Search
                       {lead.customer.fullName}
                     </Link>
                   </td>
-                  <td className="px-4 py-2">{lead.vehicle ? VEHICLES[lead.vehicle].label : '—'}</td>
+                  <td className="px-4 py-2">
+                    {lead.vehicle
+                      ? (vehicleNames[lead.vehicle] ?? VEHICLES[lead.vehicle].label)
+                      : '—'}
+                  </td>
                   <td className="px-4 py-2">
                     <StatusBadge status={lead.status} />
                   </td>

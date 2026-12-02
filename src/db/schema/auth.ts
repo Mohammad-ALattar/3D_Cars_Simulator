@@ -24,6 +24,7 @@ export const user = pgTable("user", {
     .$onUpdate(() => /* @__PURE__ */ new Date())
     .notNull(),
   platformRole: text("platform_role", { enum: ["super_admin"] }),
+  locale: text("locale", { enum: ["en", "ar"] }),
 });
 
 export const session = pgTable(

@@ -2,11 +2,10 @@ import { type Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { localizeHref } from '@/i18n/locales';
-import { getLocale } from '@/i18n/server';
+import { getLocale, getMessages } from '@/i18n/server';
 
 import { Section } from '@/components/site/Section';
 import { siteMessages } from '@/i18n/messages/site';
-import { getMessages } from '@/i18n/server';
 import { getSite } from '@/features/site/data';
 import { ContactDetails } from '@/features/site/sections';
 import { tenantPageMetadata } from '@/lib/seo/tenant';

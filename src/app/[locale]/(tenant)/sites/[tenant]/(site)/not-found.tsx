@@ -1,10 +1,9 @@
 import Link from 'next/link';
 import { localizeHref } from '@/i18n/locales';
-import { getLocale } from '@/i18n/server';
+import { getLocale, getMessages } from '@/i18n/server';
 
 import { commonMessages } from '@/i18n/messages/common';
 import { siteMessages } from '@/i18n/messages/site';
-import { getMessages } from '@/i18n/server';
 
 /** Inside the tenant layout, so the shop's header, footer and colours stay. */
 export default async function TenantNotFound() {

@@ -1,10 +1,9 @@
 import Link from 'next/link';
 import { localizeHref } from '@/i18n/locales';
-import { getLocale } from '@/i18n/server';
+import { getLocale, getMessages } from '@/i18n/server';
 
 import { type PpfPackage } from '@/config/domain';
 import { siteMessages } from '@/i18n/messages/site';
-import { getMessages } from '@/i18n/server';
 import {
   enabledAddons,
   enabledPackages,

@@ -36,7 +36,8 @@
     "perf:inp": "tsx scripts/perf/inp-breakdown.ts",
     "perf:ux": "tsx scripts/perf/ux-metrics.ts",
     "perf:hero-scroll": "tsx scripts/perf/hero-scroll.ts",
-    "perf:bundle": "tsx scripts/perf/bundle-budget.ts"
+    "perf:bundle": "tsx scripts/perf/bundle-budget.ts",
+    "i18n:export-review": "tsx scripts/i18n/export-ar-review.ts"
   },
   "dependencies": {
     "@better-auth/core": "1.7.28",

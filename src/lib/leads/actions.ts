@@ -2,6 +2,7 @@
 
 import { headers } from 'next/headers';
 
+import { getLocale } from '@/i18n/server';
 import { sendEmail } from '@/lib/email';
 import { renderCustomerLeadEmail, renderTenantLeadEmail } from '@/lib/email/templates/lead-emails';
 import { limitRequest, requestClientIp, trustedIp } from '@/lib/rate-limit';
@@ -35,10 +36,13 @@ export async function submitLead(raw: unknown): Promise<SubmitLeadResult> {
     return { ok: false, code: 'bot' };
 
   try {
+    // The page's language (the action is called from /{locale}/configure, through the proxy).
+    const locale = await getLocale();
     const result = await createLead(
       tenantSlug,
       { customer: input.customer, vehicleInfo: input.vehicleInfo },
       input.configuration,
+      locale,
     );
     if (!result.ok) return result;
 
@@ -48,12 +52,16 @@ export async function submitLead(raw: unknown): Promise<SubmitLeadResult> {
         tenantName: result.tenant.name,
         customer: input.customer,
         vehicleInfo: input.vehicleInfo,
+        // The shop reads it in its own default language.
         summary: result.summary,
+        locale: result.tenant.defaultLocale,
       }),
       renderCustomerLeadEmail({
         tenantName: result.tenant.name,
         customerName: input.customer.fullName,
-        summary: result.summary,
+        // The customer in the language they used (or the shop's default if it isn't offered).
+        summary: result.summaryByLocale[locale] ?? result.summary,
+        locale: result.summaryByLocale[locale] ? locale : result.tenant.defaultLocale,
         contact: { email: result.tenant.contact.email, phone: result.tenant.contact.phone },
       }),
     ]);

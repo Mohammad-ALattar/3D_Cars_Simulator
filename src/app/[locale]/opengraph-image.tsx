@@ -2,14 +2,31 @@ import { ImageResponse } from 'next/og';
 
 import { marketingMessages } from '@/i18n/messages/marketing';
 import { env } from '@/env';
+import { DEFAULT_LOCALE, isLocale } from '@/i18n/locales';
+import { renderShareCard } from '@/lib/og/card';
 
 export const alt = marketingMessages.en.hero.headline;
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
-/** Platform share image: name and headline on the studio background, Volt Cyan accent. */
-export default async function OpengraphImage() {
-  // English for now: next/og has no Arabic glyphs without an embedded font (Phase 4 step 7).
+/**
+ * Platform share image: name and headline on the studio background, Volt Cyan accent, in the
+ * page's locale (src/lib/og/card.ts). If text rendering fails, the English next/og card.
+ */
+export default async function OpengraphImage({ params }: { params: Promise<{ locale: string }> }) {
+  const { locale: raw } = await params;
+  const locale = isLocale(raw) ? raw : DEFAULT_LOCALE;
+  try {
+    const png = await renderShareCard({
+      title: env.PLATFORM_NAME,
+      headline: marketingMessages[locale].hero.headline,
+      accent: '#22d3ee',
+      locale,
+    });
+    return new Response(new Uint8Array(png), { headers: { 'Content-Type': 'image/png' } });
+  } catch (error) {
+    console.error('[og] share card failed, using the fallback', error);
+  }
   const marketingCopy = marketingMessages.en;
   return new ImageResponse(
     <div

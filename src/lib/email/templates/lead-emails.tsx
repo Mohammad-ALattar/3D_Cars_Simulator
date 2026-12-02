@@ -1,6 +1,8 @@
 import { render, toPlainText } from '@react-email/render';
 
 import { type LeadCustomer, type LeadSummaryLine, type LeadVehicleInfo } from '@/db/schema';
+import { dirOf, type Locale } from '@/i18n/locales';
+import { emailMessages, type EmailMessages } from '@/i18n/messages/email';
 
 /** Plain, email-client-safe markup (tables + inline styles). */
 const td = {
@@ -10,9 +12,18 @@ const td = {
   verticalAlign: 'top' as const,
 };
 
-function Frame({ title, children }: { title: string; children: React.ReactNode }) {
+function Frame({
+  title,
+  locale,
+  children,
+}: {
+  title: string;
+  locale: Locale;
+  children: React.ReactNode;
+}) {
+  const dir = dirOf(locale);
   return (
-    <html lang="en">
+    <html lang={locale} dir={dir}>
       <head>
         <meta charSet="utf-8" />
         <title>{title}</title>
@@ -22,7 +33,9 @@ function Frame({ title, children }: { title: string; children: React.ReactNode }
           margin: 0,
           padding: '24px',
           backgroundColor: '#f4f4f5',
-          fontFamily: 'Arial, sans-serif',
+          fontFamily: 'Arial, Tahoma, sans-serif',
+          direction: dir,
+          textAlign: dir === 'rtl' ? 'right' : 'left',
         }}
       >
         <table role="presentation" width="100%" cellPadding={0} cellSpacing={0}>
@@ -80,64 +93,68 @@ function Rows({ rows }: { rows: { label: string; value: string; note?: string }[
   );
 }
 
-const summaryRows = (summary: LeadSummaryLine[]) =>
+const summaryRows = (summary: LeadSummaryLine[], copy: EmailMessages['lead']) =>
   summary.map((l) => ({
     label: l.label,
     value: l.value,
-    note: l.legalWarning
-      ? 'Darker than the configured legal limit'
-      : l.notRendered
-        ? 'Not shown in the 3D preview'
-        : undefined,
+    note: l.legalWarning ? copy.legalNote : l.notRendered ? copy.notRenderedNote : undefined,
   }));
 
+/** To the shop, in the shop's default language (PLAN D6). */
 export async function renderTenantLeadEmail(p: {
   tenantName: string;
   customer: LeadCustomer;
   vehicleInfo: LeadVehicleInfo | null;
+  /** The summary in `locale`. */
   summary: LeadSummaryLine[];
+  locale: Locale;
 }) {
+  const copy = emailMessages[p.locale].lead;
   const vehicle = p.summary.find((l) => l.key === 'vehicle')?.value ?? '';
-  const subject = `New quote request: ${vehicle} (${p.customer.fullName})`;
+  const subject = copy.tenantSubject(vehicle, p.customer.fullName);
   const own = p.vehicleInfo
     ? [p.vehicleInfo.year, p.vehicleInfo.make, p.vehicleInfo.model].filter(Boolean).join(' ')
     : '';
   const html = await render(
-    <Frame title={subject}>
-      <h1 style={{ fontSize: '20px', margin: '0 0 16px' }}>New quote request</h1>
+    <Frame title={subject} locale={p.locale}>
+      <h1 style={{ fontSize: '20px', margin: '0 0 16px' }}>{copy.tenantTitle}</h1>
       <Rows
         rows={[
-          { label: 'Name', value: p.customer.fullName },
-          { label: 'Email', value: p.customer.email },
-          { label: 'Phone', value: p.customer.phone },
-          { label: 'ZIP / postal code', value: p.customer.zip },
-          ...(own ? [{ label: 'Their vehicle', value: own }] : []),
+          { label: copy.fields.name, value: p.customer.fullName },
+          { label: copy.fields.email, value: p.customer.email },
+          { label: copy.fields.phone, value: p.customer.phone },
+          { label: copy.fields.zip, value: p.customer.zip },
+          ...(own ? [{ label: copy.fields.vehicle, value: own }] : []),
         ]}
       />
-      <h2 style={{ fontSize: '16px', margin: '24px 0 8px' }}>Configuration</h2>
-      <Rows rows={summaryRows(p.summary)} />
+      <h2 style={{ fontSize: '16px', margin: '24px 0 8px' }}>{copy.configuration}</h2>
+      <Rows rows={summaryRows(p.summary, copy)} />
     </Frame>,
   );
   return { subject, html, text: toPlainText(html) };
 }
 
+/** To the customer, in the language they used on the site (PLAN D6). */
 export async function renderCustomerLeadEmail(p: {
   tenantName: string;
   customerName: string;
+  /** The summary in `locale`. */
   summary: LeadSummaryLine[];
   contact: { email: string | null; phone: string | null };
+  locale: Locale;
 }) {
-  const subject = `We received your request: ${p.tenantName}`;
+  const copy = emailMessages[p.locale].lead;
+  const subject = copy.customerSubject(p.tenantName);
   const reach = [p.contact.phone, p.contact.email].filter(Boolean).join(' · ');
   const html = await render(
-    <Frame title={subject}>
-      <h1 style={{ fontSize: '20px', margin: '0 0 12px' }}>{`Thanks, ${p.customerName}!`}</h1>
+    <Frame title={subject} locale={p.locale}>
+      <h1 style={{ fontSize: '20px', margin: '0 0 12px' }}>{copy.customerTitle(p.customerName)}</h1>
       <p style={{ margin: '0 0 16px', fontSize: '15px' }}>
-        {`${p.tenantName} received your request and will contact you with a quote.`}
-        {reach ? ` You can also reach them at ${reach}.` : ''}
+        {copy.customerBody(p.tenantName)}
+        {reach ? copy.customerReach(reach) : ''}
       </p>
-      <h2 style={{ fontSize: '16px', margin: '16px 0 8px' }}>Your build</h2>
-      <Rows rows={summaryRows(p.summary)} />
+      <h2 style={{ fontSize: '16px', margin: '16px 0 8px' }}>{copy.yourBuild}</h2>
+      <Rows rows={summaryRows(p.summary, copy)} />
     </Frame>,
   );
   return { subject, html, text: toPlainText(html) };

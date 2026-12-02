@@ -71,6 +71,20 @@
       "when": 1796077945052,
       "tag": "0009_localized_text",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796079434212,
+      "tag": "0010_lead_locale",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796079626534,
+      "tag": "0011_user_locale",
+      "breakpoints": true
     }
   ]
 }
