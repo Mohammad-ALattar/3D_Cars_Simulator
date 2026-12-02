@@ -5,6 +5,9 @@ the Next.js block managed by `next dev`; the two are meant to be read together.
 
 - The source of truth for this project is [docs/PLAN.md](docs/PLAN.md). Read it before you make changes.
   Treat §2 "Decisions" as fixed. Ask about anything unclear or not specified instead of assuming.
+- [docs/ENGINEERING.md](docs/ENGINEERING.md) is the binding engineering bar (structure, TypeScript, validation and
+  security, performance and bundle budgets, i18n/RTL, SEO, accessibility, testing). Read it before you change code and
+  follow it. A change to a rule goes into that file in the same PR, with the reason.
 - For Next.js APIs and conventions, follow the version-matched docs in `node_modules/next/dist/docs/`
   (see AGENTS.md) over memory. If they conflict with PLAN.md on _what_ to build, PLAN.md wins and the
   conflict is raised (e.g. PLAN's `middleware.ts` became `proxy.ts` in Next 16).

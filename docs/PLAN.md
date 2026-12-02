@@ -1,6 +1,6 @@
 # 3D Car Simulator — Revamp Plan
 
-> Status: **draft for discussion** (2026-11-28). Nothing here is implemented yet.
+> Status: Phases 1–3 are done (merged to main). **Phase 4 "Market-ready"** is in progress (§11).
 > Audience: the developer and Claude Code. Treat "Decisions" as fixed and "Open questions" as not decided — ask before assuming.
 
 ## 1. Context
@@ -8,6 +8,8 @@
 The current app (`3D_Cars_Simulator/`, Vite + React 18 + R3F) is a token-gated configurator for window tint and PPF. Users open `/view/:token`, pick a vehicle (Coupe / Pickup / SUV), paint color, PPF kit, and tint level per window, then submit a lead to an external PHP API.
 
 That backend **is not available** and will not be used. The legacy code is a reference for behavior, mesh names, and assets only. It is not a base to build on (see §10 for its known bugs, so they are not ported).
+
+**Phase 4 "Market-ready" (from 2026-11-30):** make the product sellable in Arabic-speaking markets (Arabic + English, full RTL) and meet the engineering bar in [docs/ENGINEERING.md](ENGINEERING.md). We build with the current 3 vehicles for development and internal use only. There are no client demos until licensed generic models replace them (ASSETS.md).
 
 ## 2. Decisions
 
@@ -18,7 +20,7 @@ That backend **is not available** and will not be used. The legacy code is a ref
 | D3 | **Next.js App Router, full-stack, one repo.** No separate backend project. Extract an API later only if a mobile app or heavy integrations appear. |
 | D4 | **No pricing** in the configurator for now. |
 | D5 | **Vehicles:** only the 3 existing models (Coupe `Car.glb`, SUV Ford Bronco, Pickup GMC Sierra). |
-| D6 | **English only.** Don't build i18n infrastructure yet. Keep strings in one place per feature so it can be added later. |
+| D6 | **Arabic + English, full RTL** (replaces "English only", 2026-11-30). The locale is always in public URLs (`/en/…`, `/ar/…`). Typed in-repo dictionaries and `Intl`, with no i18n library. Each tenant has a default locale and a set of enabled locales. Tenant content (catalog names and specs, contact, gallery captions) is stored per locale and falls back to the tenant's default. The dashboard is AR/EN, chosen per user. Super admin stays English only. Arabic uses Western digits (`ar-u-nu-latn`). Leads store their locale: the shop's email uses the shop's default locale, and the customer's confirmation uses the lead's locale. |
 | D7 | **Creative direction:** the 3D car is the hero of every surface (see §7). |
 | D8 | **Platform name/domain: not decided.** Use env `PLATFORM_ROOT_DOMAIN` and `PLATFORM_NAME` everywhere. Never hardcode a domain or brand. |
 | D9 | **Onboarding is invite-only.** A platform super admin creates the tenant and invites its owner by email. No public signup. |
@@ -26,6 +28,10 @@ That backend **is not available** and will not be used. The legacy code is a ref
 | D11 | **SaaS billing: later.** No Stripe now, but keep `tenants.status` so billing can suspend later. |
 | D12 | **Catalog content is per tenant.** Legacy Autobahn film specs are NOT a global default. Each tenant edits its own films/kits/paints and spec text. The seed demo tenant may use the legacy specs as sample data. |
 | D13 | **Tenant gallery: yes, small scope** (see §5 and Phase 3). |
+| D14 | **WhatsApp handoff by `wa.me` deep link** (per-tenant number, prefilled localized summary and a link to the saved design). The WhatsApp Business Platform API is a later, paid option (per-message pricing by Meta). |
+| D15 | **Shared designs:** unguessable id, `noindex`. Anonymous shares expire after 90 days (410 Gone); a design attached to a lead lives as long as the lead. |
+| D16 | **Tenant packages** (named bundles of PPF, tint and services) may store a "starting from" price (`amountMinor`, `currency` ∈ SAR, AED, JOD, USD). It is **never displayed** until D4 changes. |
+| D17 | **Engineering bar:** [docs/ENGINEERING.md](ENGINEERING.md) is binding for all code. CI enforces it wherever it can. |
 
 ## 3. Stack
 
@@ -41,12 +47,15 @@ That backend **is not available** and will not be used. The legacy code is a ref
 | Email | Resend (+ React Email templates) | Lead notification to the tenant, confirmation to the customer. |
 | File storage | Cloudflare R2 (S3 API), `aws4fetch` (SigV4), `sharp` (validation + WebP) | Tenant logos and gallery photos: presigned browser PUT to `tmp/`, then a server finalize (docs/STORAGE.md). GLB models stay as static, versioned assets. |
 | Bot protection | Cloudflare Turnstile + honeypot field on the lead form | Public lead form = spam target. |
+| i18n | Typed dictionaries in `src/i18n/` (`ar` must satisfy the type of `en`) + `Intl` (numbers, dates, plurals) | No dependency. Server components load one locale; client components receive only the strings they use as props. next-intl was considered: good, but it duplicates our proxy routing and adds a client runtime. |
+| Fonts | Geist (body) + Orbitron (display); Arabic: IBM Plex Sans Arabic (body) + Reem Kufi (display), all via `next/font` (self-hosted, subset) | Arabic faces render Arabic text only; Latin text, digits and product codes keep Geist/Orbitron. |
+| Security | Nonce-based CSP from `proxy.ts`, HSTS and the standard headers; Postgres fixed-window rate limiting on public actions | No Redis/Upstash dependency. The client IP comes only from the platform's trusted header, never from the first `X-Forwarded-For` value. |
 | UI | Tailwind + shadcn/ui (only the components actually used), `vaul` for mobile sheets, `lucide-react` | |
 | Tests | Vitest (pure logic), Playwright (flows) | |
 | Hosting | Vercel (wildcard subdomain + custom domains API later) | |
 | Package manager | pnpm | |
 
-**Do not add:** Redux, axios, framer-motion, postprocessing (unless a specific effect is approved), date libraries, unused shadcn components.
+**Do not add:** Redux, axios, framer-motion, postprocessing (unless a specific effect is approved), date libraries, unused shadcn components, i18n libraries (next-intl, i18next, Lingui), `negotiator`/locale matchers (a small tested parser is enough), import-boundary ESLint plugins (core `no-restricted-imports` does it).
 
 ## 4. Tenancy & routing
 
@@ -59,6 +68,17 @@ That backend **is not available** and will not be used. The legacy code is a ref
 - Platform-only routes (`/dashboard`, `/admin`, `/login`, `/invite`, `/api/auth`) 404 on tenant hosts, because they don't exist under `/sites/[tenant]`.
 - Tenant branding (logo, primary/accent colors, radius, contact info) is loaded in the tenant layout and injected as CSS variables. Components use only tokens, never hardcoded hex.
 - No tokens in URLs. The tenant comes from the host, and lead ownership comes from `tenantId`.
+- **Locale (Phase 4, D6).** The proxy decides the locale in the same pure `decideRoute` step:
+  - Public URLs always start with `/en` or `/ar`.
+  - An unprefixed path gets a **307** to `/{locale}{path}?{query}`. The locale comes from the `locale` cookie, then `Accept-Language`, then the tenant's default (platform: `en`), and is limited to the tenant's enabled locales. A prefix the tenant hasn't enabled gets a **307** to its default. Both responses send `Vary: Accept-Language, Cookie`. They are negotiated, so they are never 308; 308 stays for permanent moves such as `www` → apex.
+  - Internal rewrites: tenant `/{locale}/sites/{slug}/…`; platform `/{locale}/…`. The root layout is `app/[locale]/layout.tsx` and sets `<html lang dir>` from the route param.
+  - `/dashboard/**` has no locale in the URL. It is rewritten to the user's locale: the cookie written from `users.locale`, else the tenant's default. `/admin`, `/login` and `/invite` are rewritten to `/en`.
+- **Custom domains (Phase 4).** A host that is neither the platform nor `{slug}.{root}` is looked up in `domains` (verified only):
+  - Hosts that fail syntax checks never reach the DB.
+  - Unknown-host lookups are rate-limited.
+  - Results are cached in a bounded LRU (positive and negative entries, max size and TTLs set in code).
+
+The tree below is the Phase 3 layout. In Phase 4 every surface moves under `app/[locale]/` (`robots.ts`, `sitemap.ts` and `api/` stay at the root), and the tenant site gains `d/[shareId]/` (shared design) and `quiz/`. The dashboard settings gain `packages/`, `team/` and `domains/`.
 
 ```
 app/
@@ -98,7 +118,11 @@ app/
 - **Configure:** the configurator (§6). Ends with summary → lead form.
 - **Services:** PPF kits and tint films explained (specs from the tenant's own catalog, D12).
 - **Gallery:** the shop's real work photos, grid + lightbox. The page is hidden when the tenant has no images.
-- **Contact:** shop address, phone, hours, map link.
+- **Contact:** shop address, phone, WhatsApp, hours, map link.
+- **Protection quiz** (Phase 4): 4 questions (use, parking, main concern, ownership horizon) → a recommended tenant package, with "Customize in 3D" opening the configurator preloaded with it.
+- **Shared design** `/{locale}/d/{shareId}` (Phase 4): the snapshot, the summary and "Open in configurator". It is `noindex`, and its OG image is the snapshot.
+- **Locale switcher** in the header (hidden when the tenant enables one locale).
+- After a lead is submitted: **"Continue on WhatsApp"** (`wa.me` link with a localized summary and the shared-design link) when the tenant has a WhatsApp number.
 
 ### Dashboard (tenant staff)
 - **Overview:** lead counts (new / this week), latest leads.
@@ -106,7 +130,10 @@ app/
 - **Settings → Branding:** logo, colors, contact info, live preview.
 - **Settings → Catalog:** enable/disable vehicles, PPF kits, films, paint colors. Edit film spec text (UV/heat rejection, warranty, etc.).
 - **Settings → Gallery:** upload / reorder / delete photos. Max 30 images, max 8MB each, server-side resize to WebP (1600px + 400px thumb), optional caption and vehicle tag.
-- **Settings → Team:** owner invites staff (phase 4).
+- **Settings → Team:** owner invites staff (phase 4). The last owner can't be removed.
+- **Settings → Packages** (Phase 4, owner): named bundles of PPF, tint and services from the tenant's catalog, with localized name and description, quiz tags and order. They are shown on Services and in the configurator. The optional "starting from" price is stored but not displayed (D16).
+- **Settings → Domains** (Phase 4, owner): add a custom domain (Vercel Domains API), show the DNS/TXT records, verify, choose the primary (canonical) domain, remove.
+- **Settings → Language** (Phase 4, owner): default locale and enabled locales. Each user picks their own dashboard language.
 
 ### Super admin (`/admin`)
 - **Tenants:** list, create (name, slug, notification email), edit, suspend/reactivate. Creating a tenant also creates its default empty catalog.
@@ -194,10 +221,14 @@ export const suv = {
 ### 6.5 Creative features (in priority order)
 1. **Camera per step** (mentioned above).
 2. **PPF zone highlight:** hovering a kit pulses/outlines the covered zones.
-3. **Driver's-seat view:** interior camera that shows how dark the tint looks from inside.
-4. **Day / night** environment toggle.
-5. **Snapshot:** a PNG of the current build (`gl.domElement.toDataURL` with `preserveDrawingBuffer` only during capture), attached to the lead and downloadable.
-6. **Share link** (URL state).
+3. **Driver's-seat view:** an interior camera that shows how dark the tint looks from inside. Phase 4: a `driverSeat: { position, target, fov }` per vehicle config and a `driver` camera preset with a narrow orbit range.
+4. **Day / night** environment toggle. Phase 4: a second baked environment (`env/day.v{n}.ktx2`), loaded only on first toggle; `light=day|night` in the store and URL. The switch changes only the environment and uniforms: the same shader programs in both modes (tested).
+5. **Snapshot** (Phase 4, replaces the earlier `toDataURL`/`preserveDrawingBuffer` idea):
+   - Render the current build to an **offscreen render target** at 1200×630 with a separate "beauty" camera. Read it back and encode it as WebP.
+   - The visible canvas is never resized or re-rendered, so nothing flickers.
+   - Upload it through the presign → PUT → finalize flow (docs/STORAGE.md). The designs presign is rate-limited separately and pins the exact maximum `Content-Length` and type. Finalize rejects anything that isn't exactly 1200×630 WebP.
+   - The snapshot is attached to the lead email and shown on the shared-design page.
+6. **Share link:** a `sharedDesigns` row (D15) with a public page per design. Submitting a lead creates one automatically.
 
 ## 7. Design direction — "Night Studio Showroom"
 
@@ -208,6 +239,16 @@ export const suv = {
 - **Platform hero:** one sticky canvas, and scrolling drives a timeline: car rotates → paint changes → PPF zones shimmer → windows darken → CTA. Use a scroll-progress value fed into the store. Respect `prefers-reduced-motion` (static sequence of frames instead).
 - **Tenant hero:** same component, tenant colors, CTA "Design yours" → `/configure`.
 - Accessibility: Radix Slider with snap steps and labels, full keyboard support, visible focus, AA contrast on glass panels.
+- **Arabic typography (Phase 4):** IBM Plex Sans Arabic for body text (pairs with Geist) and Reem Kufi for display (geometric Kufi, matches Orbitron).
+  - They join the same font stacks, so Arabic glyphs use the Arabic faces and Latin text, digits and product codes keep Geist/Orbitron.
+  - Arabic faces are preloaded only on `/ar` pages.
+  - No letter-spacing on Arabic display text; body text gets a taller line-height.
+  - Budgets (LCP, CLS, INP, 3D) must pass in both locales.
+- **RTL (Phase 4):**
+  - Logical CSS only (`ms/me/ps/pe`, `start/end`, `text-start/end`, `border-s/e`, `rounded-s/e`); the build checks it, see ENGINEERING.md.
+  - Layouts mirror: panels and drawers open from the inline end, and motion that follows reading direction mirrors.
+  - Icons that imply direction (chevrons, back arrows) flip. Gallery arrow keys follow reading direction.
+  - **Not mirrored:** the 3D scene, the orbit and the hero camera path (physical space, not text). Phone numbers, emails, VLT values and product codes are isolated with `<bdi>`/`dir="ltr"`.
 
 ## 8. Data model (Drizzle, MVP)
 
@@ -229,6 +270,29 @@ leads       { id, tenantId, status, customer jsonb { fullName, email, phone, zip
 leadEvents  { id, leadId, type: 'status_change'|'note', payload jsonb, userId, createdAt }
 platformLeads { id, name, email, company, message, createdAt }               // "request access" form
 ```
+
+**Phase 4 additions (additive migrations; `LocalizedText = Partial<Record<Locale, string>>`):**
+
+```ts
+tenants        + defaultLocale ('en'|'ar'), enabledLocales text[] (must contain the default),
+                 contact.whatsapp (E.164), contact.address/hours → LocalizedText
+catalog        overrides: names, spec labels/values, tint legal note, service names/tiers → LocalizedText
+galleryImages  caption → LocalizedText
+users          + locale ('en'|'ar'|null)                                   // dashboard language
+leads          + locale, summaryByLocale (tenant's enabled locales, resolved at submit),
+                 sharedDesignId, quiz jsonb (optional answers)
+sharedDesigns  { id (16 random bytes, base64url), tenantId, configuration, summaryByLocale, locale,
+                 snapshotKey, leadId?, createdAt, expiresAt? }               // D15
+servicePackages { id, tenantId, name, description (LocalizedText), items { ppfPackageId?, tintProductId?,
+                 serviceIds[] }, quizTags text[], sortOrder, enabled,
+                 startingFrom { amountMinor, currency: 'SAR'|'AED'|'JOD'|'USD' } | null }   // D16, never shown
+rateLimits     { key (PK, hash of client IP + tenant + action), count, windowStart }
+domains        + verification jsonb (Vercel's records), lastCheckedAt
+```
+
+- `localized(text, locale, tenantDefault)`: the requested locale, else the tenant default, else the first non-empty value.
+- Stored plain strings are migrated to `{ [tenantDefault]: value }`, and the schemas accept them during the transition.
+- Platform catalog defaults (`src/features/catalog/defaults.ts`) ship English and Arabic.
 
 - `configuration` is validated with the same zod schema as the client before insert.
 - Every dashboard query is scoped by the session's `tenantId` (one helper `requireTenant()`; no raw queries without it). Admin routes use `requireSuperAdmin()`. Suspended tenants: the site shows an "unavailable" page and the lead action rejects.
@@ -332,16 +396,37 @@ Estimates are rough guesses for one developer, not measured.
     - `/configure`: LCP 0.74–0.86 s, INP 64–128 ms, CLS 0, interactive 3D 3.84–4.80 s ✅.
     - Hero scroll (`pnpm perf:hero-scroll`, ≥ 50 fps, no task > 100 ms, INP < 200 ms): desktop 59.7 fps, 4× CPU 57.6–59.6 fps, iPhone 15 Plus size at 4× CPU 58.8–59.7 fps ✅.
 
-**Phase 4 — Creative + scale (≈1–1.5 weeks)**
-- PPF highlight, driver's-seat view, day/night, snapshot, share link.
-- Custom domains (`domains` table + Vercel Domains API), team invites.
-- ✅ `prefers-reduced-motion` respected. Snapshot attached to the lead email.
+**Phase 4 — Market-ready (≈4–5 weeks; replaces "Creative + scale", 2026-11-30)**
+
+One feature branch per step, committed and pushed per step. Review checkpoints come after step 4, after step 8 (with `/ar` screenshots and the Arabic copy export, `docs/i18n/ar-copy-review.md`, reviewed before step 6 starts), and after each of steps 9–15.
+
+| # | Step | Acceptance |
+|---|---|---|
+| 1 | PLAN updates, `docs/ENGINEERING.md`, CLAUDE.md points to it | Docs reviewed |
+| 2 | Engineering guardrails: feature public entry points, boundary lint, no-non-null rule, `server-only` check, `process.env` ban, `pnpm audit` in CI, physical-CSS check (report-only) | Lint passes with the boundaries on; no behaviour change |
+| 3 | Perf gates in CI: `perf:ux` (LCP, CLS, INP; interactive 3D reported only, CI has no GPU) and a JS bundle budget per route (fails on > 10 % regression) | A forced regression fails CI |
+| 4 | Security: CSP (report-only first), HSTS and headers, rate limiting (trusted client IP), zod at every boundary, authz matrix test for every server action | Every action is in the matrix; rate-limit and header tests pass; no CSP reports in the full e2e run |
+| 5 | i18n routing (307 + `Vary`), dictionaries, `[locale]` root layout, fonts, RTL conversion, `Intl` formatting | Every spec passes in both locales; budgets pass on `/ar` |
+| 6 | Localized tenant content and locale settings | Fallback tests; migration round-trip |
+| 7 | hreflang, canonical per locale, sitemap alternates, JSON-LD; lead locale and emails; dashboard per-user locale | SEO spec per locale and host; emails render with the right `lang`/`dir` |
+| 8 | CSP enforcing | Full e2e passes with enforcing CSP |
+| 9 | WhatsApp deep link | Message builder tests; e2e link |
+| 10 | Snapshot (offscreen) + share page + expiry | No flicker or resize during capture (e2e); programs unchanged; 410 after expiry; cross-tenant read blocked |
+| 11 | Quiz + tenant packages | `recommend()` tests; quiz → configurator → lead e2e; no price rendered |
+| 12 | Driver's-seat view + day/night | Same programs in both lights; day environment loads only on toggle |
+| 13 | Team invites | Owner invites staff; staff can't open owner pages; the last owner stays |
+| 14 | Custom domains | Vercel client tests; bounded cache + unknown-host rate limit tests; unverified domains never route |
+| 15 | Acceptance: budgets re-measured in both locales (median of 5) and recorded here | All checks above pass |
+
+- ✅ `prefers-reduced-motion` respected in both locales. Snapshot attached to the lead email. Arabic pages are fully RTL, and keyboard order follows the visual order.
 
 ## 12. Open questions
 
 All earlier questions are resolved (D8–D13). Still to decide before the related phase:
 - Platform name and domain (D8), needed before deploying to production.
 - Billing provider and plans (D11), not before Phase 4.
+- Target countries (phone formats, `og:locale` region such as `ar_SA` vs `ar_JO`, VAT later).
+- Who reviews the Arabic copy before launch (native speaker; see §13).
 
 ## 13. Pre-launch checklist
 
@@ -351,4 +436,9 @@ Must be done (and reported) before the first production launch:
 - **Model licences:** resolve the "unknown" licences in ASSETS.md (blocks launch).
 - **Uploads (R2):** bucket, public domain, scoped API token, CORS for `PUT` from the platform origin, lifecycle rule `tmp/` → delete after 1 day (docs/STORAGE.md). Then one real upload end to end on a preview (logo + gallery photo).
 - **Platform site settings:** `DEMO_TENANT_SLUG` (an active demo shop) and `PLATFORM_LEADS_EMAIL` (who gets access requests).
+- **Arabic copy:** native-speaker review of every Arabic dictionary and the Arabic catalog defaults.
+- **CSP:** enforcing on the preview deployment, with no violation reports during a manual pass of every surface.
+- **HSTS `preload`:** decide after the platform domain is chosen (D8). Until then, HSTS ships without `preload`.
+- **Custom domains:** `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID` set on the deployment; one real domain added and verified end to end.
+- **Shared designs:** the daily cleanup cron is enabled, and expired designs return 410.
 - **Hero budget margin:** the platform hero's interactive 3D sits at 4.3–4.9 s of the 5 s budget on 4G + 4× CPU; re-measure on the preview deployment (real CDN, brotli) before launch.
