@@ -79,7 +79,7 @@ function inviteResultToState(result: InviteAndEmailResult): ActionState {
   }
 }
 
-export async function inviteOwnerAction(tenantId: string, values: unknown): Promise<ActionState> {
+export async function inviteOwnerAction(tenantId: unknown, values: unknown): Promise<ActionState> {
   const session = await requireSuperAdmin();
   const id = z.uuid().safeParse(tenantId);
   const parsed = inviteOwnerSchema.safeParse(values);
@@ -102,7 +102,7 @@ export async function inviteOwnerAction(tenantId: string, values: unknown): Prom
   return inviteResultToState(result);
 }
 
-export async function resendInvitationAction(invitationId: string): Promise<ActionState> {
+export async function resendInvitationAction(invitationId: unknown): Promise<ActionState> {
   const session = await requireSuperAdmin();
   const id = z.uuid().safeParse(invitationId);
   if (!id.success) return { status: 'error', message: commonCopy.unexpectedError };
@@ -111,7 +111,7 @@ export async function resendInvitationAction(invitationId: string): Promise<Acti
   return inviteResultToState(result);
 }
 
-export async function revokeInvitationAction(invitationId: string): Promise<ActionState> {
+export async function revokeInvitationAction(invitationId: unknown): Promise<ActionState> {
   await requireSuperAdmin();
   const id = z.uuid().safeParse(invitationId);
   if (!id.success) return { status: 'error', message: commonCopy.unexpectedError };

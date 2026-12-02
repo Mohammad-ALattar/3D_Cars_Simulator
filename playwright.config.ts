@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-import { E2E_HOST, E2E_PORT } from './tests/e2e/fixtures';
+import { CSP_REPORT_FILE, E2E_HOST, E2E_PORT } from './tests/e2e/fixtures';
 
 /**
  * E2E against `next dev` (NODE_ENV=development): the .mail/ dev transport is impossible in
@@ -13,6 +13,7 @@ const isCI = Boolean(process.env.CI);
 export default defineConfig({
   testDir: './tests/e2e',
   globalSetup: './tests/e2e/global-setup.ts',
+  globalTeardown: './tests/e2e/global-teardown.ts',
   fullyParallel: false,
   workers: 1,
   forbidOnly: isCI,
@@ -49,6 +50,7 @@ export default defineConfig({
       PLATFORM_ROOT_DOMAIN: `${E2E_HOST}:${PORT}`,
       DEMO_TENANT_SLUG: 'demo',
       PLATFORM_LEADS_EMAIL: 'platform-owner@example.com',
+      CSP_REPORT_FILE,
     },
     // Opt-in only: reusing an unknown server on this port would test the wrong app.
     reuseExistingServer: process.env.E2E_REUSE_SERVER === '1',

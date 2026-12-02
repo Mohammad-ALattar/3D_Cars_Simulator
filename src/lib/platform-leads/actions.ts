@@ -1,19 +1,18 @@
 'use server';
 
-import { headers } from 'next/headers';
-
 import { db } from '@/db';
 import { platformLeads } from '@/db/schema';
 import { env } from '@/env';
 import { sendEmail } from '@/lib/email';
 import { renderPlatformLeadEmail } from '@/lib/email/templates/platform-lead-email';
+import { limitRequest, requestClientIp, trustedIp } from '@/lib/rate-limit';
 import { verifyTurnstile } from '@/lib/turnstile';
 
 import { requestAccessInputSchema, type RequestAccessResult } from './schema';
 
 /**
- * "Request access" (PLAN §5): honeypot → Turnstile → zod → platform_leads row → email to
- * PLATFORM_LEADS_EMAIL (skipped and logged when unset). Typed results, never thrown strings.
+ * "Request access" (PLAN §5): zod → honeypot → rate limit (trusted client IP) → Turnstile →
+ * platform_leads row → email to PLATFORM_LEADS_EMAIL (skipped and logged when unset). Typed results, never thrown strings.
  */
 export async function requestAccess(raw: unknown): Promise<RequestAccessResult> {
   const parsed = requestAccessInputSchema.safeParse(raw);
@@ -23,8 +22,12 @@ export async function requestAccess(raw: unknown): Promise<RequestAccessResult> 
   // Bots that fill the hidden field get a normal-looking success and nothing is stored.
   if (input.website !== '') return { ok: true };
 
-  const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
-  if (!(await verifyTurnstile(input.turnstileToken, ip))) return { ok: false, code: 'bot' };
+  const ip = await requestClientIp();
+  if (!(await limitRequest('requestAccess', 'platform', ip)).ok) {
+    return { ok: false, code: 'rate_limited' };
+  }
+  if (!(await verifyTurnstile(input.turnstileToken, trustedIp(ip))))
+    return { ok: false, code: 'bot' };
 
   try {
     const [row] = await db

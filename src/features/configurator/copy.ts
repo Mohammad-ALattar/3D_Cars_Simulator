@@ -80,6 +80,8 @@ export const configuratorCopy = {
       invalid: 'Some details look wrong. Please check the form.',
       bot: 'We could not verify the request. Please try again.',
       unavailable: 'This shop is not accepting requests right now.',
+      rate_limited:
+        'Too many requests from this connection. Please wait a few minutes and try again.',
       server: 'Something went wrong. Please try again.',
     },
     successTitle: 'Thanks! Your request is on its way.',

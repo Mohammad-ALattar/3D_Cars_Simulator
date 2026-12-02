@@ -11,6 +11,11 @@ export const E2E_FLOW_OWNER = { email: 'e2e-flow@example.com', password: 'e2e-fl
 export const E2E_PORT = Number(process.env.E2E_PORT ?? 4317);
 /** Reserved .test TLD, mapped to 127.0.0.1 by Chromium (playwright.config.ts). */
 export const E2E_HOST = 'platform.test';
+
+/** CSP violation reports from the dev server (CSP_REPORT_FILE); global-teardown.ts fails on any. */
+export const CSP_REPORT_FILE = path.resolve('.csp-reports', 'e2e.ndjson');
+/** The deliberate violation of security-headers.spec.ts; global-teardown.ts ignores it. */
+export const CSP_CANARY_HOST = 'csp-canary.invalid';
 export const ROOT = `${E2E_HOST}:${E2E_PORT}`;
 export const tenantUrl = (slug: string, pathname = '/') => `http://${slug}.${ROOT}${pathname}`;
 

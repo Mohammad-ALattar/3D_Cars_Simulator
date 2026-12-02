@@ -19,6 +19,8 @@ next-env.d.ts
 .mail/
 # dev upload driver (local stand-in for R2)
 .uploads/
+# CSP violation reports collected during e2e (CSP_REPORT_FILE)
+.csp-reports/
 
 # tests
 coverage/

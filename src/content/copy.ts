@@ -414,6 +414,7 @@ export const marketingCopy = {
     errors: {
       invalid: 'Check the highlighted fields and try again.',
       bot: 'The browser check failed. Try again.',
+      rate_limited: 'Too many requests from this connection. Please try again in an hour.',
       server: 'Something went wrong on our side. Please try again in a moment.',
     },
   },

@@ -50,6 +50,13 @@
       "when": 1795961623286,
       "tag": "0006_platform_lead_status",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796066001284,
+      "tag": "0007_rate_limits",
+      "breakpoints": true
     }
   ]
 }

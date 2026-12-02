@@ -4,6 +4,7 @@ import { headers } from 'next/headers';
 
 import { sendEmail } from '@/lib/email';
 import { renderCustomerLeadEmail, renderTenantLeadEmail } from '@/lib/email/templates/lead-emails';
+import { limitRequest, requestClientIp, trustedIp } from '@/lib/rate-limit';
 import { TENANT_HEADER } from '@/lib/tenancy/routing';
 import { verifyTurnstile } from '@/lib/turnstile';
 
@@ -11,8 +12,9 @@ import { createLead } from './create';
 import { submitLeadInputSchema, type SubmitLeadResult } from './schema';
 
 /**
- * Lead submission (PLAN §8): honeypot → Turnstile → zod → tenant from the proxy-set host header
- * (never from the payload) → catalog validation → insert → tenant + customer emails.
+ * Lead submission (PLAN §8): zod → honeypot → tenant from the proxy-set host header (never from
+ * the payload) → rate limit (trusted client IP + tenant) → Turnstile → catalog validation → insert →
+ * tenant + customer emails.
  * Errors are typed results, not thrown strings.
  */
 export async function submitLead(raw: unknown): Promise<SubmitLeadResult> {
@@ -27,8 +29,10 @@ export async function submitLead(raw: unknown): Promise<SubmitLeadResult> {
   const tenantSlug = h.get(TENANT_HEADER);
   if (!tenantSlug) return { ok: false, code: 'unavailable' };
 
-  const ip = h.get('x-forwarded-for')?.split(',')[0]?.trim() ?? null;
-  if (!(await verifyTurnstile(input.turnstileToken, ip))) return { ok: false, code: 'bot' };
+  const ip = await requestClientIp();
+  if (!(await limitRequest('lead', tenantSlug, ip)).ok) return { ok: false, code: 'rate_limited' };
+  if (!(await verifyTurnstile(input.turnstileToken, trustedIp(ip))))
+    return { ok: false, code: 'bot' };
 
   try {
     const result = await createLead(

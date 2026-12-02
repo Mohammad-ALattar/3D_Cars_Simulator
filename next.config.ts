@@ -1,5 +1,7 @@
 import type { NextConfig } from 'next';
 
+import { securityHeaders } from './src/lib/security/csp';
+
 const IMMUTABLE = [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }];
 
 const nextConfig: NextConfig = {
@@ -21,6 +23,9 @@ const nextConfig: NextConfig = {
       { source: '/models/:file*', headers: IMMUTABLE },
       { source: '/env/:file*', headers: IMMUTABLE },
       { source: '/posters/:file*', headers: IMMUTABLE },
+      // HSTS, nosniff, Referrer-Policy, Permissions-Policy, X-Frame-Options on every response. The
+      // CSP is per request (nonce), so it is set in src/proxy.ts.
+      { source: '/:path*', headers: securityHeaders(process.env.NODE_ENV === 'production') },
     ];
   },
 };

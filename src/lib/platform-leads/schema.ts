@@ -15,4 +15,5 @@ export const requestAccessInputSchema = requestAccessFormSchema.extend({
   turnstileToken: z.string().max(4096),
 });
 
-export type RequestAccessResult = { ok: true } | { ok: false; code: 'invalid' | 'bot' | 'server' };
+export type RequestAccessResult =
+  { ok: true } | { ok: false; code: 'invalid' | 'bot' | 'rate_limited' | 'server' };
