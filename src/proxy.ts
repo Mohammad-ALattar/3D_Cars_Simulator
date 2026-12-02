@@ -7,8 +7,11 @@ import {
   PUBLIC_PATH_HEADER,
   stripLocale,
 } from '@/i18n/locales';
-import { buildCsp, createNonce } from '@/lib/security/csp';
+import { buildCsp, createNonce, securityHeaders } from '@/lib/security/csp';
 import { robotsHeaderFor } from '@/lib/seo/rules';
+import { shareErrorPage } from '@/lib/shares/error-page';
+import { sharePathId } from '@/lib/shares/rules';
+import { shareRouteStatus } from '@/lib/shares/route-status';
 import { resolveHost } from '@/lib/tenancy/host';
 import { tenantLocaleSettings } from '@/lib/tenancy/locale-settings';
 import {
@@ -35,6 +38,7 @@ import {
  */
 const CSP_HEADER = 'Content-Security-Policy';
 const ONE_YEAR = 60 * 60 * 24 * 365;
+const SHARE_HEADERS = { 'X-Robots-Tag': 'noindex', 'Referrer-Policy': 'no-referrer' };
 
 export async function proxy(request: NextRequest) {
   const { pathname, search, protocol } = request.nextUrl;
@@ -75,8 +79,9 @@ export async function proxy(request: NextRequest) {
     headers.set(LOCALE_HEADER, decision.locale);
     headers.set(PUBLIC_PATH_HEADER, `${stripLocale(pathname).path}${search}`);
   }
+  const nonce = createNonce();
   const csp = buildCsp({
-    nonce: createNonce(),
+    nonce,
     dev: process.env.NODE_ENV === 'development',
     https: protocol === 'https:',
     // Uploaded images: R2's public URL; without R2 (development), the local driver serves them from
@@ -91,6 +96,28 @@ export async function proxy(request: NextRequest) {
   });
   headers.set(CSP_HEADER, csp);
 
+  // Shared designs (PLAN D15): never indexed, never leak their URL as a referrer. Expired → 410,
+  // unknown or another shop's → 404, both answered here after the same lookup.
+  const shareId = decision.tenantSlug && decision.locale ? sharePathId(pathname) : null;
+  if (shareId && decision.tenantSlug && decision.locale) {
+    const status = await shareRouteStatus(shareId, decision.tenantSlug);
+    if (status !== 'ok') {
+      return new NextResponse(shareErrorPage(status, decision.locale, nonce), {
+        status: status === 'gone' ? 410 : 404,
+        headers: {
+          // A response from the proxy itself: the next.config headers are set here explicitly.
+          ...Object.fromEntries(
+            securityHeaders(process.env.NODE_ENV === 'production').map((h) => [h.key, h.value]),
+          ),
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          [CSP_HEADER]: csp,
+          ...SHARE_HEADERS,
+        },
+      });
+    }
+  }
+
   let response: NextResponse;
   if (decision.type === 'next') {
     response = NextResponse.next({ request: { headers } });
@@ -101,6 +128,7 @@ export async function proxy(request: NextRequest) {
   }
   // Previews are never indexed (robots.txt says so too, for paths the proxy skips).
   if (robots) response.headers.set('X-Robots-Tag', robots);
+  if (shareId) for (const [k, v] of Object.entries(SHARE_HEADERS)) response.headers.set(k, v);
   response.headers.set(CSP_HEADER, csp);
   if (decision.locale && decision.rememberLocale) {
     response.cookies.set(LOCALE_COOKIE, decision.locale, {

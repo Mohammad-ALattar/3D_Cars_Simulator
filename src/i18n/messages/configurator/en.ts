@@ -74,6 +74,17 @@ export const en = {
     vltHelp: 'VLT = visible light let through. Lower is darker.',
     legalWarning: 'May not be street-legal in your area.',
   },
+  /** Share a design (PLAN D15). */
+  share: {
+    cta: 'Share my design',
+    creating: 'Creating your link…',
+    ready: 'Your link is ready',
+    copy: 'Copy link',
+    copied: 'Copied',
+    failed: 'We could not create a link. Please try again.',
+    rateLimited: 'Too many links in a short time. Please try again later.',
+    expiry: 'The link works for 90 days.',
+  },
   /** WhatsApp handoff after a lead (PLAN D14). */
   whatsapp: {
     cta: 'Continue on WhatsApp',

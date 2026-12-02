@@ -10,6 +10,7 @@ import { type Step } from '../../state/store';
 import { describeConfiguration } from '../../summary';
 import { useCatalog } from '../catalog-context';
 import { OptionCard, SectionTitle } from '../OptionCard';
+import { ShareDesign } from '../ShareDesign';
 
 /** Which step edits a summary line (first segment of its key). */
 const EDIT_STEP: Record<string, Step> = {
@@ -109,6 +110,7 @@ export function SummaryStep() {
           </fieldset>
         </>
       )}
+      <ShareDesign />
     </div>
   );
 }

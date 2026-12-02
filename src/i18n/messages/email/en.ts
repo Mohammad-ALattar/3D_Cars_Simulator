@@ -21,6 +21,7 @@ export const en = {
       `${tenantName} received your request and will contact you with a quote.`,
     customerReach: (reach: string) => ` You can also reach them at ${reach}.`,
     yourBuild: 'Your build',
+    viewDesign: 'View your design',
   },
   invite: {
     subject: (tenantName: string) => `You're invited to ${tenantName}`,

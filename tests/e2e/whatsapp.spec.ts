@@ -22,6 +22,12 @@ test('an Arabic lead gets a WhatsApp link to the shop with the build prefilled',
   await page.getByLabel(copy.contact.city).fill('عمّان');
   const submit = page.getByTestId('submit-lead');
   await expect(submit).toBeEnabled({ timeout: 30_000 });
+  // The car is on screen, so the lead's shared design gets its snapshot.
+  await page.waitForFunction(
+    () => Boolean(window.__configuratorDebug?.store.getState().captureSnapshot),
+    null,
+    { timeout: 90_000 },
+  );
   await submit.click();
   await expect(page.getByRole('heading', { name: copy.steps.success.heading })).toBeVisible({
     timeout: 30_000,
@@ -37,8 +43,12 @@ test('an Arabic lead gets a WhatsApp link to the shop with the build prefilled',
   const text = url.searchParams.get('text') ?? '';
   expect(text).toContain('مرحبًا مركز واتساب للتظليل، معك سارة.');
   expect(text).toContain(copy.whatsapp.request(copy.vehicleNames.coupe ?? ''));
-  // The saved design: the configurator in Arabic with the whole build.
+  // The saved design: the lead's shared design page, in Arabic (PLAN D15).
   const design = text.split(`${copy.whatsapp.design} `)[1] ?? '';
-  expect(design.startsWith(tenantUrl('e2e-wa', '/ar/configure?'))).toBe(true);
-  expect(new URL(design).searchParams.get('paint')).toBe('red-solid');
+  expect(design).toMatch(new RegExp(`^${tenantUrl('e2e-wa', '/ar/d/')}[A-Za-z0-9_-]{22}$`));
+  const page2 = await page.context().newPage();
+  await page2.goto(design);
+  await expect(page2.locator('html')).toHaveAttribute('dir', 'rtl');
+  await expect(page2.getByTestId('share-summary')).toContainText(copy.vehicleNames.coupe ?? '');
+  await expect(page2.getByTestId('share-snapshot')).toBeVisible();
 });

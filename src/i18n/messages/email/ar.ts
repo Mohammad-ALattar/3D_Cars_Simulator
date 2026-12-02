@@ -21,6 +21,7 @@ export const ar: EmailMessages = {
     customerBody: (tenantName: string) => `استلم ${tenantName} طلبك وسيتواصل معك بعرض السعر.`,
     customerReach: (reach: string) => ` ويمكنك التواصل معهم أيضًا عبر ${reach}.`,
     yourBuild: 'تصميمك',
+    viewDesign: 'اعرض تصميمك',
   },
   invite: {
     subject: (tenantName: string) => `دعوة للانضمام إلى ${tenantName}`,

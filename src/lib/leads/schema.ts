@@ -37,6 +37,8 @@ export type LeadFormValues = z.infer<typeof leadFormSchema>;
 export const submitLeadInputSchema = leadFormSchema.extend({
   configuration: configurationSchema,
   turnstileToken: z.string().max(4096),
+  /** tmp/ key of the uploaded snapshot (PLAN D15); absent when the browser could not capture one. */
+  snapshotKey: z.string().max(200).nullable().optional(),
 });
 export type SubmitLeadInput = z.infer<typeof submitLeadInputSchema>;
 

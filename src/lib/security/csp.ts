@@ -71,7 +71,9 @@ export function buildCsp(o: CspOptions): string {
     ['style-src-attr', "'unsafe-inline'"],
     ['img-src', list("'self'", 'data:', 'blob:', uploads)],
     ['font-src', "'self'"],
-    ['connect-src', list("'self'", 'blob:', 'data:', r2, TURNSTILE, o.dev && 'ws:')],
+    // Presigned uploads: R2's S3 endpoint; without R2 (development) the local driver on the
+    // platform origin, which tenant sites reach cross-origin.
+    ['connect-src', list("'self'", 'blob:', 'data:', r2 ?? uploads, TURNSTILE, o.dev && 'ws:')],
     ['frame-src', TURNSTILE],
     ['worker-src', "'self' blob:"],
     ['media-src', "'self'"],

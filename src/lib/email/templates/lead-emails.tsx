@@ -144,6 +144,8 @@ export async function renderCustomerLeadEmail(p: {
   summary: LeadSummaryLine[];
   contact: { email: string | null; phone: string | null };
   locale: Locale;
+  /** The shared design page (PLAN D15), when one was created. */
+  designUrl?: string | null;
 }) {
   const copy = emailMessages[p.locale].lead;
   const subject = copy.customerSubject(p.tenantName);
@@ -157,6 +159,23 @@ export async function renderCustomerLeadEmail(p: {
       </p>
       <h2 style={{ fontSize: '16px', margin: '16px 0 8px' }}>{copy.yourBuild}</h2>
       <Rows rows={summaryRows(p.summary, copy)} />
+      {p.designUrl && (
+        <p style={{ margin: '24px 0 0' }}>
+          <a
+            href={p.designUrl}
+            style={{
+              display: 'inline-block',
+              backgroundColor: '#18181b',
+              color: '#ffffff',
+              padding: '12px 20px',
+              borderRadius: '6px',
+              textDecoration: 'none',
+            }}
+          >
+            {copy.viewDesign}
+          </a>
+        </p>
+      )}
     </Frame>,
   );
   return { subject, html, text: toPlainText(html) };

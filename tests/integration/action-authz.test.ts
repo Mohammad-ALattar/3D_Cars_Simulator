@@ -84,6 +84,7 @@ const settings = await import('@/app/(app)/(dashboard)/dashboard/(app)/settings/
 const selectTenant = await import('@/app/(app)/(dashboard)/dashboard/select-tenant/actions');
 const invite = await import('@/app/(app)/invite/[token]/actions');
 const publicLeads = await import('@/lib/leads/actions');
+const publicShares = await import('@/lib/shares/actions');
 const access = await import('@/lib/platform-leads/actions');
 const appLocale = await import('@/lib/app-locale/actions');
 
@@ -317,6 +318,20 @@ const MATRIX: Record<string, Entry> = {
     },
     call: () => publicLeads.submitLead({}),
   },
+  'lib/shares#requestDesignUploadAction': {
+    access: {
+      kind: 'public',
+      why: 'snapshot upload for a shared design; tenant from the proxy header, own rate limit, exact size',
+    },
+    call: () => publicShares.requestDesignUploadAction({}),
+  },
+  'lib/shares#createShareAction': {
+    access: {
+      kind: 'public',
+      why: 'shared design link; tenant from the proxy header, rate-limited, catalog-checked',
+    },
+    call: () => publicShares.createShareAction({}),
+  },
   // Dashboard language (any signed-in user; only their own row)
   'lib/app-locale#setAppLocaleAction': {
     access: { kind: 'signedIn' },
@@ -342,6 +357,7 @@ const ACTION_FILES: Record<string, string> = {
   'src/app/(app)/(dashboard)/dashboard/select-tenant/actions.ts': 'dashboard/select-tenant',
   'src/app/(app)/invite/[token]/actions.ts': 'invite',
   'src/lib/leads/actions.ts': 'lib/leads',
+  'src/lib/shares/actions.ts': 'lib/shares',
   'src/lib/platform-leads/actions.ts': 'lib/platform-leads',
   'src/lib/app-locale/actions.ts': 'lib/app-locale',
 };
@@ -423,6 +439,14 @@ describe('authorization matrix', () => {
     ctx.session = null;
     ctx.tenantHeader = null;
     expect(await MATRIX['lib/leads#submitLead']?.call()).toEqual({ ok: false, code: 'invalid' });
+    expect(await MATRIX['lib/shares#requestDesignUploadAction']?.call()).toEqual({
+      ok: false,
+      code: 'invalid',
+    });
+    expect(await MATRIX['lib/shares#createShareAction']?.call()).toEqual({
+      ok: false,
+      code: 'invalid',
+    });
     expect(await MATRIX['lib/platform-leads#requestAccess']?.call()).toEqual({
       ok: false,
       code: 'invalid',

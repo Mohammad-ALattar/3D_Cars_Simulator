@@ -29,6 +29,21 @@ export const en = {
   tintTitle: 'Window film',
   otherServicesTitle: 'Other services',
   extrasTitle: 'More we offer',
+  /** Shared design page (PLAN D15). */
+  sharePage: {
+    title: (name: string) => `A design from ${name}`,
+    description: (name: string) =>
+      `A paint protection and window tint design made in the ${name} 3D configurator.`,
+    eyebrow: 'Shared design',
+    imageAlt: (vehicle: string) => `The ${vehicle} as designed`,
+    open: 'Open in the configurator',
+    created: (date: string) => `Created ${date}`,
+    goneTitle: 'This design link has expired',
+    goneBody: 'Shared designs are kept for 90 days. You can design it again in the configurator.',
+    missingTitle: 'Design not found',
+    missingBody: 'Check the link, or design your car in the configurator.',
+    toConfigurator: 'Go to the configurator',
+  },
   servicesPage: {
     title: 'Services',
     description: (name: string) =>

@@ -61,6 +61,15 @@ describe('buildCsp', () => {
     expect(d['img-src']).toContain('https://uploads.example.com');
     expect(d['img-src']).not.toContain('/some/path');
     expect(d['connect-src']).toContain('https://acc123.r2.cloudflarestorage.com');
+    // With R2, uploads go to its S3 endpoint only (not the public image origin).
+    expect(d['connect-src']).not.toContain('https://uploads.example.com');
+    // Without R2 (development): the local driver on the platform origin, reached cross-origin
+    // from tenant sites (shared-design snapshots).
+    expect(
+      directives(buildCsp({ ...base, uploadsPublicUrl: 'http://platform.test:4317' }))[
+        'connect-src'
+      ],
+    ).toContain('http://platform.test:4317');
     expect(directives(buildCsp({ ...base, uploadsPublicUrl: 'not a url' }))['img-src']).toBe(
       "'self' data: blob:",
     );

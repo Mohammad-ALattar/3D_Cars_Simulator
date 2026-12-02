@@ -19,6 +19,9 @@ export const RATE_LIMITS = {
   lead: { limit: 5, windowMs: 10 * 60_000 },
   requestAccess: { limit: 3, windowMs: 60 * 60_000 },
   cspReport: { limit: 60, windowMs: 60_000 },
+  /** Snapshot uploads for shared designs (their own budget, separate from creating shares). */
+  designUpload: { limit: 10, windowMs: 60 * 60_000 },
+  share: { limit: 20, windowMs: 60 * 60_000 },
 } as const satisfies Record<string, RateLimitRule>;
 
 export interface RateLimitRule {

@@ -12,6 +12,8 @@ import { useMessages } from '@/i18n/client';
 import { useConfigurator, useConfiguratorStore } from '../../state/context';
 import { useTurnstileSiteKey } from '../catalog-context';
 import { SectionTitle } from '../OptionCard';
+import { uploadSnapshot } from '../snapshot-upload';
+import { afterNextPaint } from '../../engine/asset-urls';
 import { Turnstile, type TurnstileHandle, type Verification } from '@/components/turnstile';
 
 const EMPTY: LeadFormValues = {
@@ -53,10 +55,14 @@ export function ContactStep() {
     setFormError(null);
     let result: SubmitLeadResult;
     try {
+      // The lead's shared design gets a snapshot (PLAN D15); "Sending…" paints first.
+      await new Promise<void>((resolve) => afterNextPaint(resolve));
+      const snapshotKey = await uploadSnapshot(store.getState().captureSnapshot);
       result = await submitLead({
         ...values,
         configuration: store.getState().config,
         turnstileToken: verification.token,
+        snapshotKey,
       });
     } catch {
       result = { ok: false, code: 'server' };

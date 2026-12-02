@@ -11,6 +11,8 @@ export const E2E_ADMIN = { email: 'e2e-admin@example.com', password: 'e2e-admin-
 export const E2E_OWNER = { email: 'e2e-owner@example.com', password: 'e2e-owner-password-1' };
 /** Owner of the "e2e-flow" fixture tenant (Phase 3 acceptance, tests/e2e/full-flow.spec.ts). */
 export const E2E_FLOW_OWNER = { email: 'e2e-flow@example.com', password: 'e2e-flow-password-1' };
+/** Shared designs of the "e2e-gallery" fixture tenant (22-character ids): fresh, and 100 days old. */
+export const E2E_SHARE = { fresh: 'e2eGalleryShare0000001', expired: 'e2eExpiredShare0000001' };
 /** WhatsApp number of the "e2e-wa" fixture tenant (E.164). */
 export const E2E_WHATSAPP = '+962790000123';
 export const E2E_PORT = Number(process.env.E2E_PORT ?? 4317);

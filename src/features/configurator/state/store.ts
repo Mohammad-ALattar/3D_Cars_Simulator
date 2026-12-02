@@ -31,6 +31,12 @@ export interface ConfiguratorState {
   /** After a lead: the shop's WhatsApp link with the build prefilled (PLAN D14), if it has one. */
   whatsAppUrl: string | null;
   setWhatsAppUrl(url: string | null): void;
+  /**
+   * Offscreen 1200x630 WebP of the current build (PLAN D15), set while a configurator viewer with
+   * the car is mounted; null otherwise. Resolves null when the browser can't encode WebP.
+   */
+  captureSnapshot: (() => Promise<Blob | null>) | null;
+  setSnapshotter(capture: (() => Promise<Blob | null>) | null): void;
   setVehicle(vehicle: VehicleId): void;
   setPaint(id: string): void;
   setCustomPaint(hex: string, finish: PaintFinish): void;
@@ -80,6 +86,8 @@ export function createConfiguratorStore(initial: Configuration, step: Step = 've
         setContactDraft: (values) => set({ contactDraft: values }),
         whatsAppUrl: null,
         setWhatsAppUrl: (url) => set({ whatsAppUrl: url }),
+        captureSnapshot: null,
+        setSnapshotter: (capture) => set({ captureSnapshot: capture }),
         setVehicle: (vehicle) => patch((c) => ({ ...c, vehicle })),
         setPaint: (id) => patch((c) => ({ ...c, paint: { id } })),
         setCustomPaint: (hex, finish) =>

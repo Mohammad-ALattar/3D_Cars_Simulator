@@ -13,11 +13,20 @@ import { and, eq, inArray } from 'drizzle-orm';
 
 import { db, pool } from '@/db';
 import { posterUrl } from '@/features/configurator/ui/Poster';
-import { catalog, galleryImages, leads, memberships, tenants, user } from '@/db/schema';
+import {
+  catalog,
+  galleryImages,
+  leads,
+  memberships,
+  sharedDesigns,
+  tenants,
+  user,
+} from '@/db/schema';
+import { DEFAULT_CONFIGURATION } from '@/features/configurator';
 import { createCredentialUserInTx, hashPassword } from '@/lib/invitations/credential-user';
 import { createTenant } from '@/lib/tenants/service';
 
-import { E2E_FLOW_OWNER, E2E_OWNER, E2E_WHATSAPP } from './fixtures';
+import { E2E_FLOW_OWNER, E2E_OWNER, E2E_SHARE, E2E_WHATSAPP } from './fixtures';
 
 async function ensureTenant(input: Parameters<typeof createTenant>[0]): Promise<string> {
   const [existing] = await db
@@ -178,6 +187,29 @@ async function main() {
     .update(user)
     .set({ locale: null })
     .where(inArray(user.email, [E2E_OWNER.email, E2E_FLOW_OWNER.email]));
+
+  // Shared designs (PLAN D15) on e2e-gallery, recreated each run: one fresh, one past its 90 days.
+  await db
+    .delete(sharedDesigns)
+    .where(inArray(sharedDesigns.id, [E2E_SHARE.fresh, E2E_SHARE.expired]));
+  const shareSummary = { en: [{ key: 'vehicle', label: 'Vehicle', value: 'Coupe' }] };
+  await db.insert(sharedDesigns).values([
+    {
+      id: E2E_SHARE.fresh,
+      tenantId: galleryId,
+      configuration: DEFAULT_CONFIGURATION,
+      summaryByLocale: shareSummary,
+      locale: 'en',
+    },
+    {
+      id: E2E_SHARE.expired,
+      tenantId: galleryId,
+      configuration: DEFAULT_CONFIGURATION,
+      summaryByLocale: shareSummary,
+      locale: 'en',
+      createdAt: new Date(Date.now() - 100 * 24 * 60 * 60_000),
+    },
+  ]);
 
   // WhatsApp handoff (PLAN D14): a shop with a number; Arabic first.
   const waId = await ensureTenant({

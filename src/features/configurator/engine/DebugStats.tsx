@@ -20,6 +20,13 @@ export interface ConfiguratorDebug {
     sceneMaterials: number;
   };
   /**
+   * Renders the visible frame and returns a hash of its pixels plus the canvas sizes (the snapshot
+   * spec compares the frame before and after a capture).
+   */
+  visibleFrame(): { hash: number; css: [number, number]; buffer: [number, number] };
+  /** Runs the offscreen snapshot; its blob's type and size, or null if none was produced. */
+  capture(): Promise<{ type: string; size: number } | null>;
+  /**
    * The baked contact shadow (drei ContactShadows' render target): which bake it is and how much
    * of it is covered, to check it was baked with the car on screen. Null if not mounted.
    */
@@ -71,9 +78,26 @@ export function DebugStats() {
       }
       return { id: rt.texture.uuid, covered, checksum };
     };
+    const visibleFrame: ConfiguratorDebug['visibleFrame'] = () => {
+      gl.render(scene, camera);
+      const ctx = gl.getContext();
+      const [w, h] = [ctx.drawingBufferWidth, ctx.drawingBufferHeight];
+      const pixels = new Uint8Array(w * h * 4);
+      // Same task as the render: the drawing buffer is still intact (no preserveDrawingBuffer).
+      ctx.readPixels(0, 0, w, h, ctx.RGBA, ctx.UNSIGNED_BYTE, pixels);
+      let hash = 2166136261;
+      for (const byte of pixels) hash = Math.imul(hash ^ byte, 16777619) >>> 0;
+      const rect = gl.domElement.getBoundingClientRect();
+      return { hash, css: [rect.width, rect.height], buffer: [w, h] };
+    };
     window.__configuratorDebug = {
       store,
       shadow,
+      visibleFrame,
+      capture: async () => {
+        const blob = await store.getState().captureSnapshot?.();
+        return blob ? { type: blob.type, size: blob.size } : null;
+      },
       frame: () => {
         gl.info.reset();
         gl.render(scene, camera);

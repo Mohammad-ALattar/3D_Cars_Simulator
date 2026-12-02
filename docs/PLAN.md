@@ -427,6 +427,11 @@ One feature branch per step, committed and pushed per step. Review checkpoints c
   - zod probes `new Function` on first parse (a violation report on every page): jitless mode, set from the root client provider. Cost: ≈ 21–30 KB decoded JS per page (zod core); routes stay within the JS budget (baseline updated).
   - Every 404 renders per request (public catch-all, app-tree catch-alls). Next's static `/_not-found` is only reached by asset-like URLs that skip the proxy; it shows without its scripts.
 - Step 9 (WhatsApp): the shop's number is `contact.whatsapp` (E.164, normalized from what the owner types; no DDL, `contact` is jsonb). The server builds the wa.me link when it accepts a lead: the message in the lead's language (first name, vehicle, summary lines, then the design link), summary lines dropped from the end to keep the link under 2,000 characters. The design link is the configurator URL on the shop's canonical origin until step 10 replaces it with the share page.
+- Step 10 (snapshot + share):
+  - Capture: a second camera renders the "overview" view into a 1200x630 multisampled render target flagged `isXRRenderTarget`, so three.js renders it exactly like the screen (tone mapping, sRGB output): the screen's shader programs are reused (none compiled) and the visible canvas is never resized or redrawn. The target is allocated as RGBA8 and only then marked sRGB: allocated as sRGB, the GPU encodes twice and the MSAA resolve fails. A unit test pins three's rule in its source.
+  - A browser that can't encode WebP (it hands back a PNG) shares without a snapshot; the page then shows the vehicle poster. The server accepts only an exact 1200x630 still WebP (re-encoded, never resized).
+  - Expiry is a rule, not a column: linked to a lead → never; otherwise 90 days from creation. The proxy answers 410/404 itself after one indexed, cached, budgeted lookup (same path for "expired" and "never existed"); every response on a share path is `noindex` and `no-referrer`. The lead link lives on `shared_designs.lead_id` (on delete set null), not on `leads`.
+  - Uploads are cross-origin from tenant sites (dev: the platform origin, CORS on the dev route; production: R2).
 - ✅ `prefers-reduced-motion` respected in both locales. Snapshot attached to the lead email. Arabic pages are fully RTL, and keyboard order follows the visual order.
 
 ## 12. Open questions
@@ -449,5 +454,6 @@ Must be done (and reported) before the first production launch:
 - **CSP:** enforcing on the preview deployment, with no violation reports during a manual pass of every surface.
 - **HSTS `preload`:** decide after the platform domain is chosen (D8). Until then, HSTS ships without `preload`.
 - **Custom domains:** `VERCEL_API_TOKEN`, `VERCEL_PROJECT_ID`, `VERCEL_TEAM_ID` set on the deployment; one real domain added and verified end to end.
-- **Shared designs:** the daily cleanup cron is enabled, and expired designs return 410.
+- **Shared designs:** the daily cleanup cron is enabled (`CRON_SECRET` set; schedule in `vercel.json`), and expired designs return 410.
+- **R2 CORS:** the bucket allows `PUT` from the tenant origins (subdomains and custom domains; `*` is acceptable, the presigned URL is the credential) with the `content-type` header; without it, snapshot uploads from tenant sites fail (shares still work, without a snapshot).
 - **Hero budget margin:** the platform hero's interactive 3D sits at 4.3–4.9 s of the 5 s budget on 4G + 4× CPU; re-measure on the preview deployment (real CDN, brotli) before launch.

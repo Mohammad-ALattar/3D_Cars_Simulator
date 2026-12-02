@@ -13,6 +13,8 @@ import { TENANT_HEADER } from '@/lib/tenancy/routing';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { urlOn } from '@/lib/seo/canonical';
 import { getTenantCanonicalOrigin } from '@/lib/seo/tenant';
+import { insertShare, newShareId, takeSnapshot } from '@/lib/shares/service';
+import { shareUrl } from '@/lib/shares/url';
 import { whatsAppLeadLink } from '@/lib/whatsapp';
 
 import { createLead, type CreateLeadResult } from './create';
@@ -52,6 +54,9 @@ export async function submitLead(raw: unknown): Promise<SubmitLeadResult> {
     );
     if (!result.ok) return result;
 
+    // Every lead gets a shared design (PLAN D15): never expires while the lead exists.
+    const designUrl = await leadShare(tenantSlug, result, input.configuration, input.snapshotKey);
+
     // The lead is stored; an email failure is logged, not surfaced to the customer.
     const [tenantMail, customerMail] = await Promise.all([
       renderTenantLeadEmail({
@@ -69,6 +74,7 @@ export async function submitLead(raw: unknown): Promise<SubmitLeadResult> {
         summary: result.summaryByLocale[locale] ?? result.summary,
         locale: result.summaryByLocale[locale] ? locale : result.tenant.defaultLocale,
         contact: { email: result.tenant.contact.email, phone: result.tenant.contact.phone },
+        designUrl,
       }),
     ]);
     const sent = await Promise.all([
@@ -78,6 +84,7 @@ export async function submitLead(raw: unknown): Promise<SubmitLeadResult> {
     for (const s of sent) if (!s.ok) console.error('[lead] email failed', result.leadId, s.error);
 
     const whatsAppUrl = await leadWhatsAppUrl(
+      designUrl,
       tenantSlug,
       result,
       input.customer.fullName,
@@ -95,6 +102,7 @@ export async function submitLead(raw: unknown): Promise<SubmitLeadResult> {
  * (the configurator URL on the shop's canonical origin). Null when the shop has no number.
  */
 async function leadWhatsAppUrl(
+  designUrl: string | null,
   tenantSlug: string,
   lead: Extract<CreateLeadResult, { ok: true }>,
   customerName: string,
@@ -111,9 +119,47 @@ async function leadWhatsAppUrl(
     customerName,
     vehicle: lines.find((l) => l.key === 'vehicle')?.value ?? '',
     lines: lines.filter((l) => l.key !== 'vehicle'),
-    designUrl: urlOn(
-      origin,
-      `${localeHref(lead.locale, '/configure')}?${configurationToParams(configuration)}`,
-    ),
+    // The share page; the configurator link with the whole build if the share could not be made.
+    designUrl:
+      designUrl ??
+      urlOn(
+        origin,
+        `${localeHref(lead.locale, '/configure')}?${configurationToParams(configuration)}`,
+      ),
   });
+}
+
+/**
+ * The lead's shared design, linked to it (never expires while the lead exists). A snapshot that
+ * fails validation is dropped (logged) and the share is made without it; a failure here never
+ * fails the lead. Returns the share URL in the customer's language, or null.
+ */
+async function leadShare(
+  tenantSlug: string,
+  lead: Extract<CreateLeadResult, { ok: true }>,
+  configuration: Configuration,
+  snapshotTmpKey: string | null | undefined,
+): Promise<string | null> {
+  try {
+    const id = newShareId();
+    let snapshotKey: string | null = null;
+    if (snapshotTmpKey) {
+      const snapshot = await takeSnapshot(lead.tenant.id, snapshotTmpKey, id);
+      if (snapshot.ok) snapshotKey = snapshot.key;
+      else console.error('[lead] snapshot refused', lead.leadId, snapshot.code);
+    }
+    await insertShare({
+      id,
+      tenantId: lead.tenant.id,
+      configuration,
+      summaryByLocale: lead.summaryByLocale,
+      locale: lead.locale,
+      snapshotKey,
+      leadId: lead.leadId,
+    });
+    return await shareUrl({ id: lead.tenant.id, slug: tenantSlug }, lead.locale, id);
+  } catch (error) {
+    console.error('[lead] share failed', lead.leadId, error);
+    return null;
+  }
 }

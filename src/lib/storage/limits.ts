@@ -2,6 +2,8 @@
 export const UPLOAD_LIMITS = {
   gallery: { maxBytes: 8 * 1024 * 1024 },
   logo: { maxBytes: 2 * 1024 * 1024 },
+  /** Shared-design snapshot: one 1200x630 WebP (PLAN D15). */
+  design: { maxBytes: 600 * 1024 },
 } as const;
 export type UploadKind = keyof typeof UPLOAD_LIMITS;
 

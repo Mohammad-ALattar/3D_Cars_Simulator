@@ -1,6 +1,14 @@
 import { ContactShadows, PerformanceMonitor, useGLTF } from '@react-three/drei';
-import { Canvas } from '@react-three/fiber';
-import { memo, Suspense, useCallback, useDeferredValue, useState, type ReactNode } from 'react';
+import { Canvas, useThree } from '@react-three/fiber';
+import {
+  memo,
+  Suspense,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useState,
+  type ReactNode,
+} from 'react';
 import { NeutralToneMapping, type Object3D } from 'three';
 
 import { type TenantCatalog } from '@/features/catalog/types';
@@ -16,6 +24,7 @@ import { LoadingOverlay } from './LoadingOverlay';
 import { ModelErrorBoundary } from './ModelErrorBoundary';
 import { CAMERA_FOV, type Bounds, type CameraPreset } from './params';
 import { createPerfRecorder, PerfHud, PerfProbe } from './PerfOverlay';
+import { createSnapshotCamera, encodeWebp, renderSnapshotPixels } from './snapshot';
 import { STUDIO_EXPOSURE } from './studio';
 import { useStudioEnvironment } from './use-studio-environment';
 import { VehicleModel } from './VehicleModel';
@@ -95,8 +104,33 @@ function Scene({
       {!extension.externalCamera && (
         <CameraRig bounds={bounds} forward={vehicle.forward} preset={preset} />
       )}
+      {!extension.externalCamera && shown === vehicle.id && (
+        <SnapshotBridge bounds={bounds} forward={vehicle.forward} />
+      )}
     </>
   );
+}
+
+/**
+ * Registers the offscreen snapshot (PLAN D15) while the car is on screen. One camera per viewer,
+ * separate from the visible one, which is never moved.
+ */
+function SnapshotBridge({
+  bounds,
+  forward,
+}: {
+  bounds: Bounds | null;
+  forward: readonly [number, number, number];
+}) {
+  const { gl, scene } = useThree();
+  const setSnapshotter = useConfigurator((s) => s.setSnapshotter);
+  const [camera] = useState(createSnapshotCamera);
+  useEffect(() => {
+    if (!bounds) return;
+    setSnapshotter(() => encodeWebp(renderSnapshotPixels(gl, scene, camera, bounds, forward)));
+    return () => setSnapshotter(null);
+  }, [gl, scene, camera, bounds, forward, setSnapshotter]);
+  return null;
 }
 
 /**

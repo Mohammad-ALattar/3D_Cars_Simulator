@@ -35,6 +35,20 @@ export const ar: SiteMessages = {
   tintTitle: 'أفلام النوافذ',
   otherServicesTitle: 'خدمات أخرى',
   extrasTitle: 'المزيد من خدماتنا',
+  sharePage: {
+    title: (name: string) => `تصميم من ${name}`,
+    description: (name: string) =>
+      `تصميم لفيلم حماية الطلاء وتظليل النوافذ في أداة التصميم ثلاثية الأبعاد لدى ${name}.`,
+    eyebrow: 'تصميم مُشارَك',
+    imageAlt: (vehicle: string) => `${vehicle} كما صُمّمت`,
+    open: 'افتحه في أداة التصميم',
+    created: (date: string) => `أُنشئ في ${date}`,
+    goneTitle: 'انتهت صلاحية رابط هذا التصميم',
+    goneBody: 'نحتفظ بالتصاميم المُشارَكة 90 يومًا. يمكنك تصميمها من جديد في أداة التصميم.',
+    missingTitle: 'التصميم غير موجود',
+    missingBody: 'تحقّق من الرابط، أو صمّم سيارتك في أداة التصميم.',
+    toConfigurator: 'اذهب إلى أداة التصميم',
+  },
   servicesPage: {
     title: 'الخدمات',
     description: (name: string) =>

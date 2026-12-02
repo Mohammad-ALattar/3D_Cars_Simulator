@@ -66,6 +66,9 @@ const envSchema = z
     // can assert there were none. Ignored in production (reports are logged there).
     CSP_REPORT_FILE: z.preprocess(emptyToUndefined, z.string().optional()),
 
+    // Vercel Cron sends it as `Authorization: Bearer <CRON_SECRET>`. Unset: cron routes answer 503.
+    CRON_SECRET: z.preprocess(emptyToUndefined, z.string().min(16).optional()),
+
     // Set by Vercel. Previews run on *.vercel.app (no wildcard subdomains): see routing.ts.
     VERCEL_ENV: z.preprocess(
       emptyToUndefined,

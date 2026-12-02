@@ -5,3 +5,4 @@ export * from './leads';
 export * from './memberships';
 export * from './rate-limits';
 export * from './tenants';
+export * from './shared-designs';
