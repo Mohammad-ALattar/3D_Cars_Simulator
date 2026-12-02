@@ -36,7 +36,7 @@
 | **Authorize in every server action.** Tenant actions call `requireTenant()` (and `can()` for owner-only areas). Admin actions call `requireSuperAdmin()`. Public actions resolve the tenant from the proxy header, never from the payload. Every query is scoped by `tenantId`. | `tests/integration/action-authz.test.ts`: every exported action is listed with three expectations (anonymous, another tenant's resource, staff vs owner). A meta-test fails when a `'use server'` export is missing from the list. Guards are replaced with their real semantics, so a missing guard or tenant filter fails the test |
 | **Rate-limit public actions:** lead submit, request access, share creation, the designs presign, CSP reports, unknown-host domain lookups. The client IP comes only from the platform's trusted header (`src/lib/rate-limit/client-ip.ts`), **never from the first `X-Forwarded-For` value**. Limits live in `RATE_LIMITS` (`src/lib/rate-limit/index.ts`), stored hashed in Postgres, off under `next dev`. | `tests/unit/client-ip.test.ts`, `tests/integration/public-rate-limit.test.ts` (incl. concurrency) |
 | **Uploads never go through server actions:** presign → browser PUT → finalize, which checks the real format with sharp (docs/STORAGE.md). | Integration tests |
-| **Headers:** nonce-based CSP from `proxy.ts`, HSTS (production), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`. Inline `<script>` (JSON-LD included) uses the request nonce. | `tests/unit/csp.test.ts`; `tests/e2e/security-headers.spec.ts`; the e2e run fails on any CSP violation report (`tests/e2e/global-teardown.ts`, with a canary proving reports arrive). Report-only until step 8 |
+| **Headers:** nonce-based CSP from `proxy.ts`, HSTS (production), `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `frame-ancestors 'none'`. Inline `<script>` (JSON-LD included) uses the request nonce. | `tests/unit/csp.test.ts`; `tests/e2e/security-headers.spec.ts`; the e2e run fails on any CSP violation report (`tests/e2e/global-teardown.ts`, with a canary proving reports arrive). **Enforcing.** The dev policy is looser (inline styles, `eval`), so a CSP change is also checked against a production build (every surface, both locales). Allowed on purpose: `'wasm-unsafe-eval'` (3D decoders), vaul's stylesheet by hash (`tests/unit/csp.test.ts` recomputes it from the installed vaul), zod in jitless mode (`src/lib/zod-jitless.ts`) |
 | **Secrets only via env**, read through `src/env.ts` (zod-validated). `process.env` is allowed elsewhere only for `NODE_ENV` and `NEXT_PUBLIC_*`, and in `scripts/` and config files. Never commit `.env*` files with real values. | ESLint `no-restricted-syntax` (allowed: `NODE_ENV`, `NEXT_RUNTIME`, `VERCEL_ENV`, `NEXT_PUBLIC_*`) |
 | **Dependencies:** no new dependency without approval and a written reason (PLAN §3 "Do not add"). `better-auth`, `@better-auth/core` and `auth` stay on the same exact version. | `tests/unit/deps.test.ts`; `pnpm audit:check` in CI: `pnpm audit --audit-level=high` minus `audit-allowlist.json` entries (`ghsa`, `reason`, `expires`); an expired entry fails |
 | Errors from actions are typed results (`{ ok: false, code }`), not thrown strings. | Review |
@@ -55,27 +55,29 @@
 
 | Rule | Enforcement |
 |---|---|
-| **No user-visible string in components.** Strings live in `src/i18n/dictionaries/{en,ar}/` (admin: `src/content/admin-copy.ts`, English only). `ar` must satisfy the type of `en`: a missing key or a different function signature is a type error. Interpolation is a typed function, so each locale owns its word order. | `tsc` _(from step 5)_ |
-| **Logical CSS only:** `ms/me/ps/pe`, `start-/end-`, `text-start/end`, `border-s/e`, `rounded-s/e`. A physical class needs `// rtl-ok: <reason>` on the line (e.g. an off-screen honeypot). | `tests/unit/logical-css.test.ts` _(report-only now, enforced from step 5)_ |
+| **No user-visible string in components.** Strings live in `src/i18n/messages/<area>/{en,ar}.ts` (admin: `src/content/admin-copy.ts`, English only). `ar` is typed as `en`'s type: a missing key or a different function signature is a type error. Interpolation is a typed function, so each locale owns its word order. | `tsc` |
+| **Reading messages:** server code `await getMessages(areaMessages)` (`src/i18n/server.ts`, locale from the proxy's header); client components `useMessages(areaMessages)` (`src/i18n/client.tsx`). Messages are imported, never passed from server to client as props (they contain functions). A client area ships both locales, so keep client-side areas small. Schemas shared with forms emit message **keys** (e.g. `name_required`), translated where they are shown. | Review |
+| **Links:** public pages always carry the locale (`/ar/services`). Build links with `localizeHref(locale, '/services')`; shared chrome (`SiteHeader`, `SiteFooter`) does it for the links it gets. App pages (`/dashboard`, `/admin`, `/login`, `/invite`) have no locale and live in their own route tree (`app/(app)`, own root layout); server code redirects to them with `appRedirect(path)`. `typedRoutes` is off: public URLs differ from the route tree (host and locale rewrites). | e2e (`i18n.spec.ts`, `seo.spec.ts`) |
+| **Logical CSS only:** `ms/me/ps/pe`, `start-/end-`, `text-start/end`, `border-s/e`, `rounded-s/e`. A physical class needs `// rtl-ok: <reason>` on the line (e.g. an off-screen honeypot). | `tests/unit/logical-css.test.ts` |
 | Icons that imply direction use `<DirectionalIcon>` (flips in RTL). The 3D scene, orbit and camera paths never mirror. | Review + RTL e2e |
 | **Numbers, dates, percentages, units and plurals** go through `src/i18n/format.ts` (`Intl`, Arabic with Western digits `ar-u-nu-latn`). No `toFixed` or string-concatenated units in UI. | Review |
-| Phone numbers, emails, VLT values and product codes inside text are isolated with `<bdi>` or `dir="ltr"`. | Review |
+| Phone numbers, emails, VLT values and product codes inside text are isolated with `<bdi>` or `dir="ltr"` (links and the email/tel inputs). | Review |
 | Tenant content is `LocalizedText` and is read only through `localized(text, locale, tenantDefault)`. | Types |
 
 ## 6. SEO
 
 | Rule | Enforcement |
 |---|---|
-| Every page exports `metadata`/`generateMetadata` through the helpers in `src/lib/seo/` (title, description per locale, canonical on the canonical origin, hreflang for the enabled locales + `x-default`, `openGraph.locale`). Never build a canonical from the request host. | `seo.spec.ts` |
+| Every page exports `metadata`/`generateMetadata` through the helpers in `src/lib/seo/` (title, description per locale, canonical on the canonical origin, hreflang for the enabled locales + `x-default`, `openGraph.locale`). Never build a canonical from the request host. Share images render their text with sharp from an embedded font (`src/lib/og/card.ts`; next/og can't lay out Arabic). | `seo.spec.ts`, `i18n.spec.ts` |
 | `robots.ts` and `sitemap.ts` are per host (and list locale alternates). Previews and shared designs are `noindex`. | `seo.spec.ts` |
-| Structured data: `Organization` on the platform, `LocalBusiness` (AutomotiveBusiness) on tenant homes. | `seo.spec.ts` _(from step 7)_ |
+| Structured data: `Organization` on the platform, `LocalBusiness` (AutomotiveBusiness) on tenant homes. | `seo.spec.ts`, `i18n.spec.ts` (JSON-LD carries the request's nonce: `src/components/json-ld.tsx`) |
 
 ## 7. Accessibility
 
 | Rule | Enforcement |
 |---|---|
-| Keyboard access everywhere, visible focus, AA contrast (accent text uses `--primary-text`), one `h1` per page, labelled sections, `prefers-reduced-motion` respected (no WebGL in the reduced hero). | `a11y.spec.ts`, keyboard specs, **in both locales** _(from step 5)_ |
-| In RTL, tab order follows the visual order. | RTL keyboard spec _(from step 5)_ |
+| Keyboard access everywhere, visible focus, AA contrast (accent text uses `--primary-text`), one `h1` per page, labelled sections, `prefers-reduced-motion` respected (no WebGL in the reduced hero). | `a11y.spec.ts` runs in both Playwright projects (`chromium` = English browser, `chromium-ar` = Arabic browser, via `tests/e2e/i18n-fixture.ts`); the functional specs run in English |
+| In RTL, tab order follows the visual order. | `tests/e2e/i18n.spec.ts` (tab order is right to left in the `/ar` header; no sideways overflow) |
 
 ## 8. Testing
 

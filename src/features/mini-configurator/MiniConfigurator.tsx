@@ -12,7 +12,8 @@ import {
   useConfiguratorStore,
 } from '@/features/configurator/context';
 import { configurationToParams, posterUrl } from '@/features/configurator';
-import { marketingCopy } from '@/content/copy';
+import { marketingMessages } from '@/i18n/messages/marketing';
+import { useMessages } from '@/i18n/client';
 import { useNearViewport, useWebglSlot } from '@/lib/webgl-slot';
 import { cn } from '@/lib/utils';
 
@@ -32,8 +33,8 @@ export interface MiniConfiguratorProps {
 /**
  * Inline teaser (platform and tenant homes): paint swatches and tint chips next to the car.
  * "Continue in the configurator" carries the state in the URL (the real /configure format).
- * The 3D view mounts only while the section is on screen and holds the page's WebGL slot;
- * otherwise the poster stands in.
+ * The 3D view mounts only while the section is on screen (not before: three.js is not part of the
+ * page's initial load) and holds the page's WebGL slot; otherwise the poster stands in.
  */
 export function MiniConfigurator(props: MiniConfiguratorProps) {
   return (
@@ -44,6 +45,7 @@ export function MiniConfigurator(props: MiniConfiguratorProps) {
 }
 
 function Mini({ catalog, configureUrl }: MiniConfiguratorProps) {
+  const marketingCopy = useMessages(marketingMessages);
   const copy = marketingCopy.miniConfigurator;
   const groupId = useId();
   const store = useConfiguratorStore();
@@ -53,7 +55,10 @@ function Mini({ catalog, configureUrl }: MiniConfiguratorProps) {
   const setTintProduct = useConfigurator((s) => s.setTintProduct);
   const setVlt = useConfigurator((s) => s.setVlt);
 
-  const { ref, near } = useNearViewport<HTMLDivElement>('100px');
+  // Mount (and so download three.js, ~1.1 MB decoded) only once a quarter of the 3D area is on
+  // screen, not when an edge peeks in: the poster stands in while it loads. On a phone the section
+  // starts around the fold (its exact place depends on the language of the hero text).
+  const { ref, near } = useNearViewport<HTMLDivElement>('0px', 0.25);
   const { mounted, container } = useWebglSlot('mini-configurator', near);
   useEffect(() => {
     if (!mounted) store.setState({ viewerReady: false });

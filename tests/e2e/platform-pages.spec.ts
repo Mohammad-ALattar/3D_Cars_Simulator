@@ -18,7 +18,7 @@ test.describe('platform pages', () => {
     await page.goto('/');
     await expect(page.getByRole('banner').getByRole('link', { name: 'Demo' })).toBeVisible();
     await page.goto('/demo');
-    await expect(page).toHaveURL(`http://demo.${ROOT}/configure`);
+    await expect(page).toHaveURL(`http://demo.${ROOT}/en/configure`);
   });
 
   test('request access stores the request and emails the platform owner', async ({ page }) => {

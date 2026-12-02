@@ -14,6 +14,8 @@ import {
   defaultConfiguration,
 } from '@/features/configurator';
 import { describeConfiguration } from '@/features/configurator/summary';
+import { type Locale } from '@/i18n/locales';
+import { configuratorMessages } from '@/i18n/messages/configurator';
 
 import { type LeadFormValues } from './schema';
 
@@ -39,19 +41,25 @@ export type CreateLeadResult =
         name: string;
         notificationEmail: string;
         contact: typeof tenants.$inferSelect.contact;
+        defaultLocale: Locale;
       };
+      /** In the shop's default language. */
       summary: LeadSummaryLine[];
+      /** In each language the shop offers. */
+      summaryByLocale: Partial<Record<Locale, LeadSummaryLine[]>>;
     }
   | { ok: false; code: 'unavailable' | 'invalid' };
 
 /**
  * Stores a configurator lead for the tenant named by the (proxy-set) host slug. Never takes the tenant
- * from the client payload (PLAN §8). Stores display names resolved now (CATALOG §5).
+ * from the client payload (PLAN §8). Stores display names resolved now (CATALOG §5), in every
+ * language the shop offers, and the customer's language (`locale`, PLAN D6).
  */
 export async function createLead(
   tenantSlug: string,
   form: Omit<LeadFormValues, 'website'>,
   configuration: Configuration,
+  locale: Locale = 'en',
 ): Promise<CreateLeadResult> {
   const [tenant] = await db.select().from(tenants).where(eq(tenants.slug, tenantSlug));
   if (!tenant || tenant.status !== 'active') return { ok: false, code: 'unavailable' };
@@ -60,10 +68,26 @@ export async function createLead(
     .select({ overrides: catalogTable.overrides })
     .from(catalogTable)
     .where(eq(catalogTable.tenantId, tenant.id));
-  const catalog = resolveCatalog(row?.overrides ?? {});
+  const fallback = tenant.defaultLocale;
+  // Ids are the same in every language: validate once, in the default one.
+  const catalog = resolveCatalog(row?.overrides ?? {}, { locale: fallback, fallback });
   if (!isValidForCatalog(configuration, catalog)) return { ok: false, code: 'invalid' };
 
-  const summary = describeConfiguration(configuration, catalog);
+  const summaryByLocale = Object.fromEntries(
+    tenant.enabledLocales.map((l) => [
+      l,
+      describeConfiguration(
+        configuration,
+        resolveCatalog(row?.overrides ?? {}, { locale: l, fallback }),
+        configuratorMessages[l],
+      ),
+    ]),
+  ) as Partial<Record<Locale, LeadSummaryLine[]>>;
+  const summary =
+    summaryByLocale[fallback] ??
+    describeConfiguration(configuration, catalog, configuratorMessages[fallback]);
+  // The customer's language must be one the shop offers (the proxy guarantees it for pages).
+  const leadLocale = tenant.enabledLocales.includes(locale) ? locale : fallback;
   const hasVehicleInfo = Object.values(form.vehicleInfo).some((v) => v.trim() !== '');
   const [lead] = await db
     .insert(leads)
@@ -74,6 +98,8 @@ export async function createLead(
       vehicleInfo: hasVehicleInfo ? form.vehicleInfo : null,
       configuration,
       summary,
+      summaryByLocale,
+      locale: leadLocale,
     })
     .returning({ id: leads.id });
   if (!lead) throw new Error('Lead insert returned no row');
@@ -86,7 +112,9 @@ export async function createLead(
       name: tenant.name,
       notificationEmail: tenant.notificationEmail,
       contact: tenant.contact,
+      defaultLocale: fallback,
     },
     summary,
+    summaryByLocale,
   };
 }

@@ -5,11 +5,11 @@ import { expect, test } from '@playwright/test';
 import { CSP_CANARY_HOST, CSP_REPORT_FILE, tenantUrl } from './fixtures';
 
 /**
- * Security headers on every surface (docs/ENGINEERING.md §3). The CSP is report-only until Phase 4
- * step 8; global-teardown.ts fails the run on any violation report (the canary below excepted).
+ * Security headers on every surface (docs/ENGINEERING.md §3). The CSP is enforcing (Phase 4 step 8);
+ * global-teardown.ts fails the run on any violation report (the canary below excepted).
  * HSTS is production-only (tests/unit/csp.test.ts), so it is absent under `next dev`.
  */
-const CSP = 'content-security-policy-report-only';
+const CSP = 'content-security-policy';
 const nonceIn = (csp: string | undefined) => /'nonce-([^']+)'/.exec(csp ?? '')?.[1];
 const PAGES = [
   ['platform home', '/'],

@@ -101,17 +101,20 @@ export function useWebglSlot(id: string, want: boolean) {
 }
 
 /** True while the referenced element is within `margin` of the viewport. */
-export function useNearViewport<T extends Element>(margin = '200px') {
+export function useNearViewport<T extends Element>(margin = '200px', minVisible = 0) {
   const ref = useRef<T>(null);
   const [near, setNear] = useState(false);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const io = new IntersectionObserver(([entry]) => setNear(entry?.isIntersecting ?? false), {
-      rootMargin: margin,
-    });
+    // `minVisible`: share of the element that must be in view (0 = any pixel).
+    const io = new IntersectionObserver(
+      ([entry]) =>
+        setNear((entry?.isIntersecting ?? false) && (entry?.intersectionRatio ?? 0) >= minVisible),
+      { rootMargin: margin, threshold: [0, minVisible] },
+    );
     io.observe(el);
     return () => io.disconnect();
-  }, [margin]);
+  }, [margin, minVisible]);
   return { ref, near };
 }

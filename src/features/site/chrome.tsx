@@ -2,13 +2,15 @@ import 'server-only';
 
 import { SiteFooter } from '@/components/site/SiteFooter';
 import { SiteHeader, type NavLink } from '@/components/site/SiteHeader';
-import { siteCopy } from '@/content/copy';
+import { siteMessages } from '@/i18n/messages/site';
+import { getMessages } from '@/i18n/server';
 import { env } from '@/env';
 
 import { type Site } from './data';
 
 /** Tenant navigation: only pages that have something to show. */
-export function tenantNav(site: Site): NavLink[] {
+export async function tenantNav(site: Site): Promise<NavLink[]> {
+  const siteCopy = await getMessages(siteMessages);
   const { nav } = siteCopy;
   return [
     { href: '/services', label: nav.services },
@@ -27,22 +29,25 @@ function Wordmark({ site }: { site: Site }) {
   );
 }
 
-export function TenantHeader({ site, overlay = false }: { site: Site; overlay?: boolean }) {
+export async function TenantHeader({ site, overlay = false }: { site: Site; overlay?: boolean }) {
+  const siteCopy = await getMessages(siteMessages);
   return (
     <SiteHeader
       brand={<Wordmark site={site} />}
-      links={tenantNav(site)}
+      links={await tenantNav(site)}
+      locales={site.tenant.enabledLocales}
       cta={{ href: '/configure', label: siteCopy.designYours }}
       overlay={overlay}
     />
   );
 }
 
-export function TenantFooter({ site }: { site: Site }) {
+export async function TenantFooter({ site }: { site: Site }) {
+  const siteCopy = await getMessages(siteMessages);
   return (
     <SiteFooter
       brand={site.tenant.name}
-      links={[{ href: '/configure', label: siteCopy.designYours }, ...tenantNav(site)]}
+      links={[{ href: '/configure', label: siteCopy.designYours }, ...(await tenantNav(site))]}
       note={siteCopy.poweredBy(env.PLATFORM_NAME)}
     />
   );

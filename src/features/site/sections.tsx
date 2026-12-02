@@ -1,7 +1,9 @@
 import Link from 'next/link';
+import { localizeHref } from '@/i18n/locales';
+import { getLocale, getMessages } from '@/i18n/server';
 
 import { type PpfPackage } from '@/config/domain';
-import { siteCopy } from '@/content/copy';
+import { siteMessages } from '@/i18n/messages/site';
 import {
   enabledAddons,
   enabledPackages,
@@ -19,7 +21,9 @@ type CoveredPackage = Exclude<PpfPackage, 'none'>;
  * Tenant hero: text and car in separate areas at every breakpoint (stacked on phones, side by
  * side from lg), so the headline never sits on the car. The poster is the LCP image.
  */
-export function TenantHero({ site }: { site: Site }) {
+export async function TenantHero({ site }: { site: Site }) {
+  const locale = await getLocale();
+  const siteCopy = await getMessages(siteMessages);
   return (
     <section
       aria-labelledby="hero-title"
@@ -38,7 +42,7 @@ export function TenantHero({ site }: { site: Site }) {
         {/* Blends the poster's edges into the page background. */}
         <div className="absolute inset-0 shadow-[inset_0_0_48px_24px_var(--studio-bg)]" />
       </div>
-      <div className="relative z-10 flex flex-col justify-center px-6 pb-14 sm:px-12 lg:py-24 lg:pr-0">
+      <div className="relative z-10 flex flex-col justify-center px-6 pb-14 sm:px-12 lg:py-24 lg:pe-0">
         <p
           className="text-xs font-semibold tracking-[0.18em] text-studio-muted uppercase"
           data-testid="tenant-name"
@@ -52,7 +56,7 @@ export function TenantHero({ site }: { site: Site }) {
           {siteCopy.heroHeadline}
         </h1>
         <Link
-          href="/configure"
+          href={localizeHref(locale, '/configure')}
           data-testid="brand-swatch"
           className="mt-8 inline-flex w-fit rounded-[var(--radius)] bg-primary px-7 py-3 text-sm font-medium text-primary-foreground"
         >
@@ -120,13 +124,14 @@ function SpecList({ specs, limit }: { specs: Spec[]; limit?: number }) {
 const card = 'rounded-[var(--radius)] border border-white/10 bg-studio-surface-2 p-5';
 
 /** PPF kits: a coverage diagram per package (the difference between kits), then the specs. */
-export function PpfPackages({
+export async function PpfPackages({
   catalog,
   specLimit,
 }: {
   catalog: TenantCatalog;
   specLimit?: number;
 }) {
+  const siteCopy = await getMessages(siteMessages);
   const packages = enabledPackages(catalog).filter(
     (p): p is typeof p & { id: CoveredPackage } => p.id !== 'none',
   );
@@ -158,14 +163,15 @@ export function TintFilms({ catalog, specLimit }: { catalog: TenantCatalog; spec
 }
 
 /** Add-ons and other services that are enabled (services page). */
-export function extraGroups(catalog: TenantCatalog) {
+export async function extraGroups(catalog: TenantCatalog) {
+  const siteCopy = await getMessages(siteMessages);
   return [
     { title: siteCopy.ppfAddonsTitle, items: enabledAddons(catalog).map((a) => a.name) },
     { title: siteCopy.otherServicesTitle, items: enabledServices(catalog).map((s) => s.name) },
   ].filter((g) => g.items.length > 0);
 }
 
-export function Extras({ groups }: { groups: ReturnType<typeof extraGroups> }) {
+export function Extras({ groups }: { groups: Awaited<ReturnType<typeof extraGroups>> }) {
   return (
     <div className="grid gap-10 md:grid-cols-2">
       {groups.map((g) => (
@@ -185,7 +191,8 @@ export function Extras({ groups }: { groups: ReturnType<typeof extraGroups> }) {
 }
 
 /** Filled-in contact fields only, plus a maps link when there is an address. */
-export function ContactDetails({ site }: { site: Site }) {
+export async function ContactDetails({ site }: { site: Site }) {
+  const siteCopy = await getMessages(siteMessages);
   const address = site.contact.find((c) => c.key === 'address')?.value;
   return (
     <div className="grid gap-6">
@@ -197,11 +204,15 @@ export function ContactDetails({ site }: { site: Site }) {
             </dt>
             <dd className="mt-2 whitespace-pre-line">
               {key === 'phone' ? (
-                <a href={`tel:${value.replace(/[^+\d]/g, '')}`} className="hover:underline">
+                <a
+                  href={`tel:${value.replace(/[^+\d]/g, '')}`}
+                  dir="ltr"
+                  className="hover:underline"
+                >
                   {value}
                 </a>
               ) : key === 'email' ? (
-                <a href={`mailto:${value}`} className="hover:underline">
+                <a href={`mailto:${value}`} dir="ltr" className="hover:underline">
                   {value}
                 </a>
               ) : (

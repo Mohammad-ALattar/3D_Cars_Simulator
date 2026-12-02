@@ -6,16 +6,18 @@ import {
   addLeadNoteAction,
   changeLeadStatusAction,
   type LeadActionResult,
-} from '@/app/(dashboard)/dashboard/(app)/leads/actions';
+} from '@/app/(app)/(dashboard)/dashboard/(app)/leads/actions';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { type LeadStatus } from '@/config/domain';
-import { dashboardCopy } from '@/content/copy';
+import { dashboardMessages, type DashboardMessages } from '@/i18n/messages/dashboard';
+import { useMessages } from '@/i18n/client';
 import { LEAD_TRANSITIONS } from '@/lib/leads/status';
 
 import { StatusBadge } from './StatusBadge';
 
-const errorText = (r: LeadActionResult) => (r.ok ? null : dashboardCopy.errors[r.code]);
+const errorText = (copy: DashboardMessages, r: LeadActionResult) =>
+  r.ok ? null : copy.errors[r.code];
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error';
 
@@ -27,6 +29,7 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'error';
  * first); a full page unload could cancel a request not yet sent, so it asks first while saving.
  */
 export function StatusControl({ leadId, status }: { leadId: string; status: LeadStatus }) {
+  const dashboardCopy = useMessages(dashboardMessages);
   const copy = dashboardCopy;
   const selectId = useId();
   const [optimistic, setOptimistic] = useOptimistic(status);
@@ -59,7 +62,7 @@ export function StatusControl({ leadId, status }: { leadId: string; status: Lead
         return;
       }
       if (result.ok) setSaved(true);
-      else setError(errorText(result));
+      else setError(errorText(dashboardCopy, result));
       setChoice('');
     });
   };
@@ -113,6 +116,7 @@ export function StatusControl({ leadId, status }: { leadId: string; status: Lead
 }
 
 export function NoteForm({ leadId }: { leadId: string }) {
+  const dashboardCopy = useMessages(dashboardMessages);
   const copy = dashboardCopy;
   const id = useId();
   const [text, setText] = useState('');
@@ -128,7 +132,7 @@ export function NoteForm({ leadId }: { leadId: string }) {
         startTransition(async () => {
           const result = await addLeadNoteAction({ leadId, text });
           if (result.ok) setText('');
-          else setError(errorText(result));
+          else setError(errorText(dashboardCopy, result));
         });
       }}
     >

@@ -4,7 +4,8 @@ import { useId } from 'react';
 import { type Vlt } from '@/config/domain';
 import { cn } from '@/lib/utils';
 
-import { configuratorCopy } from '../copy';
+import { configuratorMessages } from '@/i18n/messages/configurator';
+import { useMessages } from '@/i18n/client';
 
 /**
  * Tint shade picker (PLAN §7): Radix Slider with snap steps and a label per step, full keyboard
@@ -23,6 +24,7 @@ export function ShadeSlider({
   onChange: (vlt: Vlt | null) => void;
   warning?: string;
 }) {
+  const configuratorCopy = useMessages(configuratorMessages);
   const id = useId();
   const stops: (Vlt | null)[] = [null, ...[...shades].sort((a, b) => b - a)];
   const index = Math.max(0, stops.indexOf(value));

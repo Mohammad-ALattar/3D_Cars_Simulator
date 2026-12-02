@@ -1,14 +1,14 @@
 import { enabledAddons, enabledPackages } from '@/features/catalog/selectors';
 import { cn } from '@/lib/utils';
 
-import { configuratorCopy } from '../../copy';
+import { configuratorMessages } from '@/i18n/messages/configurator';
+import { useMessages } from '@/i18n/client';
 import { useConfigurator } from '../../state/context';
 import { useCatalog } from '../catalog-context';
 import { OptionCard, SectionTitle } from '../OptionCard';
 
-const copy = configuratorCopy.ppf;
-
 export function PpfStep() {
+  const copy = useMessages(configuratorMessages).ppf;
   const catalog = useCatalog();
   const ppf = useConfigurator((s) => s.config.ppf);
   const setPackage = useConfigurator((s) => s.setPpfPackage);

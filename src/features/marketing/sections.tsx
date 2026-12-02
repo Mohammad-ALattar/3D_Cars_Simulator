@@ -9,7 +9,9 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 
-import { marketingCopy } from '@/content/copy';
+import { marketingMessages } from '@/i18n/messages/marketing';
+import { localizeHref } from '@/i18n/locales';
+import { getLocale, getMessages } from '@/i18n/server';
 import { posterUrl } from '@/features/configurator';
 
 import { Eyebrow, Section } from '@/components/site/Section';
@@ -32,7 +34,8 @@ function PosterVisual() {
   );
 }
 
-function LeadVisual() {
+async function LeadVisual() {
+  const marketingCopy = await getMessages(marketingMessages);
   const copy = marketingCopy.leadPreview;
   return (
     <div className="grid size-full place-items-center p-5">
@@ -56,7 +59,8 @@ function LeadVisual() {
   );
 }
 
-function SiteVisual() {
+async function SiteVisual() {
+  const marketingCopy = await getMessages(marketingMessages);
   const copy = marketingCopy.leadPreview;
   return (
     <div className="grid size-full place-items-center p-5">
@@ -65,7 +69,7 @@ function SiteVisual() {
           {[0, 1, 2].map((i) => (
             <span key={i} className="size-1.5 rounded-full bg-white/25" />
           ))}
-          <span className="ml-2 text-[10px] font-semibold">{copy.siteName}</span>
+          <span className="ms-2 text-[10px] font-semibold">{copy.siteName}</span>
         </div>
         <div className="relative h-24 overflow-hidden">
           {/* eslint-disable-next-line @next/next/no-img-element -- static build-time poster */}
@@ -75,7 +79,7 @@ function SiteVisual() {
             loading="lazy"
             className="size-full scale-150 object-cover object-[55%_55%]"
           />
-          <span className="absolute bottom-2 left-3 rounded-full bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground">
+          <span className="absolute start-3 bottom-2 rounded-full bg-primary px-2 py-0.5 text-[10px] font-medium text-primary-foreground">
             {marketingCopy.brand.previewCta}
           </span>
         </div>
@@ -96,7 +100,8 @@ function SiteVisual() {
 
 const VISUALS = [<PosterVisual key="p" />, <LeadVisual key="l" />, <SiteVisual key="s" />];
 
-export function ValueProps() {
+export async function ValueProps() {
+  const marketingCopy = await getMessages(marketingMessages);
   return (
     <ol className="grid gap-6 md:grid-cols-3">
       {marketingCopy.valueProps.map((item, i) => (
@@ -123,7 +128,8 @@ export function ValueProps() {
 const STEP_ICONS = [Send, SlidersHorizontal, Share2];
 
 /** Onboarding steps; `detailed` adds the longer explanation (How it works page). */
-export function HowItWorks({ detailed = false }: { detailed?: boolean }) {
+export async function HowItWorks({ detailed = false }: { detailed?: boolean }) {
+  const marketingCopy = await getMessages(marketingMessages);
   return (
     <ol className="grid gap-8 md:grid-cols-3">
       {marketingCopy.steps.map((step, i) => {
@@ -150,7 +156,8 @@ export function HowItWorks({ detailed = false }: { detailed?: boolean }) {
 
 const FEATURE_ICONS = [Rotate3d, LayoutTemplate, Inbox, Bell];
 
-export function FeatureGrid() {
+export async function FeatureGrid() {
+  const marketingCopy = await getMessages(marketingMessages);
   return (
     <ul className="grid gap-6 md:grid-cols-2">
       {marketingCopy.features.items.map((f, i) => {
@@ -171,7 +178,9 @@ export function FeatureGrid() {
 }
 
 /** Closing call to action on the secondary pages. */
-export function CtaBand() {
+export async function CtaBand() {
+  const locale = await getLocale();
+  const marketingCopy = await getMessages(marketingMessages);
   return (
     <section aria-labelledby="cta-title" className="bg-studio-surface px-6 py-20 sm:px-12">
       <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-6 md:flex-row md:items-center">
@@ -182,7 +191,7 @@ export function CtaBand() {
           <p className="mt-2 text-studio-muted">{marketingCopy.cta.body}</p>
         </div>
         <Link
-          href="/request-access"
+          href={localizeHref(locale, '/request-access')}
           className="rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground"
         >
           {marketingCopy.nav.requestAccess}
@@ -193,13 +202,14 @@ export function CtaBand() {
 }
 
 /** Pitch left, form right (stacked on phones). */
-export function RequestAccessSection({
+export async function RequestAccessSection({
   turnstileSiteKey,
   as: Heading = 'h2',
 }: {
   turnstileSiteKey: string;
   as?: 'h1' | 'h2';
 }) {
+  const marketingCopy = await getMessages(marketingMessages);
   const copy = marketingCopy.requestAccess;
   return (
     <section

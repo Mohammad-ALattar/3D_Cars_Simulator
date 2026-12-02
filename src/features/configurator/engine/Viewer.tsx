@@ -6,7 +6,8 @@ import { NeutralToneMapping, type Object3D } from 'three';
 import { type TenantCatalog } from '@/features/catalog/types';
 import { VEHICLES } from '@/features/vehicles';
 
-import { configuratorCopy } from '../copy';
+import { configuratorMessages } from '@/i18n/messages/configurator';
+import { useMessages } from '@/i18n/client';
 import { useConfigurator } from '../state/context';
 import { CameraRig } from './CameraRig';
 import { type PaintShaderExtension } from './materials';
@@ -122,6 +123,7 @@ export interface ViewerProps extends ViewerExtension {
 }
 
 export default function Viewer({ catalog, preset, perf = false, ...extension }: ViewerProps) {
+  const configuratorCopy = useMessages(configuratorMessages);
   const [recorder] = useState(createPerfRecorder);
   // Deferred: the vehicle switch (dispose, suspend, load) renders after the click has painted.
   const vehicleId = useDeferredValue(useConfigurator((s) => s.config.vehicle));
@@ -136,7 +138,7 @@ export default function Viewer({ catalog, preset, perf = false, ...extension }: 
 
   return (
     <>
-      <ModelErrorBoundary key={attempt} onRetry={retry}>
+      <ModelErrorBoundary key={attempt} onRetry={retry} copy={configuratorCopy}>
         <Canvas
           frameloop={perf ? 'always' : 'demand'}
           dpr={dpr}
@@ -148,7 +150,9 @@ export default function Viewer({ catalog, preset, perf = false, ...extension }: 
             toneMapping: NeutralToneMapping,
             toneMappingExposure: STUDIO_EXPOSURE,
           }}
-          aria-label={configuratorCopy.canvasLabel(VEHICLES[vehicleId].label)}
+          aria-label={configuratorCopy.canvasLabel(
+            configuratorCopy.vehicleNames[vehicleId] ?? VEHICLES[vehicleId].label,
+          )}
           role="img"
         >
           {/* Drop resolution on weak devices, raise it back when there is headroom. */}

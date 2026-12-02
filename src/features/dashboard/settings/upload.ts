@@ -1,6 +1,6 @@
 'use client';
 
-import { requestUploadAction } from '@/app/(dashboard)/dashboard/(app)/settings/actions';
+import { requestUploadAction } from '@/app/(app)/(dashboard)/dashboard/(app)/settings/actions';
 
 /**
  * Browser side of an upload: ask for a presigned PUT, then send the file straight to storage

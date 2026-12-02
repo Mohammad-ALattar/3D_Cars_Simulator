@@ -6,8 +6,8 @@ export const PASSWORD_MAX_LENGTH = 128;
 
 export const passwordSchema = z
   .string()
-  .min(PASSWORD_MIN_LENGTH, `At least ${PASSWORD_MIN_LENGTH} characters`)
-  .max(PASSWORD_MAX_LENGTH, `At most ${PASSWORD_MAX_LENGTH} characters`);
+  .min(PASSWORD_MIN_LENGTH, 'password_too_short')
+  .max(PASSWORD_MAX_LENGTH, 'password_too_long');
 
 /** Only same-origin relative paths are allowed as post-login redirects (no open redirect). */
 export function safeRedirectPath(

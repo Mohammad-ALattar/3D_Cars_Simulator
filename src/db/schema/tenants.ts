@@ -12,6 +12,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { type Brand, type Contact } from '@/config/tenant';
+import { type Locale } from '@/i18n/locales';
 
 import { tenantStatusEnum } from './enums';
 
@@ -26,9 +27,22 @@ export const tenants = pgTable(
     brand: jsonb('brand').$type<Brand>().notNull(),
     contact: jsonb('contact').$type<Contact>().notNull(),
     notificationEmail: text('notification_email').notNull(),
+    /** Site languages (PLAN D6): the default is always one of the enabled locales. */
+    defaultLocale: text('default_locale').$type<Locale>().notNull().default('en'),
+    enabledLocales: text('enabled_locales')
+      .array()
+      .$type<Locale[]>()
+      .notNull()
+      .default(sql`'{en,ar}'::text[]`),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [check('tenants_slug_format', sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`)],
+  (t) => [
+    check('tenants_slug_format', sql`${t.slug} ~ '^[a-z0-9]+(-[a-z0-9]+)*$'`),
+    check(
+      'tenants_locales_valid',
+      sql`${t.enabledLocales} <@ '{en,ar}'::text[] and cardinality(${t.enabledLocales}) > 0 and ${t.defaultLocale} = any(${t.enabledLocales})`,
+    ),
+  ],
 );
 
 /** Custom domains (Phase 4). Created now so later migrations stay additive. */

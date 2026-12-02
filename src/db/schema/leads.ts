@@ -1,5 +1,7 @@
 import { index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
+import { type Locale } from '@/i18n/locales';
+
 import { type Configuration } from '@/config/domain';
 
 import { user } from './auth';
@@ -39,8 +41,14 @@ export const leads = pgTable(
     vehicleInfo: jsonb('vehicle_info').$type<LeadVehicleInfo>(),
     // Null for `source = 'contact'` leads. Validated with configurationSchema before insert.
     configuration: jsonb('configuration').$type<Configuration>(),
-    /** Display names resolved at submit time (a later catalog rename never changes old leads). */
+    /**
+     * Display names resolved at submit time (a later catalog rename never changes old leads), in
+     * the shop's default language. `summaryByLocale`: the same in each language the shop offers.
+     */
     summary: jsonb('summary').$type<LeadSummaryLine[]>(),
+    summaryByLocale: jsonb('summary_by_locale').$type<Partial<Record<Locale, LeadSummaryLine[]>>>(),
+    /** The language the customer used (their confirmation email is in it). */
+    locale: text('locale').$type<Locale>().notNull().default('en'),
     snapshotUrl: text('snapshot_url'),
     notes: text('notes'),
     source: leadSourceEnum('source').notNull(),

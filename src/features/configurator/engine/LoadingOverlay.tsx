@@ -1,12 +1,14 @@
 import { useProgress } from '@react-three/drei';
 
-import { configuratorCopy } from '../copy';
+import { configuratorMessages } from '@/i18n/messages/configurator';
+import { useMessages } from '@/i18n/client';
 
 /**
  * Real model loading progress (PLAN §6.4). Lives in the engine chunk: importing drei from the page
  * bundle would put three.js on the critical path.
  */
 export function LoadingOverlay() {
+  const configuratorCopy = useMessages(configuratorMessages);
   const { active, progress } = useProgress();
   if (!active) return null;
   return (

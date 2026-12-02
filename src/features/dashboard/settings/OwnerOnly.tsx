@@ -1,7 +1,9 @@
-import { settingsCopy } from '@/content/copy';
+import { settingsMessages } from '@/i18n/messages/settings';
+import { getMessages } from '@/i18n/server';
 
 /** Shown instead of a settings form to members whose role may not change it. */
-export function OwnerOnly({ title }: { title: string }) {
+export async function OwnerOnly({ title }: { title: string }) {
+  const settingsCopy = await getMessages(settingsMessages);
   return (
     <div className="grid gap-2">
       <h1 className="text-2xl font-semibold">{title}</h1>

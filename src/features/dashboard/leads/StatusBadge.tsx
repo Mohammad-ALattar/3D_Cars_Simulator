@@ -1,5 +1,8 @@
+'use client';
+
 import { type LeadStatus } from '@/config/domain';
-import { dashboardCopy } from '@/content/copy';
+import { dashboardMessages } from '@/i18n/messages/dashboard';
+import { useMessages } from '@/i18n/client';
 import { cn } from '@/lib/utils';
 
 const TONE: Record<LeadStatus, string> = {
@@ -11,6 +14,7 @@ const TONE: Record<LeadStatus, string> = {
 };
 
 export function StatusBadge({ status }: { status: LeadStatus }) {
+  const dashboardCopy = useMessages(dashboardMessages);
   return (
     <span
       className={cn('inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium', TONE[status])}

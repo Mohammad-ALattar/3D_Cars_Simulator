@@ -56,6 +56,13 @@ test('at most one live WebGL context while scrolling the platform home', async (
   await mini.scrollIntoViewIfNeeded();
   await expect(mini.locator('canvas')).toHaveCount(1, { timeout: 60_000 });
   await expect(page.locator('[data-testid="hero-live"] canvas')).toHaveCount(0);
+  // The canvas element appears before R3F creates its context: wait for the mini's own context
+  // (hero → mini) before scrolling back, or the mini may unmount without ever creating one.
+  await page.waitForFunction(
+    () => (window as unknown as { __gl: { created: number } }).__gl.created >= 2,
+    null,
+    { timeout: 60_000 },
+  );
 
   // Back to the top: the hero takes it back.
   await page.evaluate(() => window.scrollTo(0, 0));

@@ -1,7 +1,8 @@
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Drawer } from 'vaul';
 
-import { configuratorCopy } from '../copy';
+import { configuratorMessages } from '@/i18n/messages/configurator';
+import { useMessages } from '@/i18n/client';
 import { useConfigurator } from '../state/context';
 import { StepPanel } from './StepPanel';
 
@@ -41,6 +42,7 @@ export function ConfiguratorLayout({
   canvas: ReactNode;
   desktopGuess: boolean;
 }) {
+  const configuratorCopy = useMessages(configuratorMessages);
   const isDesktop = useIsDesktop(desktopGuess);
   // Narrow selection: the layout (and the vaul sheet) must not re-render on every step change.
   const isContact = useConfigurator((s) => s.step === 'contact');
@@ -51,7 +53,7 @@ export function ConfiguratorLayout({
         <div className="relative min-w-0 flex-1">{canvas}</div>
         <aside
           aria-label={configuratorCopy.sheet.label}
-          className="relative z-10 flex w-[380px] shrink-0 flex-col border-l border-white/40 bg-white/95 shadow-2xl backdrop-blur-xl"
+          className="relative z-10 flex w-[380px] shrink-0 flex-col border-s border-white/40 bg-white/95 shadow-2xl backdrop-blur-xl"
         >
           <StepPanel />
         </aside>
@@ -63,6 +65,7 @@ export function ConfiguratorLayout({
 }
 
 function MobileLayout({ canvas, isContact }: { canvas: ReactNode; isContact: boolean }) {
+  const configuratorCopy = useMessages(configuratorMessages);
   const [snap, setSnap] = useState<number | string | null>(isContact ? SNAPS[1] : SNAPS[0]);
   // The contact form needs room (and the on-screen keyboard): expand when the visitor reaches it.
   // State adjusted during render on step change, not in an effect.

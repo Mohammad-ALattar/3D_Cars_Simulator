@@ -3,7 +3,10 @@
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 
-import { siteCopy } from '@/content/copy';
+import { siteMessages } from '@/i18n/messages/site';
+import { DirectionalIcon } from '@/components/directional-icon';
+import { useLocale, useMessages } from '@/i18n/client';
+import { dirOf } from '@/i18n/locales';
 
 export interface GalleryItem {
   id: string;
@@ -19,7 +22,10 @@ export interface GalleryItem {
  * the rest of the page is inert). Arrow keys move between photos.
  */
 export function GalleryGrid({ items }: { items: GalleryItem[] }) {
+  const siteCopy = useMessages(siteMessages);
   const copy = siteCopy.galleryPage;
+  // Arrow keys follow reading direction: in right-to-left pages, ArrowLeft is the next photo.
+  const forward = dirOf(useLocale()) === 'rtl' ? -1 : 1;
   const dialog = useRef<HTMLDialogElement>(null);
   const [index, setIndex] = useState(0);
   const current = items[index];
@@ -58,8 +64,8 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
         ref={dialog}
         aria-label={current?.caption ?? copy.photo(index + 1, items.length)}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowRight') step(1);
-          if (e.key === 'ArrowLeft') step(-1);
+          if (e.key === 'ArrowRight') step(forward);
+          if (e.key === 'ArrowLeft') step(-forward);
         }}
         className="m-auto max-h-[92dvh] max-w-[92vw] overflow-visible bg-transparent p-0 text-studio-text backdrop:bg-black/85"
         data-testid="gallery-dialog"
@@ -85,7 +91,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
                       aria-label={copy.previous}
                       className="grid size-10 place-items-center rounded-full border border-white/20"
                     >
-                      <ChevronLeft aria-hidden className="size-5" />
+                      <DirectionalIcon icon={ChevronLeft} className="size-5" />
                     </button>
                     <button
                       type="button"
@@ -93,7 +99,7 @@ export function GalleryGrid({ items }: { items: GalleryItem[] }) {
                       aria-label={copy.next}
                       className="grid size-10 place-items-center rounded-full border border-white/20"
                     >
-                      <ChevronRight aria-hidden className="size-5" />
+                      <DirectionalIcon icon={ChevronRight} className="size-5" />
                     </button>
                   </>
                 )}

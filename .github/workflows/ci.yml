@@ -161,5 +161,12 @@ jobs:
         run: pnpm perf:ux http://demo.localhost:4318/configure 4g
         env:
           PERF_3D: report
+      - name: UX budgets, Arabic (platform home, tenant home, configurator)
+        run: |
+          pnpm perf:ux http://localhost:4318/ar 4g home
+          pnpm perf:ux http://demo.localhost:4318/ar 4g home
+          pnpm perf:ux http://demo.localhost:4318/ar/configure 4g
+        env:
+          PERF_3D: report
       - if: failure()
         run: cat next-start.log

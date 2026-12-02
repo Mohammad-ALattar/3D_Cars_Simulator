@@ -10,7 +10,7 @@ test.describe('tenant site', () => {
     await expect(banner.getByTestId('tenant-wordmark')).toHaveText('Demo Tint Studio');
     await expect(banner.getByRole('link', { name: 'Design yours' })).toHaveAttribute(
       'href',
-      '/configure',
+      '/en/configure',
     );
     await expect(banner.getByRole('link', { name: 'Services' })).toBeVisible();
     await expect(banner.getByRole('link', { name: 'Contact' })).toBeVisible();

@@ -1,11 +1,13 @@
 import Link from 'next/link';
 import { type ReactNode } from 'react';
 
-import { commonCopy } from '@/content/copy';
+import { commonMessages } from '@/i18n/messages/common';
+import { localizeHref } from '@/i18n/locales';
+import { getLocale, getMessages } from '@/i18n/server';
 
 import { type NavLink } from './SiteHeader';
 
-export function SiteFooter({
+export async function SiteFooter({
   brand,
   links,
   note,
@@ -15,6 +17,8 @@ export function SiteFooter({
   /** Small print, e.g. "Powered by …" on tenant sites. */
   note?: ReactNode;
 }) {
+  const commonCopy = await getMessages(commonMessages);
+  const locale = await getLocale();
   return (
     <footer className="border-t border-studio-line bg-studio px-6 py-12 text-sm text-studio-muted sm:px-12">
       <div className="mx-auto grid max-w-6xl gap-6 md:grid-cols-[1fr_auto] md:items-center">
@@ -24,7 +28,7 @@ export function SiteFooter({
             <ul className="flex flex-wrap gap-x-6 gap-y-2">
               {links.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="hover:text-studio-text">
+                  <Link href={localizeHref(locale, l.href)} className="hover:text-studio-text">
                     {l.label}
                   </Link>
                 </li>
