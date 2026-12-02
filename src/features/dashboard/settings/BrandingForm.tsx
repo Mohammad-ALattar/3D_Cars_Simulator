@@ -90,7 +90,9 @@ export function BrandingForm({ initial }: { initial: BrandingValues }) {
         setStatus({
           kind: 'error',
           text:
-            settingsCopy.gallery.errors[result.code] ?? settingsCopy.gallery.errors.upload_failed!,
+            settingsCopy.gallery.errors[result.code] ??
+            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- upload_failed is defined in copy.ts
+            settingsCopy.gallery.errors.upload_failed!,
         });
       if (fileInput.current) fileInput.current.value = '';
     });

@@ -122,7 +122,8 @@ function mergeById<T extends { id: string }>(
     const defined = Object.fromEntries(
       Object.entries(o).filter(([, v]) => v !== undefined),
     ) as Partial<T>;
-    if (i >= 0) result[i] = { ...result[i]!, ...defined };
+    const existing = i >= 0 ? result[i] : undefined;
+    if (existing) result[i] = { ...existing, ...defined };
     else {
       const created = create?.(o, result.length);
       if (created) result.push(created);
@@ -138,9 +139,9 @@ export function mergeCatalog(
   base: TenantCatalog = DEFAULT_CATALOG,
 ): TenantCatalog {
   const paints = mergeById(base.paints, overrides.paints, (o, index) =>
-    o.name && o.hex && o.finish
+    o.id && o.name && o.hex && o.finish
       ? {
-          id: o.id!,
+          id: o.id,
           name: o.name,
           hex: o.hex,
           finish: o.finish,
@@ -158,7 +159,7 @@ export function mergeCatalog(
     (a, b) =>
       a.order - b.order ||
       Number(explicitOrder.has(b.id)) - Number(explicitOrder.has(a.id)) ||
-      position.get(a.id)! - position.get(b.id)!,
+      (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0),
   );
 
   const enabledPaints = paints.filter((p) => p.enabled);
@@ -168,9 +169,9 @@ export function mergeCatalog(
     : (enabledPaints[0]?.id ?? base.defaultPaintId);
 
   const products = mergeById(base.tint.products, overrides.tint?.products, (o) =>
-    o.name && o.class
+    o.id && o.name && o.class
       ? {
-          id: o.id!,
+          id: o.id,
           name: o.name,
           class: o.class,
           enabled: o.enabled ?? true,

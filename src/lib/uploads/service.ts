@@ -142,7 +142,8 @@ export async function finalizeGalleryUpload(
             sortOrder: (count?.last ?? -1) + 1,
           })
           .returning();
-        return inserted!;
+        if (!inserted) throw new Error('gallery insert returned no row');
+        return inserted;
       });
       return { ok: true as const, image: row };
     } catch (error) {

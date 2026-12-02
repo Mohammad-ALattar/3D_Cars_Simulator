@@ -14,8 +14,9 @@ export function decideActiveTenant<M extends { tenantId: string }>(
   memberships: readonly M[],
   cookieTenantId: string | undefined,
 ): ActiveTenantDecision<M> {
-  if (memberships.length === 0) return { kind: 'no_memberships' };
-  if (memberships.length === 1) return { kind: 'selected', membership: memberships[0]! };
+  const [first, second] = memberships;
+  if (!first) return { kind: 'no_memberships' };
+  if (!second) return { kind: 'selected', membership: first };
   const match = cookieTenantId ? memberships.find((m) => m.tenantId === cookieTenantId) : undefined;
   return match ? { kind: 'selected', membership: match } : { kind: 'needs_selection' };
 }

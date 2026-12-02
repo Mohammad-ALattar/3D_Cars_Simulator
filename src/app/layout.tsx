@@ -12,11 +12,11 @@ const orbitron = Orbitron({
   weight: ['500', '600'],
 });
 
+// eslint-disable-next-line no-restricted-syntax -- non-secret display name, with a fallback
+const PLATFORM_NAME = process.env.PLATFORM_NAME ?? 'Configurator';
+
 export const metadata: Metadata = {
-  title: {
-    default: process.env.PLATFORM_NAME ?? 'Configurator',
-    template: `%s · ${process.env.PLATFORM_NAME ?? 'Configurator'}`,
-  },
+  title: { default: PLATFORM_NAME, template: `%s · ${PLATFORM_NAME}` },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

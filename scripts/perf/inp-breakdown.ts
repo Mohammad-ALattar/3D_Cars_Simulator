@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion -- timing tuples are fixed-length [duration, input, processing, presentation]; runs have equal lengths */
 /**
  * Per-interaction latency on /configure (Event Timing API), to find and fix INP outliers.
  * Mobile profile, 4x CPU, after the 3D view is interactive; median of RUNS per interaction.

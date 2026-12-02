@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion -- pixel and channel indices are bounded by the image size and the 4 RGBA channels */
 import sharp from 'sharp';
 
 import { type TextureEdit } from '@/features/vehicles';

@@ -29,12 +29,14 @@ interface Level {
  */
 export function pmremCubeFromKtx2(flat: DataTexture): CompressedCubeTexture {
   const levels = flat.mipmaps as unknown as Level[];
+  const [base] = levels;
+  if (!base) throw new Error('studio environment has no mip levels');
   const faces = [0, 1, 2, 3, 4, 5].map((face) => {
     const mipmaps = levels.map(({ data, width, height }) => {
       const n = width * height * 4;
       return { data: data.subarray(face * n, (face + 1) * n), width, height };
     });
-    return { mipmaps, width: levels[0]!.width, height: levels[0]!.height };
+    return { mipmaps, width: base.width, height: base.height };
   });
   // @types/three allows only compressed formats here; three's cube upload has a raw branch for
   // RGBAFormat (texImage2D per face and level), which is what this relies on.

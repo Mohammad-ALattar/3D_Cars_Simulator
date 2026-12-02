@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { env, R2_KEYS, type Env } from '@/env';
+import { env, type Env } from '@/env';
 
 import { createLocalDriver } from './local';
 import { createR2Driver } from './r2';
@@ -11,14 +11,15 @@ import { type StorageDriver } from './types';
  * refuses to boot a production build without R2, and the local driver throws there too).
  */
 export function selectStorageDriver(e: Env): StorageDriver {
-  if (R2_KEYS.every((k) => e[k] !== undefined)) {
-    return createR2Driver({
-      accountId: e.R2_ACCOUNT_ID!,
-      accessKeyId: e.R2_ACCESS_KEY_ID!,
-      secretAccessKey: e.R2_SECRET_ACCESS_KEY!,
-      bucket: e.R2_BUCKET!,
-      publicUrl: e.R2_PUBLIC_URL!,
-    });
+  const {
+    R2_ACCOUNT_ID: accountId,
+    R2_ACCESS_KEY_ID: accessKeyId,
+    R2_SECRET_ACCESS_KEY: secretAccessKey,
+    R2_BUCKET: bucket,
+    R2_PUBLIC_URL: publicUrl,
+  } = e;
+  if (accountId && accessKeyId && secretAccessKey && bucket && publicUrl) {
+    return createR2Driver({ accountId, accessKeyId, secretAccessKey, bucket, publicUrl });
   }
   return createLocalDriver({
     nodeEnv: e.NODE_ENV,

@@ -10,14 +10,13 @@ import {
   ConfiguratorProvider,
   useConfigurator,
   useConfiguratorStore,
-} from '@/features/configurator/state/context';
-import { configurationToParams } from '@/features/configurator/state/url';
-import { posterUrl } from '@/features/configurator/ui/Poster';
+} from '@/features/configurator/context';
+import { configurationToParams, posterUrl } from '@/features/configurator';
 import { marketingCopy } from '@/content/copy';
 import { useNearViewport, useWebglSlot } from '@/lib/webgl-slot';
 import { cn } from '@/lib/utils';
 
-const Viewer = dynamic(() => import('@/features/configurator/engine/Viewer'), { ssr: false });
+const Viewer = dynamic(() => import('@/features/configurator/viewer'), { ssr: false });
 
 /** Shades offered as chips (the catalog's own shades, these values first). */
 const PREFERRED: Vlt[] = [50, 35, 20, 5];

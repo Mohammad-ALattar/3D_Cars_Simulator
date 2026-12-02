@@ -131,6 +131,7 @@ function container(size: number, levels: Uint8Array[]): KTX2Container {
     sampleUpper: 0x3f800000, // 1.0f
   });
   c.dataFormatDescriptor[0] = {
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion -- a KTX2 container always has one data format descriptor
     ...c.dataFormatDescriptor[0]!,
     colorModel: KHR_DF_MODEL_RGBSDA,
     colorPrimaries: KHR_DF_PRIMARIES_BT709,

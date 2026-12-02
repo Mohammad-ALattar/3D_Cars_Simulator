@@ -101,13 +101,14 @@ function paintFrom(p: URLSearchParams, catalog: TenantCatalog): PaintChoice | un
   const value = p.get(K.paint);
   if (value === 'custom') {
     if (!catalog.allowCustomPaint) return undefined;
-    const hex = /^[0-9a-fA-F]{6}$/.test(p.get(K.hex) ?? '')
-      ? `#${p.get(K.hex)!.toLowerCase()}`
-      : undefined;
+    const rawHex = p.get(K.hex) ?? '';
+    const hex = /^[0-9a-fA-F]{6}$/.test(rawHex) ? `#${rawHex.toLowerCase()}` : undefined;
     const finish = parse(paintFinishSchema)(p.get(K.paintFinish));
     return hex && finish ? { custom: true, hex, finish } : undefined;
   }
-  return enabledPaints(catalog).some((x) => x.id === value) ? { id: value! } : undefined;
+  return value !== null && enabledPaints(catalog).some((x) => x.id === value)
+    ? { id: value }
+    : undefined;
 }
 
 function listFrom<T>(value: string | null, item: (raw: string) => T | undefined): T[] | undefined {

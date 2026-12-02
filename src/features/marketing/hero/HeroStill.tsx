@@ -3,12 +3,12 @@
 import dynamic from 'next/dynamic';
 
 import { DEFAULT_CATALOG } from '@/features/catalog/defaults';
-import { ConfiguratorProvider } from '@/features/configurator/state/context';
+import { ConfiguratorProvider } from '@/features/configurator/context';
 
 import { HeroProvider, useHeroViewer } from './HeroScene';
 import { heroStateAt } from './story';
 
-const Viewer = dynamic(() => import('@/features/configurator/engine/Viewer'), { ssr: false });
+const Viewer = dynamic(() => import('@/features/configurator/viewer'), { ssr: false });
 
 function StillViewer() {
   return <Viewer catalog={DEFAULT_CATALOG} {...useHeroViewer()} />;

@@ -11,7 +11,7 @@ import { configuratorCopy } from '../../copy';
 import { useConfigurator, useConfiguratorStore } from '../../state/context';
 import { useTurnstileSiteKey } from '../catalog-context';
 import { SectionTitle } from '../OptionCard';
-import { Turnstile, type TurnstileHandle, type Verification } from '../Turnstile';
+import { Turnstile, type TurnstileHandle, type Verification } from '@/components/turnstile';
 
 const copy = configuratorCopy.contact;
 const EMPTY: LeadFormValues = {

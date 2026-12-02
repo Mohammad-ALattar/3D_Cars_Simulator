@@ -231,7 +231,8 @@ export function fitDistance(
     vz * right[0] - vx * right[2],
     vx * right[1] - vy * right[0],
   ];
-  const dot = (a: Vec3, b: readonly number[]) => a[0] * b[0]! + a[1] * b[1]! + a[2] * b[2]!;
+  const dot = (a: Vec3, b: readonly number[]) =>
+    a[0] * (b[0] ?? 0) + a[1] * (b[1] ?? 0) + a[2] * (b[2] ?? 0);
 
   let d = 0;
   for (const sx of [-0.5, 0.5])

@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-non-null-assertion -- frame arrays are non-empty after the measured scroll; the hero element is on the page */
 /**
  * Platform hero scroll performance (Phase 3 budgets). Production build only, e.g.
  *   pnpm build && pnpm start -p 3201

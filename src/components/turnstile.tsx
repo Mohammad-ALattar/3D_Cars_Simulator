@@ -137,8 +137,7 @@ export const Turnstile = forwardRef<
       if (widget.current && window.turnstile) window.turnstile.remove(widget.current);
       widget.current = null;
     };
-    // startTimer/stopTimer only touch refs.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- startTimer/stopTimer only touch refs
   }, [siteKey, attempt]);
 
   return <div ref={container} className="min-h-0" />;

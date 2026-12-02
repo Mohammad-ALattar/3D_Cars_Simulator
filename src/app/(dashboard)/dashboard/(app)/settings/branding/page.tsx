@@ -1,4 +1,5 @@
 import { type Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { eq } from 'drizzle-orm';
 
 import { settingsCopy } from '@/content/copy';
@@ -18,6 +19,7 @@ export default async function BrandingPage() {
     .select({ name: tenants.name, brand: tenants.brand, contact: tenants.contact })
     .from(tenants)
     .where(eq(tenants.id, tenant.tenantId));
+  if (!row) notFound();
   const copy = settingsCopy.branding;
   return (
     <div className="grid gap-6">
@@ -27,12 +29,12 @@ export default async function BrandingPage() {
       </div>
       <BrandingForm
         initial={{
-          name: row!.name,
-          logoUrl: row!.brand.logoUrl,
-          primary: row!.brand.primary,
-          accent: row!.brand.accent,
-          radius: row!.brand.radius,
-          contact: row!.contact,
+          name: row.name,
+          logoUrl: row.brand.logoUrl,
+          primary: row.brand.primary,
+          accent: row.brand.accent,
+          radius: row.brand.radius,
+          contact: row.contact,
         }}
       />
     </div>

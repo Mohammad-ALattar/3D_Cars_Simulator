@@ -7,11 +7,7 @@ import { useForm } from 'react-hook-form';
 import { FormField } from '@/components/form-field';
 import { Label } from '@/components/ui/label';
 import { marketingCopy } from '@/content/copy';
-import {
-  Turnstile,
-  type TurnstileHandle,
-  type Verification,
-} from '@/features/configurator/ui/Turnstile';
+import { Turnstile, type TurnstileHandle, type Verification } from '@/components/turnstile';
 import { requestAccess } from '@/lib/platform-leads/actions';
 import { useNearViewport } from '@/lib/webgl-slot';
 import {

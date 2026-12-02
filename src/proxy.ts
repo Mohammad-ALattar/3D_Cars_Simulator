@@ -14,6 +14,7 @@ export function proxy(request: NextRequest) {
   const { pathname, search, protocol } = request.nextUrl;
   const decision = decideRoute(
     { host: request.headers.get('host'), pathname, search, protocol },
+    // eslint-disable-next-line no-restricted-syntax -- routingConfigFromEnv reads only non-secret routing keys (PLATFORM_ROOT_DOMAIN, VERCEL_*, NODE_ENV)
     routingConfigFromEnv(process.env),
   );
 

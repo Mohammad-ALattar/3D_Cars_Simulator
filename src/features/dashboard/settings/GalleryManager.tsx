@@ -57,7 +57,8 @@ export function GalleryManager({ images, max }: { images: GalleryRow[]; max: num
   const move = (index: number, delta: number) => {
     const ids = images.map((i) => i.id);
     const [moved] = ids.splice(index, 1);
-    ids.splice(index + delta, 0, moved!);
+    if (moved === undefined) return;
+    ids.splice(index + delta, 0, moved);
     startTransition(async () => {
       await reorderGalleryAction(ids);
     });
